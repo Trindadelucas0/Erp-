@@ -1,7 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouterComTransicao as useRouter } from '@/components/compartilhado/provedor-transicao-telas'
 import { clienteHttp } from '@/services/api'
 import { Modal } from '@/components/ui/modal'
 import { ModalFaixaErro, ModalSecao } from '@/components/ui/modal-layout'

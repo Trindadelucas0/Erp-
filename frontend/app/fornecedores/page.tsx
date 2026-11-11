@@ -5,7 +5,8 @@
  * BrasilAPI, verificação de duplicidade e flags fiscais.
  */
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, Suspense } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
+import { useRouterComTransicao as useRouter } from '@/components/compartilhado/provedor-transicao-telas'
 import { CampoBuscaLista } from '@/components/compartilhado/campo-busca-lista'
 import { cn } from '@/lib/utils'
 import { classesCampo, classesCampoBase } from '@/components/ui/classes-campo'

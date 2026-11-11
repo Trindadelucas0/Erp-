@@ -2,7 +2,8 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
+import { useRouterComTransicao as useRouter } from '@/components/compartilhado/provedor-transicao-telas'
 import { ProtegerRota } from '@/components/compartilhado/proteger-rota'
 import { useSessaoDoUsuario } from '@/components/compartilhado/sessao-do-usuario'
 import { clienteHttp } from '@/services/api'

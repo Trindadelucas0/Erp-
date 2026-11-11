@@ -30,7 +30,7 @@ import {
 } from '@/lib/receber-pagamento-orcamento'
 import { OPCOES_VENDEDOR_ORCAMENTO } from '@/lib/orcamento-layout'
 import { clienteHttp } from '@/services/api'
-import { useRouter } from 'next/navigation'
+import { useRouterComTransicao as useRouter } from '@/components/compartilhado/provedor-transicao-telas'
 
 type VendaPaga = {
   id: string

@@ -20,6 +20,7 @@ __tests__/
 *.test.*
 *.spec.*
 *-fixture.*
+!frontend/lib/tempo-transicao-telas.test.tsx
 frontend/__tests__/
 vitest.config.ts
 frontend/vitest.config.ts

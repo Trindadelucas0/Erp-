@@ -1,7 +1,8 @@
 'use client'
 
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
+import { useRouterComTransicao as useRouter } from '@/components/compartilhado/provedor-transicao-telas'
 import { Copy, Loader2, Plus } from 'lucide-react'
 import {
   ComboboxProduto,

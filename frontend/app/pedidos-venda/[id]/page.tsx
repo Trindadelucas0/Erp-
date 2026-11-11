@@ -1,7 +1,7 @@
 'use client'
 
 import { use, useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouterComTransicao as useRouter } from '@/components/compartilhado/provedor-transicao-telas'
 import { ArrowLeft } from 'lucide-react'
 import { ProtegerRota } from '@/components/compartilhado/proteger-rota'
 import { Button } from '@/components/ui/button'

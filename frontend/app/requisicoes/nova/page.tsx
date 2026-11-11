@@ -1,7 +1,7 @@
 'use client'
 
 import { FormEvent, useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouterComTransicao as useRouter } from '@/components/compartilhado/provedor-transicao-telas'
 import Link from 'next/link'
 import { ProtegerRota } from '@/components/compartilhado/proteger-rota'
 import { TituloPagina } from '@/components/ui/titulo-pagina'

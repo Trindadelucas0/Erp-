@@ -48,6 +48,9 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_APP_URL:
       combinedEnv.NEXT_PUBLIC_APP_URL?.trim() ||
       process.env.NEXT_PUBLIC_APP_URL,
+    ERP_TEMPO_TRANSICAO_TELAS_MS:
+      combinedEnv.ERP_TEMPO_TRANSICAO_TELAS_MS?.trim() ||
+      process.env.ERP_TEMPO_TRANSICAO_TELAS_MS,
   },
   webpack: (config) => {
     config.resolve.alias = {

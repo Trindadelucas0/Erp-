@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { ProvedorSessaoDoUsuario } from '@/components/compartilhado/sessao-do-usuario'
 import { ProvedorDeTema } from '@/components/compartilhado/provedor-de-tema'
 import { LayoutCondicional } from '@/components/layout/layout-condicional'
+import { ProvedorTransicaoTelas } from '@/components/compartilhado/provedor-transicao-telas'
 import './globals.css'
 
 const ibmPlexSans = IBM_Plex_Sans({
@@ -51,7 +52,9 @@ export default function RootLayout({
       <body className="min-h-screen overflow-x-hidden">
         <ProvedorSessaoDoUsuario>
           <ProvedorDeTema>
-            <LayoutCondicional>{children}</LayoutCondicional>
+            <ProvedorTransicaoTelas>
+              <LayoutCondicional>{children}</LayoutCondicional>
+            </ProvedorTransicaoTelas>
           </ProvedorDeTema>
         </ProvedorSessaoDoUsuario>
       </body>
