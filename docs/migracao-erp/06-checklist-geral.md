@@ -8,6 +8,7 @@ Uma unidade só será marcada **INTEGRADO NA MAIN2** após implementação compl
 | MIG-002 | Acessos, pessoas e permissões compartilhadas | Papéis, usuários, empresas e sessão atuais | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-003 | Cadastros e configuração de compras | Produtos, fornecedores, estoque e pedidos | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-003A | Clientes: e-mail opcional | Cliente, contatos, aprovação e assinatura existentes | INTEGRADO | INTEGRADO | EXISTENTE (PessoaContato, sem migration) | UNITÁRIOS, ROTA HTTP E POSTGRES ISOLADO APROVADOS APÓS MERGE | ATUALIZADA | INTEGRADO NA MAIN2 |
+| MIG-003B | Configurações → Compras: limites e metas manuais, acompanhamento e aprovação | Pedidos de compra, produtos, fornecedores e vendas | EM TESTES | EM TESTES | MIGRATION 113 APLICADA EM erp_main2 E erp_main2_test | DIRECIONADOS E BUILD APROVADOS; REVISÃO FINAL PENDENTE | ATUALIZADA | PENDENTE |
 | MIG-004 | Sugestão de compras | MIG-003 e histórico persistido | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-005 | Vendas, condições e logística | Orçamentos, pedidos, estoque e caixa | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-006 | Devoluções | MIG-005, fiscal e financeiro | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
@@ -20,3 +21,5 @@ Uma unidade só será marcada **INTEGRADO NA MAIN2** após implementação compl
 IDs e agrupamentos são candidatos técnicos. A comparação de regras pode dividir uma unidade antes de abrir sua branch. Não iniciar migração visual antes de verificar os contratos e dependências correspondentes.
 
 MIG-003A reutiliza a tabela `PessoaContato`; a gravação de cliente sem e-mail foi testada em `erp_main2_test`, com limpeza ao final. A reversão do código é o revert do merge da unidade na `main2`; não há migration a desfazer nem dados reais importados.
+
+MIG-003B não inclui o cálculo automático de proposta de limites da origem. Esse fluxo depende de histórico e permanece pendente em MIG-004. A nova tabela é aditiva; para reverter o código, remover o merge, mantendo a tabela para preservar dados já cadastrados.

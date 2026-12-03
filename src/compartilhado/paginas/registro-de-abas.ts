@@ -61,6 +61,7 @@ const ABAS_CONFIGURACOES: AbaCatalogo[] = [
   { id: 'geral:assinatura:documentos', rotulo: 'Integrações — Assinatura — Documentos' },
   { id: 'geral:atalhos', rotulo: 'Geral — Atalhos' },
   { id: 'vendas:parametrizacao', rotulo: 'Vendas — Parametrização de custos' },
+  { id: 'compras:limites', rotulo: 'Compras — Limite de compras' },
   { id: 'logistica:unidades', rotulo: 'Logística — Unidades de medida' },
   { id: 'logistica:estrutura', rotulo: 'Logística — Estrutura WMS' },
   { id: 'logistica:veiculos', rotulo: 'Logística — Tipos de Veículos' },
@@ -205,6 +206,8 @@ export function tabKeyConfiguracoes(
   }
   if (aba === 'geral' && secao === 'atalhos') return 'geral:atalhos'
   if (aba === 'vendas') return 'vendas:parametrizacao'
+  if (aba === 'compras' && secao === 'limites') return 'compras:limites'
+  if (aba === 'compras' && secao === 'metas') return 'compras:limites'
   if (aba === 'logistica' && secao === 'unidades') return 'logistica:unidades'
   if (aba === 'logistica' && secao === 'estrutura') return 'logistica:estrutura'
   if (aba === 'logistica' && secao === 'veiculos') return 'logistica:veiculos'

@@ -13,6 +13,7 @@ import { rotasDeClientes } from '../../modulos/clientes/rotas-clientes.js'
 import { rotasDeFornecedores } from '../../modulos/fornecedores/rotas-fornecedores.js'
 import { rotasDeTransportadoras } from '../../modulos/transportadoras/rotas-transportadoras.js'
 import { rotasDeConfiguracoes } from '../../modulos/configuracoes/rotas-configuracoes.js'
+import { rotasConfiguracaoCompras } from '../../modulos/configuracoes/rotas-configuracao-compras.js'
 import { rotasDeCatalogos } from '../../modulos/catalogos/rotas-catalogos.js'
 import { rotasDePlanosFinanceiros } from '../../modulos/planos-financeiros/rotas-planos-financeiros.js'
 import { rotasDeRecorrenciasFinanceiras } from '../../modulos/recorrencias-financeiras/rotas-recorrencias-financeiras.js'
@@ -75,6 +76,7 @@ export async function registrarRotas(aplicacao: FastifyInstance): Promise<void> 
   await aplicacao.register(rotasDePaginas, { prefix: '/paginas' })
   await aplicacao.register(rotasDeAuditoria, { prefix: '/auditoria' })
   await aplicacao.register(rotasDeConfiguracoes, { prefix: '/configuracoes' })
+  await aplicacao.register(rotasConfiguracaoCompras, { prefix: '/configuracoes-compras' })
   await aplicacao.register(rotasDePlanosFinanceiros, { prefix: '/planos-financeiros' })
   await aplicacao.register(rotasDeRecorrenciasFinanceiras, { prefix: '/recorrencias-financeiras' })
   await aplicacao.register(rotasDeAdquirentes, { prefix: '/adquirentes' })

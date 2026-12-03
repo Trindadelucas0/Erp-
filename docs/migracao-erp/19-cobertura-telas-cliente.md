@@ -29,7 +29,9 @@ Conferência em 03/12/2026. Origem `D:\Area de Trabalho\erp-frontend-`, `cliente
 
 **Clientes:** parcialmente integrada; apenas e-mail opcional com telefone obrigatório (MIG-003A). Comparação funcional restante pendente.
 
-**Ainda sem integração das mudanças da origem:** Configurações, Contas a pagar, Contas a receber, Endereços WMS, Fornecedores, Guardar mercadorias, Login, Orçamentos, Papéis, Detalhes do pedido de venda, Produtos, Receber pagamento, Execução de requisição, Separação, Transportadoras e Usuários. A existência dessas rotas na `main` do ERP não comprova equivalência com `cliente/design`.
+**Configurações:** MIG-003B em desenvolvimento na branch da unidade: aba Compras, limites e metas manuais, acompanhamento e aprovação; proposta automática e demais mudanças da origem ainda pendentes.
+
+**Ainda sem integração das mudanças da origem:** Contas a pagar, Contas a receber, Endereços WMS, Fornecedores, Guardar mercadorias, Login, Orçamentos, Papéis, Detalhes do pedido de venda, Produtos, Receber pagamento, Execução de requisição, Separação, Transportadoras e Usuários. A existência dessas rotas na `main` do ERP não comprova equivalência com `cliente/design`.
 
 ## Ordem por dependência
 

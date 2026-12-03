@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.31.0 — Relatório de estoque
-**Última atualização:** 03/12/2026 (Relatórios → Estoque consulta saldos e vendas no banco por empresa)
+**Versão do sistema:** 1.32.0 — Compras
+**Última atualização:** 03/12/2026 (Configurações → Compras e limite na aprovação do pedido)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.32.0 — Compras (03/12/2026):** Configurações → Compras permite gravar limites e metas por empresa no PostgreSQL e acompanhar os valores dos pedidos. A aprovação confere limite geral, fornecedor, marca e alçada; a política escolhida avisa, exige administrador ou bloqueia.
 - **1.31.0 — Relatório de estoque (03/12/2026):** nova tela em Relatórios → Estoque, com posição por produto, giro, cobertura, curva ABC, filtros e CSV. Os dados vêm de produtos, saldos e pedidos de venda da empresa ativa no PostgreSQL.
 - **1.30.9 — Regras Fiscais (03/12/2026):** em Clientes, o e-mail passa a ser opcional no contato simples e na lista de contatos; se preenchido, deve ser válido. Telefone ou celular continua obrigatório na tela e na API. O banco já aceita cliente sem e-mail.
 - **1.30.8 — Regras Fiscais (11/11/2026):** a navegação interna do ERP exibe **Carregando…** antes de abrir a próxima tela e bloqueia cliques repetidos durante a troca. Downloads, links externos e redirecionamentos de acesso permanecem diretos.
@@ -79,6 +80,22 @@ flowchart LR
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
 
 ### 3.8 Mapa comercial
+
+**Configurações → Compras:** o responsável define o orçamento mensal, limites por fornecedor e marca e metas. No pedido de compra, **Aprovar** consulta esses valores; o resultado pode avisar, pedir administrador ou bloquear. O acompanhamento consulta pedidos, vendas e estoque da empresa ativa.
+
+```mermaid
+flowchart LR
+  Empresa[Selecionar empresa ativa] --> Compras[Abrir Configurações e Compras]
+  Compras --> Limites[Definir limites e metas]
+  Limites --> Salvar[Salvar]
+  Salvar --> Pedido[Abrir pedido de compra]
+  Pedido --> Aprovar[Clicar Aprovar]
+  Aprovar --> Politica{Limite e alçada}
+  Politica -->|Dentro do limite| Concluir[Aprovar pedido]
+  Politica -->|Avisar| Aviso[Exibir aviso]
+  Politica -->|Exigir administrador| Admin[Solicitar administrador]
+  Politica -->|Bloquear| Revisar[Rever limite ou pedido]
+```
 
 **Relatórios → Estoque:** a empresa ativa define quais produtos e vendas entram na consulta. O operador vê posição, valor, giro e cobertura, filtra as linhas e exporta o resultado mostrado.
 
@@ -217,6 +234,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+**Configurações → Compras:** escolha a empresa ativa e abra **Configurações → Compras**. Em **Limite de compras**, informe o limite geral, exceções por mês, alçada, política e limites por fornecedor ou marca; clique **Salvar limites**. Em **Metas de compras**, defina os indicadores desejados e clique **Salvar metas**. O quadro **Acompanhamento** mostra o mês selecionado. Para aprovar um pedido enviado, use **Aprovar** no pedido; as exigências de documento aprovado já existentes continuam valendo.
+
 **Relatórios → Estoque:** escolha a empresa ativa, abra **Relatórios → Estoque**, consulte os totais e a posição por produto. Use **Buscar**, **Situação** e **Curva ABC** para reduzir a lista. **Exportar CSV** baixa somente as linhas exibidas. A tela exige acesso à página e permissão de visualizar estoque.
 
 **Clientes — Contato:** informe um telefone ou celular. O campo **E-mail** pode ficar vazio; se você o preencher, use um endereço válido. Em **Múltiplos contatos**, é possível manter apenas o telefone. Para enviar contrato por e-mail, informe o endereço do destinatário antes da assinatura.
@@ -237,8 +256,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.31.0 — Relatório de estoque |
-| Última atualização | 03/12/2026 (Relatórios → Estoque consulta o banco da empresa ativa) |
+| Versão do sistema  | 1.32.0 — Compras |
+| Última atualização | 03/12/2026 (Configurações → Compras e limite na aprovação do pedido) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -337,7 +356,7 @@ Toda versão tem **número SemVer** e **nome** (rótulo da capacidade/tela entre
 | Ciclo novo / quebra de contrato          | Major (`2.0.0`) | **Novo**                         |
 
 
-Próxima tela nova = **1.31.0** + nome. Não inventar versão sem tela/módulo. Skill do agente: `.agents/skills/versao-sistema/SKILL.md`.
+Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inventar versão sem tela/módulo. Skill do agente: `.agents/skills/versao-sistema/SKILL.md`.
 
 
 | Versão  | Nome                     | O que entrou                                                                                                                                                                                                                                                                                                                         | Telas / rotas                                                                                                        |
@@ -502,8 +521,9 @@ Próxima tela nova = **1.31.0** + nome. Não inventar versão sem tela/módulo. 
 | 1.30.8 | Regras Fiscais | Navegação interna mostra **Carregando…** e bloqueia cliques repetidos durante a troca. | shell / navegação interna |
 | 1.30.9 | Regras Fiscais | Clientes permite salvar sem e-mail, exige telefone ou celular e valida e-mail somente quando preenchido. | `/clientes` |
 | 1.31.0 | Relatório de estoque | Posição, valores, giro, cobertura, ABC, filtros e CSV por empresa ativa. | `/relatorios/estoque` |
+| 1.32.0 | Compras | Configurações de limite e metas por empresa, acompanhamento mensal e conferência no ato de aprovar o pedido. | `/configuracoes?aba=compras`, `/pedidos-compra` |
 
-**Versão vigente:** 1.31.0 — Relatório de estoque.
+**Versão vigente:** 1.32.0 — Compras.
 
 ### Endereços em desenvolvimento local
 
@@ -3427,7 +3447,7 @@ Permissões
 
 **Objetivo:** parâmetros do sistema em abas (não confundir com cadastros operacionais).
 
-**Abas:** Geral · Vendas · Logística · Financeiro · Fiscal · Integrações. Query `?aba=` e, em Geral, `?secao=usuarios|papeis|atalhos`; em Fiscal, `?secao=cfop|regras`; em Financeiro, `?secao=planos|recorrencia|adquirentes|cartoes`; em Logística, `?secao=unidades|estrutura|veiculos`; em Integrações, `?secao=assinatura|buscador|boleto`.
+**Abas:** Geral · Vendas · Compras · Logística · Financeiro · Fiscal · Integrações. Query `?aba=` e, em Geral, `?secao=usuarios|papeis|atalhos`; em Compras, `?secao=limites|metas`; em Fiscal, `?secao=cfop|regras`; em Financeiro, `?secao=planos|recorrencia|adquirentes|cartoes`; em Logística, `?secao=unidades|estrutura|veiculos`; em Integrações, `?secao=assinatura|buscador|boleto`.
 
 **Compatibilidade:** links antigos de Geral/Assinatura, Fiscal/Buscador e Financeiro/Boleto são normalizados para Integrações, preservando outros parâmetros. Chaves de permissão continuam `geral:assinatura:configuracao|documentos`, `fiscal:buscador` e `financeiro:boleto`; sem migração de papéis ou cadastros. A aba aparece somente com alguma seção permitida, selecionando a primeira disponível. DDA é descrito historicamente neste documento, mas seu painel não foi localizado nesta cópia; não foi criado nem movido nesta entrega.
 
@@ -3436,6 +3456,7 @@ Permissões
 | ---------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | Geral | **Usuários** + **Papéis** + **Atalhos** | Usuários/Papéis: admin; Atalhos: admin/`configuracoes:view`, com permissão da seção |
 | Vendas     | **Parametrização de custos** (determinante permanente da empresa ativa)                                    | admin                                                                                                  |
+| Compras | **Limite de compras** e **Metas de compras**, com acompanhamento mensal | admin ou `configuracoes:view` com aba `compras:limites`; gravação exige `configuracoes:edit` |
 | Logística  | Unidades de medida + **Estrutura WMS** + **Tipos de Veículos**                                             | Unidades: admin / `configuracoes:view` / `produtos:view`; Estrutura: admin / `estoque:view`; Tipos de Veículos: admin / `configuracoes:view` |
 | Financeiro | **Planos Financeiros**, **Recorrência**, **Adquirentes**, **Cartões de Pagamento** | admin / `financeiro:view`, com as permissões de seção existentes |
 | Fiscal | **CFOP** e **Regras Fiscais** | CFOP: admin / `financeiro:view`; Regras Fiscais: admin; permissões de seção existentes |
@@ -3448,6 +3469,9 @@ Permissões
 | Camada                       | Caminho                                                                                                                                      |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Página UI (abas)             | `frontend/app/configuracoes/page.tsx`                                                                                                        |
+| Compras: formulário e acompanhamento | `frontend/components/configuracoes/painel-compras.tsx`; `src/modulos/configuracoes/rotas-configuracao-compras.ts`; `acompanhamento-compras.ts` |
+| Compras: validação e gravação | `src/modulos/configuracoes/esquema-configuracao-compras.ts`; `servico-configuracao-compras.ts`; `prisma/schema.prisma` (`ConfiguracaoCompras`) |
+| Compras: aprovação | `src/modulos/configuracoes/conferir-limite-compra.ts`; `src/modulos/pedidos-compra/servico-pedidos-compra.ts` |
 | Parametrização de custos     | `frontend/components/configuracoes/painel-parametrizacao-custos.tsx`                                                                         |
 | API parametrização           | `GET/PUT /configuracoes/parametrizacao-custos` — `src/modulos/configuracoes/` (`rotas-configuracoes.ts`, `servico-parametrizacao-custos.ts`) |
 | Unidades de medida           | `frontend/components/configuracoes/painel-unidades-medida.tsx`                                                                               |
@@ -3467,6 +3491,16 @@ Permissões
 | Geral · Usuários                                                                                | Cadastro de quem acessa o sistema                       | —           | Admin         | —                            | Login / papéis / empresas                                  | Embute `ConteudoDaPaginaDeUsuarios`                                            | Só admin; `/users` redireciona                                     |
 | Geral · Papéis                                                                                  | Conjuntos de permissões                                 | —           | Admin         | —                            | Usuários > Acesso                                          | Embute `ConteudoDaPaginaDePapeis`                                              | Só admin; `/papeis` redireciona                                    |
 | Lista · Aba Vendas                                                                              | Parametrização de custos                                | —           | Admin         | Empresa da sessão            | Precificação de qualquer NF consolidada                    | `?aba=vendas`; alimenta encargos da grade (§7.26)                              | Só admin; companyId só da sessão                                   |
+| Compras · Limite mensal geral (R$) | Orçamento mensal padrão | Não | Gestor autorizado | Empresa ativa | Aprovação do pedido de compra | Valor não negativo; vazio significa sem limite | A API usa empresa da sessão (§7.29) |
+| Compras · Limite próprio por mês | Exceção do mês selecionado | Não | Gestor autorizado | Empresa ativa | Aprovação do pedido | Substitui limite geral no mês | Mês AAAA-MM e valor não negativo |
+| Compras · Alçada por pedido (R$) | Valor acima do qual só administrador aprova | Não | Gestor autorizado | Empresa ativa | Aprovação do pedido | Em branco desativa a alçada | Recusa não administrador |
+| Compras · Quando o pedido estoura o limite | Política de aprovação | Sim | Gestor autorizado | Empresa ativa | Aprovação do pedido | Avisar, exigir administrador ou bloquear | Bloquear recusa todos, inclusive administrador |
+| Compras · Alertar ao atingir (%) | Faixa de aviso no acompanhamento | Sim | Gestor autorizado | Empresa ativa | Acompanhamento | 1 a 100 | Não altera a política de aprovação |
+| Compras · Limite por fornecedor (mensal) | Teto de um fornecedor | Não | Gestor autorizado | Cadastro de fornecedores da empresa | Aprovação do pedido | Soma pedidos do mês do fornecedor | Fornecedor válido, ativo e sem repetição |
+| Compras · Limite por marca (mensal) | Teto dos itens da marca | Não | Gestor autorizado | Produtos ativos da empresa | Aprovação do pedido | Soma itens do mês da marca | Marca existente e sem repetição |
+| Compras · Metas de compras | Indicadores alvo de prazo, desconto, giro, cobertura, concentração e compras sobre vendas | Não | Gestor autorizado | Empresa ativa | Acompanhamento | Em branco = sem meta; porcentagens 0 a 100 | Realizado usa pedidos, vendas e estoque registrados |
+| Compras · Meta de volume por fornecedor (mensal) | Objetivo comercial mensal | Não | Gestor autorizado | Cadastro de fornecedores | Acompanhamento | Compara com pedidos do mês | Fornecedor válido, ativo e sem repetição |
+| Compras · Salvar limites / Salvar metas | Grava a configuração da empresa | — | Clique | Formulário | `ConfiguracaoCompras` e auditoria | `PUT /configuracoes-compras` | Permissão `configuracoes:edit` e aba `compras:limites` |
 | Vendas · PIS / COFINS / Imp. renda / Sup. SIMPLES / Contribuição social / Custo fixo / Comissão | Percentuais do bloco Venda                              | Não         | Digitação     | —                            | **Total** (soma se preenchidos) → encargos da Precificação | Opcional; 0–100; valem para todos os produtos até o admin alterar              | Não entram no custo contábil, no custo da Auditoria nem no kardex |
 | Vendas · Total                                                                                  | Soma do bloco Venda                                     | —           | Cálculo       | Campos do bloco Venda        | Precificação (divisor)                                     | Recalcula na tela                                                              | Não grava                                                          |
 | Vendas · Juros mensais p/ custo finan. operac.                                                  | Percentual fora do Total                                | Não         | Digitação     | —                            | Cabeçalho da Precificação                                  | Opcional; 0–100                                                                | Fora do Total e do divisor nesta fase                              |
@@ -5474,6 +5508,15 @@ Produto `controlaEstoque=false`: tarefa ok, zero movimento. Chaves: `reqwms:{id}
 | Financeiro / estoque | Conversão **não** gera Contas a Receber nem movimento de estoque. Separação nasce só ao receber o pagamento (§6.22 / §7.27). |
 
 **Onde olhar no código:** `servico-orcamentos.ts`, `repositorio-orcamentos.ts`, `esquema-orcamentos.ts`, `rotas-orcamentos.ts`, `rotas-pedidos-venda.ts`, `esquema-vendas-caixa.ts` (`STATUS_ORCAMENTO_RECEBIVEL`), `frontend/lib/receber-pagamento-orcamento.ts`, §6.21, §6.21b, §6.22.
+
+---
+
+### 7.29 Limites e metas de compras por empresa
+
+- **Origem dos dados:** `ConfiguracaoCompras` no PostgreSQL, única por `Company`. `GET/PUT /configuracoes-compras` e `GET /configuracoes-compras/acompanhamento?competencia=AAAA-MM` usam a empresa ativa validada no servidor. Leitura exige `configuracoes:view` e aba `compras:limites`; escrita exige `configuracoes:edit`. O servidor ignora IDs de empresa enviados no formulário.
+- **Aprovação:** o pedido precisa estar **Enviado** e ter documento do fornecedor aprovado, como antes. Em seguida, o ERP confere alçada e limites do mês geral, do fornecedor e das marcas. O valor do pedido é soma dos itens líquidos + frete − crédito aplicado. A alçada acima do valor configurado recusa quem não é administrador. Ao ultrapassar qualquer limite, **Bloquear** recusa todos, **Exigir aprovação do Administrador** recusa quem não é administrador, **Só avisar** aprova e mostra o aviso. Sem limite configurado, não há bloqueio por valor. O `aprovadoEm` registra a data das novas aprovações; pedidos antigos sem essa data usam a criação para o mês do acompanhamento.
+- **Acompanhamento:** considera pedidos com status `aprovado`, `enviado`, `parcial` ou `recebido` no mês; calcula comprometido e saldo. Metas usam prazo e desconto dos pedidos, custo atual dos produtos, saldos físicos e pedidos de venda registrados. Indicador sem dados fica vazio. Esse cálculo usa custo atual como estimativa, não custo histórico contábil. O cálculo automático de sugestões de limites do frontend do cliente ainda não foi integrado nesta unidade.
+- **Onde olhar no código:** `src/modulos/configuracoes/acompanhamento-compras.ts`, `conferir-limite-compra.ts`, `servico-configuracao-compras.ts`, `src/modulos/pedidos-compra/servico-pedidos-compra.ts`, `frontend/components/configuracoes/painel-compras.tsx`.
 
 ---
 

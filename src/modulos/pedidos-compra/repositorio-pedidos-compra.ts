@@ -476,7 +476,7 @@ async function cancelar(id: string, motivo: string) {
 async function aprovar(id: string) {
   const pedido = await clientePrisma.pedidoCompra.update({
     where: { id },
-    data: { status: 'aprovado' },
+    data: { status: 'aprovado', aprovadoEm: new Date() },
     include: includeCompleto,
   })
 
