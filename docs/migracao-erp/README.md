@@ -28,6 +28,7 @@ Em 03/12/2026, o usuário recolocou a origem em `D:\Area de Trabalho\erp-fronten
 ## Índice
 
 - [Inventário de telas](03-inventario-comparativo.md)
+- [Cobertura das 35 telas informadas pelo cliente](19-cobertura-telas-cliente.md)
 - [Checklist e ordem de execução](06-checklist-geral.md)
 - [Banco independente](08-banco-de-dados.md)
 - [Linha de base e problemas](12-registro-de-bugs.md)

@@ -1,0 +1,42 @@
+# Cobertura das telas do cliente na main2
+
+Conferência em 03/12/2026. Origem `D:\Area de Trabalho\erp-frontend-`, `cliente/design` local e remota em `d9c48cb` (85 rotas `page.tsx`). Destino `main2` em `6cc27b1` antes desta conferência. **Página copiada sem API, PostgreSQL, autorização e fluxo conectado não conta como integrada.**
+
+## 18 telas novas informadas pelo cliente
+
+| Tela | Estado na main2 | Dependência funcional principal |
+| --- | --- | --- |
+| Dashboard | Pendente | Vendas, devoluções, contas, compras e separação |
+| Confirmar devolução | Pendente | Venda e devolução com efeitos no estoque e financeiro |
+| Devoluções de vendas | Pendente | Venda, estoque, financeiro e fiscal |
+| Entregas | Pendente | Pedido, separação, retirada e entrega |
+| Funcionários | Pendente | Pessoas, cargo, acesso, ponto e folha |
+| Sugestão de compras | Pendente | Produto, estoque, histórico, fornecedor e parâmetros de compras |
+| Totem de retirada | Pendente | Pedido de retirada, pagamento e disparo de separação |
+| Notas fiscais — Emissão | Pendente | Venda, fiscal e integração de emissão |
+| Notas fiscais — Entrada manual | Pendente | Entrada, itens, CFOP e financeiro |
+| Notas fiscais — Apuração | Pendente | Notas de entrada/saída e créditos fiscais |
+| Pessoas — Cargos | Pendente | Permissões, usuários, métricas, salário e logística |
+| Pessoas — Contracheques | Pendente | Funcionários, ponto, salário e benefícios |
+| Pessoas — Contratação | Pendente | Funcionários, documentos e aprovação |
+| Pessoas — Controle de ponto | Pendente | Funcionários, jornadas e feriados |
+| Pessoas — Desempenho | Pendente | Cargos, métricas, ponto e lançamentos |
+| Pessoas — Férias | Pendente | Funcionários, ponto e folha |
+| Pessoas — Jornadas | Pendente | Funcionários, ponto e feriados |
+| Pessoas — Salários | Pendente | Cargos, funcionários e folha |
+
+## 17 telas existentes alteradas
+
+**Clientes:** parcialmente integrada; apenas e-mail opcional com telefone obrigatório (MIG-003A). Comparação funcional restante pendente.
+
+**Ainda sem integração das mudanças da origem:** Configurações, Contas a pagar, Contas a receber, Endereços WMS, Fornecedores, Guardar mercadorias, Login, Orçamentos, Papéis, Detalhes do pedido de venda, Produtos, Receber pagamento, Execução de requisição, Separação, Transportadoras e Usuários. A existência dessas rotas na `main` do ERP não comprova equivalência com `cliente/design`.
+
+## Ordem por dependência
+
+1. Configurações de compras, cadastros e condições de pagamento, com contrato próprio na API e PostgreSQL.
+2. Vendas, logística e devoluções, incluindo efeitos no estoque e financeiro; depois Totem de retirada e Entregas.
+3. Notas fiscais e apuração, preservando as regras fiscais existentes no ERP.
+4. Pessoas e RH: Cargos/Funcionários → Jornadas/Feriados/Ponto → Salários/Contracheques/Férias/Desempenho.
+5. Dashboard e demais relatórios após suas fontes operacionais estarem disponíveis.
+
+**Já integrada fora da lista de 35:** Relatórios → Estoque (MIG-010A). A `main` do ERP e a origem permanecem preservadas.
