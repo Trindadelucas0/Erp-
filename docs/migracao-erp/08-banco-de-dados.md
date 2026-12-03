@@ -10,4 +10,8 @@ Antes de executar qualquer migration ou iniciar serviços da `main2`:
 4. Aplicar as migrations existentes em banco vazio isolado, validar instalação limpa e restauração antes de adicionar migrations de funcionalidades.
 5. Versionar toda mudança estrutural, preferindo alterações compatíveis. Registrar impacto em dados e reversão; não executar rollback destrutivo automaticamente.
 
-**Estado em 03/12/2026:** estratégia documentada; bancos independentes ainda não provisionados nem testados. `docker version` não encontrou o daemon do Docker Desktop e `psql` não está disponível no PATH deste ambiente. Não houve acesso ao banco original nesta etapa.
+**Estado em 03/12/2026:** a porta PostgreSQL local indicada pelo `.env` do ERP estava acessível mesmo sem o daemon Docker ou `psql`. O banco original foi usado somente para consultar a existência do nome e emitir `CREATE DATABASE erp_main2`. O banco novo foi confirmado vazio (zero tabelas) antes de aplicar as 112 migrations versionadas; `prisma migrate status` confirmou esquema atualizado.
+
+O `.env` privado deste worktree foi criado por `node scripts/configurar-ambiente-main2.mjs <caminho-do-env-original>`. Ele reutiliza temporariamente host, porta, usuário e senha do ERP original, mas usa `DB_NAME=erp_main2`, novo segredo JWT, `PORT=8886`, `JOBS_WORKER=false` e `FOCUS_NFE_AGENDADOR=false`. O arquivo permanece ignorado pelo Git. **Isolamento de dados foi confirmado pelo nome do banco; isolamento de credenciais ainda não foi implementado.** Não iniciar o sistema junto ao original até conferir portas do frontend e integrações manuais.
+
+Falta preparar banco de testes separado, testar instalação limpa e restauração e introduzir proteção contra comandos de migration no banco original.
