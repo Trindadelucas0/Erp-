@@ -12,7 +12,8 @@ Atualizado em 03/12/2026.
 - Último merge de migração: MIG-003C (Produtos → Compras: reposição).
 - Em andamento: MIG-001, conclusão do ambiente independente; demais unidades seguem pendentes.
 - Próxima unidade recomendada: concluir MIG-001 e aprofundar o inventário tela por tela antes da próxima integração.
-- Banco da main2: `erp_main2` criado no PostgreSQL local e conectado via `.env` privado; 112 migrations aplicadas e esquema atualizado. `erp_main2_test` recebeu as 112 migrations em instalação limpa. Trava de nome do banco testada. Nenhum dado real copiado. Credencial exclusiva e restauração ainda pendentes.
+- Banco da main2: `erp_main2` criado no PostgreSQL local e conectado via `.env` privado; 114 migrations aplicadas e esquema atualizado. `erp_main2_test` recebeu as 114 migrations. Trava de nome do banco testada. Nenhum dado real copiado. Credencial exclusiva e restauração ainda pendentes.
+- Dependências confirmadas para a próxima integração: Sugestão de compras calcula venda líquida descontando devoluções; Relatório de vendas e Dashboard também usam devoluções. A tela de Cargos liga acesso, funcionários, desempenho e salários. Esses fluxos serão integrados com seus módulos de origem, sem apresentar resultados parciais como se fossem completos.
 - A API da `main2` iniciou na porta 8886 com jobs e agendador Focus desligados. `GET /clientes` sem sessão retornou 401, confirmando a rota e a proteção; o processo foi encerrado após a verificação.
 - Ponto de atenção: alteração local preexistente em `DOCUMENTACAO-SISTEMA.md` do checkout original não foi incorporada ao worktree.
 - Linha de base: 1.072 testes aprovados; TypeScript do destino apresenta erros preexistentes.
