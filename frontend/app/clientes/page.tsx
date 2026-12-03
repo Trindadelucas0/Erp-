@@ -56,6 +56,7 @@ import {
 import { useConsultaDocumento } from '@/hooks/use-consulta-documento'
 import { mesclarTexto, mesclarArray, mesclarBoolean } from '@/lib/mesclar-pre-preenchimento'
 import { ListaContatos, type ContatoForm } from '@/components/clientes/lista-contatos'
+import { emailValido, errosContatoCliente } from '@/lib/validacao-contato-cliente'
 import { ListaEnderecos, ENDERECO_VAZIO, type EnderecoForm } from '@/components/clientes/lista-enderecos'
 import { ListaCnaes, type CnaeForm } from '@/components/pessoas/lista-cnaes'
 import { CampoInscricaoEstadual } from '@/components/pessoas/campo-inscricao-estadual'
@@ -302,37 +303,13 @@ function validarFormCliente(form: FormCliente): ErrosDoForm {
     erros.documento = 'CNPJ inválido — verifique os dígitos'
   }
 
-  const temEmailSimples = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())
-  const temTelefoneSimples =
-    form.telefone.replace(/\D/g, '').length >= 10
-
   if (form.tipo === 'PJ' && form.suframa && !/^\d{8,9}$/.test(form.suframa.replace(/\D/g, '')))
     erros.suframa = 'SUFRAMA inválido (8 ou 9 dígitos)'
 
   if (form.codigoIbge && !/^\d{7}$/.test(form.codigoIbge.replace(/\D/g, '')))
     erros.codigoIbge = 'Código IBGE deve ter 7 dígitos'
 
-  const temEmailArray = form.contatos.some(
-    (c) => c.tipo === 'email' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.valor.trim())
-  )
-  const temTelefoneArray = form.contatos.some(
-    (c) => c.tipo === 'telefone' && c.valor.replace(/\D/g, '').length >= 10
-  )
-
-  const modoArray = form.contatos.length > 0
-
-  if (modoArray) {
-    if (!temEmailArray && !temTelefoneArray) {
-      erros.contatos = 'informe ao menos um e-mail válido e um telefone ou celular'
-    } else if (!temEmailArray) {
-      erros.contatos = 'informe ao menos um e-mail válido'
-    } else if (!temTelefoneArray) {
-      erros.contatos = 'informe ao menos um telefone ou celular'
-    }
-  } else {
-    if (!temEmailSimples) erros.email = 'e-mail obrigatório e deve ser válido'
-    if (!temTelefoneSimples) erros.telefone = 'informe telefone fixo ou celular'
-  }
+  Object.assign(erros, errosContatoCliente(form))
 
   const modoArrayEnd = form.enderecos.length > 0
   const principal = modoArrayEnd
@@ -414,8 +391,8 @@ function calcularStatusCadastro(cliente: Cliente): { completo: boolean; pendenci
   if (!cliente.nome || cliente.nome.trim().length < 2)
     erros.push('Nome obrigatório')
 
-  if (!cliente.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cliente.email))
-    erros.push('E-mail obrigatório')
+  if (cliente.email && !emailValido(cliente.email))
+    erros.push('E-mail inválido')
 
   if (!cliente.telefone && !cliente.celular)
     erros.push('Telefone ou celular obrigatório')
@@ -595,19 +572,7 @@ function ConteudoDaPaginaDeClientes() {
       id: 'contato',
       validar: () => {
         const f = formRef.current
-        if (f.contatos.length > 0) {
-          const temEmail = f.contatos.some(
-            (c) => c.tipo === 'email' && c.valor.trim().length > 0 && c.valor.includes('@')
-          )
-          const temTel = f.contatos.some(
-            (c) => c.tipo === 'telefone' && c.valor.replace(/\D/g, '').length >= 10
-          )
-          return temEmail && temTel
-        }
-        const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())
-        const telOk =
-          f.telefone.replace(/\D/g, '').length >= 10
-        return emailOk && telOk
+        return Object.keys(errosContatoCliente(f)).length === 0
       },
     },
     {
@@ -1030,8 +995,6 @@ function ConteudoDaPaginaDeClientes() {
       tipo: form.tipo,
       nome: form.nome,
       aceitaNFe55: form.tipo === 'PJ' ? true : form.aceitaNFe55,
-      email: form.email || undefined,
-      telefone: form.telefone || undefined,
       celularWhatsapp: form.celularWhatsapp,
       cep: form.cep || undefined,
       logradouro: form.logradouro || undefined,
@@ -1050,7 +1013,7 @@ function ConteudoDaPaginaDeClientes() {
       form.contatos.length > 0
         ? { contatos: form.contatos.filter((c) => c.valor.trim()) }
         : {
-            email: form.email || undefined,
+            email: form.email.trim() || undefined,
             telefone: form.telefone || undefined,
             celularWhatsapp: form.celularWhatsapp,
           }
@@ -1691,7 +1654,7 @@ function ConteudoDaPaginaDeClientes() {
                       const inicial: ContatoForm[] = []
                       if (form.email) inicial.push({ tipo: 'email', valor: form.email, descricao: '', whatsapp: false, principal: true })
                       if (form.telefone) inicial.push({ tipo: 'telefone', valor: form.telefone, descricao: '', whatsapp: form.celularWhatsapp, principal: true })
-                      set('contatos', inicial.length > 0 ? inicial : [{ tipo: 'email', valor: '', descricao: '', whatsapp: false, principal: true }])
+                      set('contatos', inicial.length > 0 ? inicial : [{ tipo: 'telefone', valor: '', descricao: '', whatsapp: false, principal: true }])
                     }
                   }}
                   className="text-xs text-primary underline"

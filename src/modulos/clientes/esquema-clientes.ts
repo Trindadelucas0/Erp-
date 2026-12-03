@@ -69,6 +69,14 @@ export const esquemaDeContatoItem = z
     whatsapp: z.boolean().optional(),
     principal: z.boolean().optional(),
   })
+  .superRefine((contato, contexto) => {
+    if (contato.tipo === 'email' && !z.string().email().safeParse(contato.valor).success) {
+      contexto.addIssue({ code: z.ZodIssueCode.custom, path: ['valor'], message: 'Email inválido' })
+    }
+    if (contato.tipo === 'telefone' && !/^\d{10,11}$/.test(contato.valor.replace(/\D/g, ''))) {
+      contexto.addIssue({ code: z.ZodIssueCode.custom, path: ['valor'], message: 'Telefone inválido' })
+    }
+  })
   .transform((c) => ({
     ...c,
     valor: c.tipo === 'outro' ? (normalizarTextoCadastro(c.valor) ?? c.valor) : c.valor,
@@ -156,12 +164,16 @@ export const esquemaDeCriacaoDeClientePJ = z.object({
 export const esquemaDeCriacaoDeCliente = z.discriminatedUnion('tipo', [
   esquemaDeCriacaoDeClientePF,
   esquemaDeCriacaoDeClientePJ,
-])
+]).superRefine((cliente, contexto) => {
+  const telefoneInformado = cliente.contatos?.length
+    ? cliente.contatos.some((contato) => contato.tipo === 'telefone')
+    : Boolean(cliente.telefone || cliente.celular)
+  if (!telefoneInformado) {
+    contexto.addIssue({ code: z.ZodIssueCode.custom, path: ['contatos'], message: 'Informe telefone ou celular' })
+  }
+})
 
-export const esquemaDeEdicaoDeCliente = z.discriminatedUnion('tipo', [
-  esquemaDeCriacaoDeClientePF,
-  esquemaDeCriacaoDeClientePJ,
-])
+export const esquemaDeEdicaoDeCliente = esquemaDeCriacaoDeCliente
 
 export const esquemaDeAtivarCliente = z.object({
   ativo: z.boolean(),

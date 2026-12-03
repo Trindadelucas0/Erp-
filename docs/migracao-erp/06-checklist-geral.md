@@ -7,6 +7,7 @@ Uma unidade só será marcada **INTEGRADO NA MAIN2** após implementação compl
 | MIG-001 | Fundação de ambiente e banco isolado | Configuração atual, infraestrutura e migrations | N/A | EM DESENVOLVIMENTO | EM TESTES | EM TESTES | EM ANÁLISE | PENDENTE |
 | MIG-002 | Acessos, pessoas e permissões compartilhadas | Papéis, usuários, empresas e sessão atuais | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-003 | Cadastros e configuração de compras | Produtos, fornecedores, estoque e pedidos | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
+| MIG-003A | Clientes: e-mail opcional | Cliente, contatos, aprovação e assinatura existentes | IMPLEMENTADO | IMPLEMENTADO | EXISTENTE (PessoaContato, sem migration) | UNITÁRIOS, ROTA HTTP E POSTGRES ISOLADO APROVADOS | ATUALIZADA | PENDENTE |
 | MIG-004 | Sugestão de compras | MIG-003 e histórico persistido | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-005 | Vendas, condições e logística | Orçamentos, pedidos, estoque e caixa | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-006 | Devoluções | MIG-005, fiscal e financeiro | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |

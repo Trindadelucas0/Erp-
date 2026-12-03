@@ -4,6 +4,7 @@ Atualizado em 03/12/2026.
 
 - Branch de integração: `main2`, criada de `main` (`b99a08b`) em worktree isolado.
 - Origem fixada para inventário: `origin/cliente/design` (`d9c48cb`).
+- Pasta atual da origem: `D:\Area de Trabalho\erp-frontend-`, no mesmo commit. Sem `frontend/dados/db.json` ou `seed.json`; nenhum dado de cliente foi importado.
 - Commits adicionais da origem ainda não baixados pelo usuário estão fora deste recorte; o repositório de origem permanece intacto.
 - Última unidade concluída: nenhuma.
 - Último merge de migração: nenhum.
