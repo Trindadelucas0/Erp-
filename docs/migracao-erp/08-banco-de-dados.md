@@ -10,4 +10,4 @@ Antes de executar qualquer migration ou iniciar serviços da `main2`:
 4. Aplicar as migrations existentes em banco vazio isolado, validar instalação limpa e restauração antes de adicionar migrations de funcionalidades.
 5. Versionar toda mudança estrutural, preferindo alterações compatíveis. Registrar impacto em dados e reversão; não executar rollback destrutivo automaticamente.
 
-**Estado:** estratégia documentada; bancos independentes ainda não provisionados nem testados. Não houve acesso ao banco original nesta etapa.
+**Estado em 03/12/2026:** estratégia documentada; bancos independentes ainda não provisionados nem testados. `docker version` não encontrou o daemon do Docker Desktop e `psql` não está disponível no PATH deste ambiente. Não houve acesso ao banco original nesta etapa.
