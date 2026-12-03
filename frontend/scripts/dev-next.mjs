@@ -19,7 +19,7 @@ process.env.NODE_OPTIONS = existente.includes('max-old-space-size')
     : flagHeap
 
 const nextCli = path.join(frontendRoot, 'node_modules', 'next', 'dist', 'bin', 'next')
-const args = process.argv.slice(2).length > 0 ? process.argv.slice(2) : ['dev', '-p', '3333']
+const args = process.argv.slice(2).length > 0 ? process.argv.slice(2) : ['dev', '-p', '3334']
 
 const child = spawn(process.execPath, [nextCli, ...args], {
   cwd: frontendRoot,
