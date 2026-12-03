@@ -15,7 +15,7 @@ Uma unidade só será marcada **INTEGRADO NA MAIN2** após implementação compl
 | MIG-008 | RH, contratação, ponto e benefícios | MIG-002, integrações externas e regras trabalhistas | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-009 | Comissões e metas | MIG-005 e MIG-008 | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-010 | Dashboard e relatórios | Dados consolidados das unidades anteriores | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
-| MIG-010A | Relatórios → Estoque | Produto, EstoqueSaldo, PedidoVenda e permissões | IMPLEMENTADO | IMPLEMENTADO | EXISTENTE (sem migration) | EM VALIDAÇÃO | ATUALIZADA | PENDENTE |
+| MIG-010A | Relatórios → Estoque | Produto, EstoqueSaldo, PedidoVenda e permissões | INTEGRADO | INTEGRADO | EXISTENTE (sem migration) | CÁLCULO, ROTA, BUILD E POSTGRES ISOLADO APROVADOS | ATUALIZADA | INTEGRADO NA MAIN2 |
 
 IDs e agrupamentos são candidatos técnicos. A comparação de regras pode dividir uma unidade antes de abrir sua branch. Não iniciar migração visual antes de verificar os contratos e dependências correspondentes.
 

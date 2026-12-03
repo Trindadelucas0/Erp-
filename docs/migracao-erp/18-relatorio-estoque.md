@@ -1,6 +1,6 @@
 # MIG-010A — Relatórios → Estoque
 
-Referência da origem: `cliente/design` em `d9c48cb`. Estado: implementação e validação na branch `feature/mig-010a-relatorio-estoque`; **não integrado na main2**.
+Referência da origem: `cliente/design` em `d9c48cb`. Estado: **integrado na main2** em `b4655fa`, após teste de cálculo, rota, build e PostgreSQL isolado. A `main` do ERP não foi alterada.
 
 ## O que a tela da origem mostra
 
