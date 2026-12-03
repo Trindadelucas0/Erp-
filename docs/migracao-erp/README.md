@@ -7,12 +7,14 @@ Esta pasta acompanha a integração de funcionalidades da origem `cliente/design
 | Papel | Repositório e revisão | Situação |
 |---|---|---|
 | Destino | `D:\Area de Trabalho\Erp`, `main` em `b99a08b` | Checkout original preservado; `DOCUMENTACAO-SISTEMA.md` tem alteração local anterior à migração |
-| Integração | Este worktree, `main2` em `b99a08b` | Branch criada a partir da `main` do destino; nenhum módulo migrado |
-| Origem | `C:\Users\trind\AppData\Local\Temp\erp-frontend-cliente`, `origin/cliente/design` em `d9c48cb` | Referência somente leitura; checkout local da origem está 46 commits atrás |
+| Integração | Este worktree, `main2` | Branch criada a partir da `main` do destino; integração incremental em andamento |
+| Origem | `D:\Area de Trabalho\erp-frontend-`, `cliente/design` em `d9c48cb` | Referência somente leitura; novos commits do cliente permanecem fora deste recorte |
 
 A origem implementa API em Next.js e persiste em `frontend/dados/db.json`. O destino usa Next.js, API Fastify, Prisma e PostgreSQL. Para cada unidade, adaptar regras e contratos aos serviços e ao banco do destino; copiar uma página isolada não conclui a migração.
 
 O cliente continua enviando mudanças à origem. Esta migração usa a referência fixa `d9c48cb`; commits posteriores ainda não baixados ficam para uma comparação separada após a entrega deste recorte. Não remover nem atualizar o repositório da origem durante esta execução.
+
+Em 03/12/2026, o usuário recolocou a origem em `D:\Area de Trabalho\erp-frontend-`, no mesmo commit `d9c48cb`. A pasta temporária anterior ficou sem `.git`. Para continuar, usar a nova pasta estável como referência. `frontend/dados/db.json` e `seed.json` não estão nela; ambos são ignorados pelo Git.
 
 ## Fluxo
 

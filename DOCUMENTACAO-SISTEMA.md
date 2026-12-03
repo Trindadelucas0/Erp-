@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.30.7 — Regras Fiscais
-**Última atualização:** 22/10/2026 (Reanalisar uma NF-e recupera automaticamente CT-e compartilhado já presente no ERP)
+**Versão do sistema:** 1.30.9 — Regras Fiscais
+**Última atualização:** 03/12/2026 (Clientes aceita cadastro sem e-mail, mantendo telefone obrigatório)
 
 ## 1. Modo correção de bug
 
@@ -10,6 +10,9 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 ## 2. Versões
 
 ### 2.1 Histórico
+
+- **1.30.9 — Regras Fiscais (03/12/2026):** em Clientes, o e-mail passa a ser opcional no contato simples e na lista de contatos; se preenchido, deve ser válido. Telefone ou celular continua obrigatório na tela e na API. O banco já aceita cliente sem e-mail.
+- **1.30.8 — Regras Fiscais (11/11/2026):** a navegação interna do ERP exibe **Carregando…** antes de abrir a próxima tela e bloqueia cliques repetidos durante a troca. Downloads, links externos e redirecionamentos de acesso permanecem diretos.
 
 - **1.30.7 — Regras Fiscais (22/10/2026):** ao clicar **Reanalisar** em uma NF-e, o ERP procura antes do bloqueio de Frete os CT-es já presentes que referenciam a chave da nota. Isso completa automaticamente o vínculo quando o CT-e já estava ligado a outra NF-e do mesmo conhecimento.
 
@@ -75,6 +78,17 @@ flowchart LR
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
 
 ### 3.8 Mapa comercial
+
+**Clientes:** o operador pode cadastrar PF/PJ apenas com telefone ou celular. Um e-mail informado precisa estar no formato válido; cadastros sem e-mail permanecem disponíveis na lista. O envio de contrato por e-mail exige endereço do destinatário na etapa de assinatura.
+
+```mermaid
+flowchart LR
+  Cadastro[Cadastro de cliente] --> Telefone[Informar telefone ou celular]
+  Telefone --> Email{E-mail informado?}
+  Email -->|Não| Salvar[Salvar cliente]
+  Email -->|Sim e válido| Salvar
+  Email -->|Sim e inválido| Corrigir[Corrigir e-mail antes de salvar]
+```
 
 **Precificação:** após consolidar uma NF-e de Revenda, o operador confere os campos principais por produto. Margens e preços de venda e atacado são independentes. **+ Campos adicionais** abre a composição comercial do custo; **−** recolhe. A simulação preserva nota, financeiro e estoque. Somente **Gravar preços válidos** atualiza o cadastro e guarda os ajustes da linha. Margens atuais usam o custo da simulação e os preços atuais do cadastro; não representam margem histórica.
 
@@ -192,6 +206,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+**Clientes — Contato:** informe um telefone ou celular. O campo **E-mail** pode ficar vazio; se você o preencher, use um endereço válido. Em **Múltiplos contatos**, é possível manter apenas o telefone. Para enviar contrato por e-mail, informe o endereço do destinatário antes da assinatura.
+
 **Como usar — Integrações:** abra **Configurações → Integrações** e escolha **Assinatura digital**, **Buscador de NF** ou **Boleto**. Assinatura mantém Configuração/Documentos e senha de administrador para Documentos; Buscador mantém token e ambiente Focus; Boleto mantém a lista, **Novo**, **Editar**, ativo/inativo e **Padrão** por empresa. Só aparecem seções permitidas para o perfil. Links antigos continuam funcionando.
 
 
@@ -208,8 +224,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.30.7 — Regras Fiscais |
-| Última atualização | 22/10/2026 (Reanalisar recupera CT-e compartilhado antes do bloqueio de Frete) |
+| Versão do sistema  | 1.30.9 — Regras Fiscais |
+| Última atualização | 03/12/2026 (Clientes aceita cadastro sem e-mail, mantendo telefone obrigatório) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -470,8 +486,10 @@ Próxima tela nova = **1.31.0** + nome. Não inventar versão sem tela/módulo. 
 | 1.30.5 | Regras Fiscais | Orçamentos: Fechar pedido sem checkbox, condições com boleto e crédito validados, cópia no menu e PDF para WhatsApp no rodapé. | `/orcamentos`, `/pedidos-venda` |
 | 1.30.6 | Regras Fiscais | Um CT-e pode atender várias NF-e abertas; frete e crédito de ICMS proporcionais ao valor das notas, financeiro único no CT-e e bloqueio contra recálculo após saída da análise. | `/entrada-notas`, `/entrada-notas/[id]` |
 | 1.30.7 | Regras Fiscais | Reanalisar uma NF-e procura e vincula CT-e compartilhado já existente antes de validar a etapa Frete. | `/entrada-notas/[id]` |
+| 1.30.8 | Regras Fiscais | Navegação interna mostra **Carregando…** e bloqueia cliques repetidos durante a troca. | shell / navegação interna |
+| 1.30.9 | Regras Fiscais | Clientes permite salvar sem e-mail, exige telefone ou celular e valida e-mail somente quando preenchido. | `/clientes` |
 
-**Versão vigente:** 1.30.7 — Regras Fiscais.
+**Versão vigente:** 1.30.9 — Regras Fiscais.
 
 ### Endereços em desenvolvimento local
 
@@ -2224,11 +2242,13 @@ Quando o usuário tem páginas liberadas: card **Pendências mais urgentes** com
 | Identificação | Indicador IE (NF-e)                       | Situação na IE          | Condicional | Seleção            | —                                         | Dados fiscais          | Contribuinte / isento / não contribuinte          | —                                                                                                        |
 | Identificação | Exige NF-e modelo 55                      | Flag fiscal             | Não         | Checkbox           | —                                         | Operação fiscal        | —                                                 | —                                                                                                        |
 | Identificação | Simples Nacional                          | Indicador               | Não         | API / edição       | Consulta CNPJ                             | Cadastro               | —                                                 | —                                                                                                        |
-| Contato       | E-mail, Telefone, WhatsApp                | Contatos                | Condicional | Digitação          | —                                         | Comunicação            | Contato simples ou múltiplos                      | Validação de formato                                                                                     |
+| Contato       | E-mail, Telefone, WhatsApp                | Contatos                | Telefone ou celular sim; e-mail não | Digitação | — | Comunicação | Contato simples ou múltiplos | E-mail preenchido deve ser válido; telefone ou celular obrigatório |
 | Endereço      | CEP e endereço completo + Código IBGE     | Localização             | Condicional | Digitação / ViaCEP | ViaCEP                                    | Entrega / cadastro     | CEP preenche logradouro, bairro, cidade, UF, IBGE | —                                                                                                        |
 
 
 **Fluxo ligado:** clientes novos podem ficar **pendentes** até `/clientes/aprovacao`. Assinatura de termos usa `/assinatura/[token]` e ZapSign.
+
+**Onde olhar no código:** `frontend/app/clientes/page.tsx` (aba Contato e envio), `frontend/lib/validacao-contato-cliente.ts` (validação da tela), `src/modulos/clientes/esquema-clientes.ts` (validação da API), `src/modulos/clientes/repositorio-clientes.ts` (contatos no PostgreSQL). O contato com e-mail vazio não cria um registro de e-mail; a lista devolve `email: null`.
 
 ---
 
