@@ -11,6 +11,7 @@ Atualizado em 03/12/2026.
 - Em andamento: MIG-001, conclusão do ambiente independente; demais unidades seguem pendentes.
 - Próxima unidade recomendada: concluir MIG-001 e aprofundar o inventário tela por tela antes da próxima integração.
 - Banco da main2: `erp_main2` criado no PostgreSQL local e conectado via `.env` privado; 112 migrations aplicadas e esquema atualizado. `erp_main2_test` recebeu as 112 migrations em instalação limpa. Trava de nome do banco testada. Nenhum dado real copiado. Credencial exclusiva e restauração ainda pendentes.
+- A API da `main2` iniciou na porta 8886 com jobs e agendador Focus desligados. `GET /clientes` sem sessão retornou 401, confirmando a rota e a proteção; o processo foi encerrado após a verificação.
 - Ponto de atenção: alteração local preexistente em `DOCUMENTACAO-SISTEMA.md` do checkout original não foi incorporada ao worktree.
 - Linha de base: 1.072 testes aprovados; TypeScript do destino apresenta erros preexistentes.
 - No worktree, dependências instaladas sem o lockfile ignorado: 149 arquivos de teste aprovados, 22 falhas; corrigir a reprodutibilidade antes de avaliar regressão. A build do frontend passou e os testes direcionados de MIG-003A passaram antes e depois do merge.
