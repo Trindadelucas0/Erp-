@@ -114,6 +114,9 @@ function mapearProduto(produto: ProdutoDb, companyId: string) {
     unidadeEntregaMultiploVenda: produto.unidadeEntregaMultiploVenda,
     nomeCompra: produto.nomeCompra,
     precoCusto: produto.precoCusto ? Number(produto.precoCusto) : null,
+    estoqueMinimo: produto.estoqueMinimo == null ? null : Number(produto.estoqueMinimo),
+    estoqueMaximo: produto.estoqueMaximo == null ? null : Number(produto.estoqueMaximo),
+    prazoReposicaoDias: produto.prazoReposicaoDias,
     precoVenda: produto.precoVenda != null ? Number(produto.precoVenda) : null,
     agruparSimilaresRuptura: produto.agruparSimilaresRuptura,
     fornecedores: produto.fornecedores.map((f) => ({
@@ -191,6 +194,9 @@ function dadosEscalares(dados: DadosParaCriarProduto | DadosParaEditarProduto) {
     unidadeEntregaMultiploVenda: dados.unidadeEntregaMultiploVenda || null,
     nomeCompra: dados.nomeCompra || null,
     precoCusto: dados.precoCusto ?? null,
+    estoqueMinimo: dados.estoqueMinimo ?? null,
+    estoqueMaximo: dados.estoqueMaximo ?? null,
+    prazoReposicaoDias: dados.prazoReposicaoDias ?? null,
     precoVenda: dados.precoVenda ?? null,
     agruparSimilaresRuptura: dados.agruparSimilaresRuptura ?? false,
     ncm: dados.ncm || null,
@@ -583,6 +589,9 @@ async function atualizar(id: string, dados: DadosParaEditarProduto, companyId: s
     if (dados.precoCusto === undefined) {
       delete escalares.precoCusto
     }
+    if (dados.estoqueMinimo === undefined) delete escalares.estoqueMinimo
+    if (dados.estoqueMaximo === undefined) delete escalares.estoqueMaximo
+    if (dados.prazoReposicaoDias === undefined) delete escalares.prazoReposicaoDias
     if (dados.precoVenda === undefined) {
       delete escalares.precoVenda
     }

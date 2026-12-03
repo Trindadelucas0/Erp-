@@ -31,7 +31,9 @@ Conferência em 03/12/2026. Origem `D:\Area de Trabalho\erp-frontend-`, `cliente
 
 **Configurações:** MIG-003B integrada à `main2`: aba Compras, limites e metas manuais, acompanhamento e aprovação. Proposta automática e demais mudanças da origem ainda pendentes.
 
-**Ainda sem integração das mudanças da origem:** Contas a pagar, Contas a receber, Endereços WMS, Fornecedores, Guardar mercadorias, Login, Orçamentos, Papéis, Detalhes do pedido de venda, Produtos, Receber pagamento, Execução de requisição, Separação, Transportadoras e Usuários. A existência dessas rotas na `main` do ERP não comprova equivalência com `cliente/design`.
+**Produtos:** MIG-003C em testes: campos de reposição na aba Compras. As outras alterações da origem nesta tela ainda aguardam comparação funcional.
+
+**Ainda sem integração das mudanças da origem:** Contas a pagar, Contas a receber, Endereços WMS, Fornecedores, Guardar mercadorias, Login, Orçamentos, Papéis, Detalhes do pedido de venda, Receber pagamento, Execução de requisição, Separação, Transportadoras e Usuários. A existência dessas rotas na `main` do ERP não comprova equivalência com `cliente/design`.
 
 ## Ordem por dependência
 

@@ -8,6 +8,7 @@ Atualizado em 03/12/2026.
 - Commits adicionais da origem ainda não baixados pelo usuário estão fora deste recorte; o repositório de origem permanece intacto.
 - Última unidade concluída: MIG-003B (Configurações → Compras: limites e metas manuais, acompanhamento e aprovação), integrada à `main2` após 13 testes direcionados pós-merge, build e gravação PostgreSQL isolada entre empresas. MIG-010A (Relatórios → Estoque) e MIG-003A (Clientes sem e-mail obrigatório) também estão integradas. As outras telas e a comparação completa de Clientes seguem pendentes.
 - Migration 113 aplicada em `erp_main2` e `erp_main2_test`. A automação de proposta de limites da origem continua pendente.
+- MIG-003C em testes: Produtos → Compras recebeu estoque mínimo, máximo e prazo de reposição; migration 114 aplicada apenas nos bancos da main2. Essa base será usada pela Sugestão de compras, ainda pendente.
 - Último merge de migração: MIG-003B (Configurações → Compras).
 - Em andamento: MIG-001, conclusão do ambiente independente; demais unidades seguem pendentes.
 - Próxima unidade recomendada: concluir MIG-001 e aprofundar o inventário tela por tela antes da próxima integração.

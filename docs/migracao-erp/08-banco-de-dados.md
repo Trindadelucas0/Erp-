@@ -19,3 +19,5 @@ O banco `erp_main2_test` foi criado separado do desenvolvimento e recebeu as mes
 Permanecem pendentes a credencial exclusiva, um teste de restauração e a validação completa dos serviços de desenvolvimento. Não foi copiado dado real.
 
 **MIG-003B (03/12/2026):** migration aditiva `20261203100000_configuracao_compras` criou `ConfiguracaoCompras` por empresa e adicionou `PedidoCompra.aprovadoEm` opcional. Foi aplicada somente em `erp_main2` e `erp_main2_test` (113 migrations em cada um). O teste de gravação em `erp_main2_test` criou duas empresas temporárias, confirmou que só a empresa configurada vê o registro e removeu ambas. Reversão do código: reverter o merge da unidade; manter a tabela e a coluna para não perder parâmetros já cadastrados. Credenciais exclusivas e restauração continuam pendentes.
+
+**MIG-003C (03/12/2026):** migration aditiva `20261203110000_produto_reposicao` acrescentou três colunas opcionais a `Produto` nos bancos `erp_main2` e `erp_main2_test` (114 migrations). Teste em `erp_main2_test` gravou, leu e removeu um produto temporário com mínimo, máximo e prazo. Reversão do código mantém as colunas para preservar os valores cadastrados.

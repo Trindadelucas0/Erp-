@@ -191,6 +191,12 @@ async function editarProduto(
     throw new ErroDaAplicacao('Produto não encontrado', 404)
   }
 
+  const minimo = dados.estoqueMinimo === undefined ? existente.estoqueMinimo : dados.estoqueMinimo
+  const maximo = dados.estoqueMaximo === undefined ? existente.estoqueMaximo : dados.estoqueMaximo
+  if (minimo != null && maximo != null && Number(maximo) < Number(minimo)) {
+    throw new ErroDaAplicacao('Estoque máximo deve ser maior ou igual ao mínimo', 400)
+  }
+
   normalizarNomeCompra(dados)
   dados.marca = await validarMarca(dados.marca, companyId)
   await servicoDeUnidadesMedida.validarUnidade(dados.unidade, companyId)

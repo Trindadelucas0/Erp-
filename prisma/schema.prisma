@@ -1291,6 +1291,9 @@ model Produto {
 
   nomeCompra              String?
   precoCusto              Decimal? @db.Decimal(15, 4)
+  estoqueMinimo            Decimal? @db.Decimal(15, 4)
+  estoqueMaximo            Decimal? @db.Decimal(15, 4)
+  prazoReposicaoDias       Int?
   precoVenda              Decimal? @db.Decimal(15, 4)
   precoAtacado            Decimal? @db.Decimal(15, 4)
   agruparSimilaresRuptura Boolean  @default(false)
