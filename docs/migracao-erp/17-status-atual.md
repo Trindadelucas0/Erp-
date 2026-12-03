@@ -4,15 +4,15 @@ Atualizado em 03/12/2026.
 
 - Branch de integração: `main2`, criada de `main` (`b99a08b`) em worktree isolado.
 - Origem fixada para inventário: `origin/cliente/design` (`d9c48cb`).
-- Pasta atual da origem: `D:\Area de Trabalho\erp-frontend-`, no mesmo commit. Sem `frontend/dados/db.json` ou `seed.json`; nenhum dado de cliente foi importado.
+- Pasta atual da origem das telas: `D:\Area de Trabalho\erp-frontend-`, no mesmo commit. Sem `frontend/dados/db.json` ou `seed.json`; nenhum dado desse repositório foi importado. Os dados copiados agora vêm do ERP local original.
 - Commits adicionais da origem ainda não baixados pelo usuário estão fora deste recorte; o repositório de origem permanece intacto.
 - Última unidade concluída: MIG-003C (Produtos → Compras: estoque mínimo, máximo e prazo de reposição), integrada à `main2` após 45 testes direcionados pós-merge, build e gravação PostgreSQL no banco de testes. MIG-003B (Configurações → Compras), MIG-010A (Relatórios → Estoque) e MIG-003A (Clientes sem e-mail obrigatório) também estão integradas. As outras telas e a comparação completa de Clientes seguem pendentes.
-- Migration 113 aplicada em `erp_main2` e `erp_main2_test`. A automação de proposta de limites da origem continua pendente.
+- MIG-003B aplicou a migration 113 nos bancos da main2; a automação de proposta de limites da origem continua pendente.
 - MIG-003C integrada: Produtos → Compras recebeu estoque mínimo, máximo e prazo de reposição; migration 114 aplicada apenas nos bancos da main2. Essa base será usada pela Sugestão de compras, ainda pendente.
 - Último merge de migração: MIG-003C (Produtos → Compras: reposição).
-- Em andamento: MIG-001, conclusão do ambiente independente; demais unidades seguem pendentes.
+- Em andamento: MIG-001, conclusão do ambiente independente; demais unidades seguem pendentes. A cópia dos dados locais foi concluída, mas o usuário exclusivo do banco ainda falta.
 - Próxima unidade recomendada: concluir MIG-001 e aprofundar o inventário tela por tela antes da próxima integração.
-- Banco da main2: `erp_main2` criado no PostgreSQL local e conectado via `.env` privado; 114 migrations aplicadas e esquema atualizado. `erp_main2_test` recebeu as 114 migrations. Trava de nome do banco testada. Nenhum dado real copiado. Credencial exclusiva e restauração ainda pendentes.
+- Banco da main2: `erp_main2` agora contém a cópia do ERP local original (`erp`), validada com 114 migrações e contagens equivalentes em 14 conjuntos. Há 3 empresas, 4 usuários, 4.842 produtos, 60 notas recebidas e 24 arquivos JPG copiados. Tokens de Focus NFe, ZapSign e boleto foram retirados **só da cópia** e as integrações desativadas. O antigo banco vazio permanece como `erp_main2_before_import_20261203`; `erp_main2_test` segue separado. Credencial exclusiva ainda pendente.
 - Dependências confirmadas para a próxima integração: Sugestão de compras calcula venda líquida descontando devoluções; Relatório de vendas e Dashboard também usam devoluções. A tela de Cargos liga acesso, funcionários, desempenho e salários. Esses fluxos serão integrados com seus módulos de origem, sem apresentar resultados parciais como se fossem completos.
 - A API da `main2` iniciou na porta 8886 com jobs e agendador Focus desligados. O frontend iniciou na porta 3334; `/login` respondeu 200 e `/api/clientes` respondeu 401 sem sessão, confirmando proxy e proteção. O comando local não encerra o ERP original.
 - Ponto de atenção: alteração local preexistente em `DOCUMENTACAO-SISTEMA.md` do checkout original não foi incorporada ao worktree.

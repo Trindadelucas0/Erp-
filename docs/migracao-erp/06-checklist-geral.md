@@ -24,3 +24,5 @@ IDs e agrupamentos são candidatos técnicos. A comparação de regras pode divi
 MIG-003A reutiliza a tabela `PessoaContato`; a gravação de cliente sem e-mail foi testada em `erp_main2_test`, com limpeza ao final. A reversão do código é o revert do merge da unidade na `main2`; não há migration a desfazer nem dados reais importados.
 
 MIG-003B não inclui o cálculo automático de proposta de limites da origem. Esse fluxo depende de histórico e permanece pendente em MIG-004. A nova tabela é aditiva; para reverter o código, remover o merge, mantendo a tabela para preservar dados já cadastrados.
+
+MIG-001: a restauração de uma cópia do ERP local em `erp_main2` foi concluída e validada; o banco anterior foi preservado para reversão. Restam credencial exclusiva, validação integral dos serviços e homologação antes de marcar a unidade integrada. Esta cópia não altera a situação das 18 telas novas.
