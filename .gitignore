@@ -4,7 +4,8 @@ dist/
 *.log
 .next/
 *.tsbuildinfo
-docs/
+docs/*
+!docs/migracao-erp/
 DDA/
 .cursor/
 .agents/

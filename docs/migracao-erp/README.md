@@ -1,0 +1,30 @@
+# Migração incremental do ERP
+
+Esta pasta acompanha a integração de funcionalidades da origem `cliente/design` no ERP de destino. A fonte oficial das regras do produto continua sendo `DOCUMENTACAO-SISTEMA.md` na raiz. Este material registra diagnóstico, decisões de migração e evidências, sem substituir aquela documentação.
+
+## Referências verificadas em 03/12/2026
+
+| Papel | Repositório e revisão | Situação |
+|---|---|---|
+| Destino | `D:\Area de Trabalho\Erp`, `main` em `b99a08b` | Checkout original preservado; `DOCUMENTACAO-SISTEMA.md` tem alteração local anterior à migração |
+| Integração | Este worktree, `main2` em `b99a08b` | Branch criada a partir da `main` do destino; nenhum módulo migrado |
+| Origem | `C:\Users\trind\AppData\Local\Temp\erp-frontend-cliente`, `origin/cliente/design` em `d9c48cb` | Referência somente leitura; checkout local da origem está 46 commits atrás |
+
+A origem implementa API em Next.js e persiste em `frontend/dados/db.json`. O destino usa Next.js, API Fastify, Prisma e PostgreSQL. Para cada unidade, adaptar regras e contratos aos serviços e ao banco do destino; copiar uma página isolada não conclui a migração.
+
+## Fluxo
+
+1. Comparar uma unidade funcional, seus contratos, dependências e regras com a documentação oficial do destino.
+2. Criar `feature/mig-NNN-assunto` a partir da `main2` atualizada. Dependências compartilhadas podem usar `infra/` ou `database/` com seu próprio identificador.
+3. Implementar frontend, API, serviço, persistência, autorização, testes e documentação aplicáveis.
+4. Revisar e executar validações em banco de desenvolvimento/teste isolado; registrar a reversão.
+5. Integrar na `main2` com histórico preservado e repetir os testes relevantes. Atualizar o checklist.
+6. Após todas as unidades, homologar instalação limpa, integrações, backup/restauração e regressões. A passagem para `main` exige autorização explícita.
+
+## Índice
+
+- [Inventário de telas](03-inventario-comparativo.md)
+- [Checklist e ordem de execução](06-checklist-geral.md)
+- [Banco independente](08-banco-de-dados.md)
+- [Linha de base e problemas](12-registro-de-bugs.md)
+- [Status de retomada](17-status-atual.md)

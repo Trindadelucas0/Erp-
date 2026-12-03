@@ -1,0 +1,18 @@
+# Checklist central inicial
+
+Uma unidade só será marcada **INTEGRADO NA MAIN2** após implementação completa, revisão, testes aplicáveis, documentação, plano de reversão e testes pós-merge. `N/A` exige justificativa. A contagem de rotas não é progresso funcional.
+
+| ID | Unidade candidata | Dependências principais a verificar | Frontend | API/serviço | Banco | Testes | Documentação | Merge |
+|---|---|---|---|---|---|---|---|---|
+| MIG-001 | Fundação de ambiente e banco isolado | Configuração atual, infraestrutura e migrations | N/A | EM ANÁLISE | EM ANÁLISE | PENDENTE | EM ANÁLISE | PENDENTE |
+| MIG-002 | Acessos, pessoas e permissões compartilhadas | Papéis, usuários, empresas e sessão atuais | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
+| MIG-003 | Cadastros e configuração de compras | Produtos, fornecedores, estoque e pedidos | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
+| MIG-004 | Sugestão de compras | MIG-003 e histórico persistido | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
+| MIG-005 | Vendas, condições e logística | Orçamentos, pedidos, estoque e caixa | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
+| MIG-006 | Devoluções | MIG-005, fiscal e financeiro | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
+| MIG-007 | Fiscal e NCM | Regras fiscais, notas e integração Focus existentes | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
+| MIG-008 | RH, contratação, ponto e benefícios | MIG-002, integrações externas e regras trabalhistas | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
+| MIG-009 | Comissões e metas | MIG-005 e MIG-008 | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
+| MIG-010 | Dashboard e relatórios | Dados consolidados das unidades anteriores | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
+
+IDs e agrupamentos são candidatos técnicos. A comparação de regras pode dividir uma unidade antes de abrir sua branch. Não iniciar migração visual antes de verificar os contratos e dependências correspondentes.

@@ -450,5 +450,9 @@ Fonte: `DOCUMENTACAO-SISTEMA.md` §7.4 — regra permanente.
 - Entrada Frete: `servico-pipeline-entrada.ts` (`normalizarParcelasFinanceiroFrete`, gate frete, `salvarFinanceiroFrete`), `frontend/app/entrada-notas/[id]/page.tsx`
 - Pedido: `esquema-pedidos-compra.ts` (`esquemaPrazoPagamento`), `parcelas-pagamento.ts`, `frontend/lib/parcelas-pagamento-pedido.ts`
 
+## Migração incremental na main2
+
+Este worktree integra funcionalidades da origem `cliente/design` sem alterar o checkout de origem nem a `main` do ERP. Antes de qualquer unidade, ler `docs/migracao-erp/README.md`, `03-inventario-comparativo.md`, `06-checklist-geral.md` e `17-status-atual.md`, conferir `git status` e confirmar a revisão de origem. Cada unidade usa branch própria criada da `main2`, integra frontend, API Fastify, Prisma/PostgreSQL, permissões, testes e documentação, e só entra na `main2` após validação. Não executar migrations nem serviços com efeitos externos até conferir o banco e o ambiente isolados conforme `docs/migracao-erp/08-banco-de-dados.md`. A `main` recebe a nova versão somente após homologação e autorização explícita.
+
 
 
