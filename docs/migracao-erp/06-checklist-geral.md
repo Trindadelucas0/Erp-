@@ -8,7 +8,7 @@ Uma unidade só será marcada **INTEGRADO NA MAIN2** após implementação compl
 | MIG-002 | Acessos, pessoas e permissões compartilhadas | Papéis, usuários, empresas e sessão atuais | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-003 | Cadastros e configuração de compras | Produtos, fornecedores, estoque e pedidos | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-003A | Clientes: e-mail opcional | Cliente, contatos, aprovação e assinatura existentes | INTEGRADO | INTEGRADO | EXISTENTE (PessoaContato, sem migration) | UNITÁRIOS, ROTA HTTP E POSTGRES ISOLADO APROVADOS APÓS MERGE | ATUALIZADA | INTEGRADO NA MAIN2 |
-| MIG-003B | Configurações → Compras: limites e metas manuais, acompanhamento e aprovação | Pedidos de compra, produtos, fornecedores e vendas | EM TESTES | EM TESTES | MIGRATION 113 APLICADA EM erp_main2 E erp_main2_test | DIRECIONADOS E BUILD APROVADOS; REVISÃO FINAL PENDENTE | ATUALIZADA | PENDENTE |
+| MIG-003B | Configurações → Compras: limites e metas manuais, acompanhamento e aprovação | Pedidos de compra, produtos, fornecedores e vendas | INTEGRADO | INTEGRADO | MIGRATION 113 EM erp_main2 E erp_main2_test | 13 DIRECIONADOS, BUILD E ISOLAMENTO POSTGRES APROVADOS APÓS MERGE | ATUALIZADA | INTEGRADO NA MAIN2 |
 | MIG-004 | Sugestão de compras | MIG-003 e histórico persistido | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-005 | Vendas, condições e logística | Orçamentos, pedidos, estoque e caixa | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-006 | Devoluções | MIG-005, fiscal e financeiro | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |

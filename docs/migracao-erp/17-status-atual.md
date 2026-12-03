@@ -6,9 +6,9 @@ Atualizado em 03/12/2026.
 - Origem fixada para inventário: `origin/cliente/design` (`d9c48cb`).
 - Pasta atual da origem: `D:\Area de Trabalho\erp-frontend-`, no mesmo commit. Sem `frontend/dados/db.json` ou `seed.json`; nenhum dado de cliente foi importado.
 - Commits adicionais da origem ainda não baixados pelo usuário estão fora deste recorte; o repositório de origem permanece intacto.
-- Última unidade concluída: MIG-010A (Relatórios → Estoque), integrada à `main2` após testes de cálculo, rota HTTP, build e PostgreSQL isolado. MIG-003A (Clientes sem e-mail obrigatório) também está integrada. As outras telas e a comparação completa de Clientes seguem pendentes.
-- Unidade em desenvolvimento: MIG-003B (Configurações → Compras, limites e metas manuais, acompanhamento e trava na aprovação). Migration 113 aplicada em `erp_main2` e `erp_main2_test`; testes direcionados, gravação isolada entre empresas e build aprovados. Revisão final e merge pendentes. A automação de proposta da origem continua pendente.
-- Último merge de migração: `b4655fa` (MIG-010A).
+- Última unidade concluída: MIG-003B (Configurações → Compras: limites e metas manuais, acompanhamento e aprovação), integrada à `main2` após 13 testes direcionados pós-merge, build e gravação PostgreSQL isolada entre empresas. MIG-010A (Relatórios → Estoque) e MIG-003A (Clientes sem e-mail obrigatório) também estão integradas. As outras telas e a comparação completa de Clientes seguem pendentes.
+- Migration 113 aplicada em `erp_main2` e `erp_main2_test`. A automação de proposta de limites da origem continua pendente.
+- Último merge de migração: MIG-003B (Configurações → Compras).
 - Em andamento: MIG-001, conclusão do ambiente independente; demais unidades seguem pendentes.
 - Próxima unidade recomendada: concluir MIG-001 e aprofundar o inventário tela por tela antes da próxima integração.
 - Banco da main2: `erp_main2` criado no PostgreSQL local e conectado via `.env` privado; 112 migrations aplicadas e esquema atualizado. `erp_main2_test` recebeu as 112 migrations em instalação limpa. Trava de nome do banco testada. Nenhum dado real copiado. Credencial exclusiva e restauração ainda pendentes.
