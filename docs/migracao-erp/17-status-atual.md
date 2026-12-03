@@ -6,14 +6,14 @@ Atualizado em 03/12/2026.
 - Origem fixada para inventário: `origin/cliente/design` (`d9c48cb`).
 - Pasta atual da origem: `D:\Area de Trabalho\erp-frontend-`, no mesmo commit. Sem `frontend/dados/db.json` ou `seed.json`; nenhum dado de cliente foi importado.
 - Commits adicionais da origem ainda não baixados pelo usuário estão fora deste recorte; o repositório de origem permanece intacto.
-- Última unidade concluída: nenhuma.
-- Último merge de migração: nenhum.
-- Em andamento: MIG-001, preparação do ambiente independente e validação dos serviços.
-- Próxima unidade recomendada: MIG-001, depois da verificação do ambiente e das dependências.
+- Última unidade concluída: MIG-003A (Clientes sem e-mail obrigatório), integrada à `main2` após testes de tela, rota HTTP e PostgreSQL isolado. O restante da tela de Clientes ainda precisa de comparação funcional completa.
+- Último merge de migração: `5efaee6` (MIG-003A).
+- Em andamento: MIG-001, conclusão do ambiente independente; demais unidades seguem pendentes.
+- Próxima unidade recomendada: concluir MIG-001 e aprofundar o inventário tela por tela antes da próxima integração.
 - Banco da main2: `erp_main2` criado no PostgreSQL local e conectado via `.env` privado; 112 migrations aplicadas e esquema atualizado. `erp_main2_test` recebeu as 112 migrations em instalação limpa. Trava de nome do banco testada. Nenhum dado real copiado. Credencial exclusiva e restauração ainda pendentes.
 - Ponto de atenção: alteração local preexistente em `DOCUMENTACAO-SISTEMA.md` do checkout original não foi incorporada ao worktree.
 - Linha de base: 1.072 testes aprovados; TypeScript do destino apresenta erros preexistentes.
-- No worktree, dependências instaladas sem o lockfile ignorado: 149 arquivos de teste aprovados, 22 falhas; corrigir a reprodutibilidade antes de avaliar regressão.
+- No worktree, dependências instaladas sem o lockfile ignorado: 149 arquivos de teste aprovados, 22 falhas; corrigir a reprodutibilidade antes de avaliar regressão. A build do frontend passou e os testes direcionados de MIG-003A passaram antes e depois do merge.
 - Commit de diagnóstico: `8ac1ed6` (`docs(migracao): registra diagnostico e fluxo da main2`).
 
 Para retomar: conferir `git status`, revisar este arquivo e o checklist, confirmar a referência da origem e validar o banco isolado antes de qualquer comando de migration.
