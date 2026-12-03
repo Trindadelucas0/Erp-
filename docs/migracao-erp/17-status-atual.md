@@ -14,7 +14,7 @@ Atualizado em 03/12/2026.
 - Próxima unidade recomendada: concluir MIG-001 e aprofundar o inventário tela por tela antes da próxima integração.
 - Banco da main2: `erp_main2` criado no PostgreSQL local e conectado via `.env` privado; 114 migrations aplicadas e esquema atualizado. `erp_main2_test` recebeu as 114 migrations. Trava de nome do banco testada. Nenhum dado real copiado. Credencial exclusiva e restauração ainda pendentes.
 - Dependências confirmadas para a próxima integração: Sugestão de compras calcula venda líquida descontando devoluções; Relatório de vendas e Dashboard também usam devoluções. A tela de Cargos liga acesso, funcionários, desempenho e salários. Esses fluxos serão integrados com seus módulos de origem, sem apresentar resultados parciais como se fossem completos.
-- A API da `main2` iniciou na porta 8886 com jobs e agendador Focus desligados. `GET /clientes` sem sessão retornou 401, confirmando a rota e a proteção; o processo foi encerrado após a verificação.
+- A API da `main2` iniciou na porta 8886 com jobs e agendador Focus desligados. O frontend iniciou na porta 3334; `/login` respondeu 200 e `/api/clientes` respondeu 401 sem sessão, confirmando proxy e proteção. O comando local não encerra o ERP original.
 - Ponto de atenção: alteração local preexistente em `DOCUMENTACAO-SISTEMA.md` do checkout original não foi incorporada ao worktree.
 - Linha de base: 1.072 testes aprovados; TypeScript do destino apresenta erros preexistentes.
 - No worktree, dependências instaladas sem o lockfile ignorado: 149 arquivos de teste aprovados, 22 falhas; corrigir a reprodutibilidade antes de avaliar regressão. A build do frontend passou e os testes direcionados de MIG-003A passaram antes e depois do merge.
