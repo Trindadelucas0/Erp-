@@ -588,11 +588,11 @@ export function FormularioPedidoCompra({ modo, pedidoId }: Props) {
     setAprovandoPedido(true)
     setErroAprovacao('')
     try {
-      await clienteHttp.post(`/pedidos-compra/${pedidoId}/aprovar`)
+      const { data } = await clienteHttp.post<{ pedido: { aviso?: string | null } }>(`/pedidos-compra/${pedidoId}/aprovar`)
       setMostrandoSenhaAprovacao(false)
       setPortalBloqueadoEm(new Date().toISOString())
       setMensagemPortal(
-        'Pedido aprovado. O fornecedor não tem mais acesso ao portal e o pedido segue no sistema.'
+        data.pedido.aviso || 'Pedido aprovado. O fornecedor não tem mais acesso ao portal e o pedido segue no sistema.'
       )
       await carregarPedidoNoForm(pedidoId)
     } catch (e: unknown) {

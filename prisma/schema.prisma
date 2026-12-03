@@ -72,11 +72,29 @@ model Company {
   requisicoesWms              RequisicaoWms[]
   parametrizacaoCustoVenda    ParametrizacaoCustoVenda?
   regraFiscal                 RegraFiscal?
+  configuracaoCompras          ConfiguracaoCompras?
   configuracoesBoleto         ConfiguracaoBoleto[]
   contasEmpresa               ContaEmpresa[]
   extratosBancarios           ExtratoBancario[]
   conciliacoesBancarias       ConciliacaoBancaria[]
   createdAt                   DateTime                     @default(now())
+}
+
+/// Parâmetros de compras por empresa; limites e metas variáveis ficam em JSONB no PostgreSQL.
+model ConfiguracaoCompras {
+  id                   String   @id @default(uuid())
+  companyId            String   @unique
+  company              Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  limiteMensalPadrao   Decimal? @db.Decimal(15, 2)
+  limitesPorMes        Json     @default("{}")
+  limitesFornecedor    Json     @default("[]")
+  limitesMarca         Json     @default("[]")
+  politica             String   @default("exigir_aprovacao")
+  alcadaAprovacao      Decimal? @db.Decimal(15, 2)
+  alertaPercentual     Int      @default(80)
+  metas                Json     @default("{}")
+  metasVolumeFornecedor Json    @default("[]")
+  updatedAt            DateTime @updatedAt
 }
 
 // Regras Fiscais por empresa (Configurações → Fiscal).
@@ -1731,6 +1749,7 @@ model PedidoCompra {
   prazosPagamento        Json?
   rateioParcelas         String                        @default("igual")
   status                 String                        @default("rascunho")
+  aprovadoEm             DateTime?
   motivoCancelamento     String?
   observacoes            String?
   observacoesInternas    String?

@@ -16,16 +16,24 @@ vi.mock('../portal-fornecedor/servico-portal-fornecedor.js', () => ({
 vi.mock('../../compartilhado/auditoria/registrar-auditoria.js', () => ({
   registrarAuditoria: vi.fn(),
 }))
+vi.mock('../usuarios/repositorio-usuarios.js', () => ({
+  repositorioDeUsuarios: { buscarPorId: vi.fn() },
+}))
+vi.mock('../configuracoes/conferir-limite-compra.js', () => ({ conferirLimiteCompra: vi.fn() }))
 
 import { repositorioDePedidosCompra } from './repositorio-pedidos-compra.js'
 import { servicoDoPortalFornecedor } from '../portal-fornecedor/servico-portal-fornecedor.js'
 import { registrarAuditoria } from '../../compartilhado/auditoria/registrar-auditoria.js'
 import { servicoDePedidosCompra } from './servico-pedidos-compra.js'
 import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
+import { repositorioDeUsuarios } from '../usuarios/repositorio-usuarios.js'
+import { conferirLimiteCompra } from '../configuracoes/conferir-limite-compra.js'
 
 describe('servicoDePedidosCompra.aprovarPedidoCompra', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(repositorioDeUsuarios.buscarPorId).mockResolvedValue({ roles: [{ role: { name: 'admin' } }] } as never)
+    vi.mocked(conferirLimiteCompra).mockResolvedValue(null)
   })
 
   it('aprova pedido enviado e bloqueia o portal', async () => {

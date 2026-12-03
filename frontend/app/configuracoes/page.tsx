@@ -15,6 +15,7 @@ import { ListaDocumentosZapsign } from '@/components/assinatura-zapsign/lista-do
 import { PainelConfiguracaoFocusNfe } from '@/components/focus-nfe/painel-configuracao-focus-nfe'
 import { PainelUnidadesMedida } from '@/components/configuracoes/painel-unidades-medida'
 import { PainelParametrizacaoCustos } from '@/components/configuracoes/painel-parametrizacao-custos'
+import { PainelCompras } from '@/components/configuracoes/painel-compras'
 import { PainelRegrasFiscais } from '@/components/configuracoes/painel-regras-fiscais'
 import { PainelTiposVeiculo } from '@/components/configuracoes/painel-tipos-veiculo'
 import { ConteudoDaPaginaEstruturaWms } from '@/app/estrutura-wms/conteudo-pagina-estrutura-wms'
@@ -48,7 +49,7 @@ import {
 } from '@/lib/atalhos/interpretar-tecla'
 import type { AtalhoConfigurado, ChaveDaAcao } from '@/lib/atalhos/tipos'
 
-type AbaConfig = 'geral' | 'vendas' | 'logistica' | 'financeiro' | 'fiscal' | 'integracoes'
+type AbaConfig = 'geral' | 'vendas' | 'compras' | 'logistica' | 'financeiro' | 'fiscal' | 'integracoes'
 type SecaoGeral = 'usuarios' | 'papeis' | 'atalhos'
 type SecaoFiscal = 'cfop' | 'regras'
 type SecaoIntegracoes = 'assinatura' | 'buscador' | 'boleto'
@@ -69,6 +70,10 @@ const ABAS_ASSINATURA = [
 const ABAS_FISCAL = [
   { id: 'cfop', rotulo: 'CFOP' },
   { id: 'regras', rotulo: 'Regras Fiscais' },
+]
+const ABAS_COMPRAS = [
+  { id: 'limites', rotulo: 'Limite de compras' },
+  { id: 'metas', rotulo: 'Metas de compras' },
 ]
 
 const ABAS_FINANCEIRO = [
@@ -387,6 +392,7 @@ function ConteudoDaPaginaDeConfiguracoes() {
   const podeContas =
     (ehAdmin || usuarioPossuiAcessoAPagina(perfil, 'contas')) && podeFinanceiro
   const podeConfig = usePermissao('configuracoes:view')
+  const podeEditarConfig = usePermissao('configuracoes:edit')
 
   const podeProdutos = usePermissao('produtos:view')
   const podeEstoque = usePermissao('estoque:view')
@@ -437,6 +443,7 @@ function ConteudoDaPaginaDeConfiguracoes() {
   const podeVendasParam =
     temAcessoConfiguracoes &&
     ehAdmin && usuarioTemAbaConfig(perfil, 'vendas:parametrizacao')
+  const podeCompras = temAcessoConfiguracoes && (ehAdmin || podeConfig) && usuarioTemAbaConfig(perfil, 'compras:limites')
 
   const abasDisponiveis = useMemo(() => {
     const lista: Array<{ id: AbaConfig; rotulo: string }> = []
@@ -446,6 +453,7 @@ function ConteudoDaPaginaDeConfiguracoes() {
     if (podeVendasParam) {
       lista.push({ id: 'vendas', rotulo: 'Vendas' })
     }
+    if (podeCompras) lista.push({ id: 'compras', rotulo: 'Compras' })
     if (podeLogistica) lista.push({ id: 'logistica', rotulo: 'Logística' })
     if (podeFinanceiroAba) lista.push({ id: 'financeiro', rotulo: 'Financeiro' })
     if (podeFiscal) lista.push({ id: 'fiscal', rotulo: 'Fiscal' })
@@ -456,6 +464,7 @@ function ConteudoDaPaginaDeConfiguracoes() {
     podeIntegracoes,
     podeAtalhos,
     podeVendasParam,
+    podeCompras,
     podeLogistica,
     podeFinanceiroAba,
     podeFiscal,
@@ -584,6 +593,7 @@ function ConteudoDaPaginaDeConfiguracoes() {
     if (id === 'fiscal' && secaoFiscal) params.set('secao', secaoFiscal)
     if (id === 'integracoes') params.set('secao', secaoIntegracoes)
     if (id === 'financeiro') params.set('secao', secaoFinanceiro)
+    if (id === 'compras') params.set('secao', secaoParam === 'metas' ? 'metas' : 'limites')
     if (id === 'logistica' && secaoLogistica) params.set('secao', secaoLogistica)
     router.replace(`/configuracoes?${params.toString()}`)
   }
@@ -633,6 +643,14 @@ function ConteudoDaPaginaDeConfiguracoes() {
       )}
 
       {abaAtiva === 'vendas' && podeVendasParam && <PainelParametrizacaoCustos />}
+
+      {abaAtiva === 'compras' && podeCompras && (
+        <div className="space-y-4">
+          <Abas abas={ABAS_COMPRAS} abaAtiva={secaoParam === 'metas' ? 'metas' : 'limites'}
+            aoMudar={id => router.replace(`/configuracoes?aba=compras&secao=${id}`)} />
+          <PainelCompras key={secaoParam === 'metas' ? 'metas' : 'limites'} secao={secaoParam === 'metas' ? 'metas' : 'limites'} podeAlterar={ehAdmin || podeEditarConfig} />
+        </div>
+      )}
 
       {abaAtiva === 'logistica' && podeLogistica && (
         <div className="space-y-4">

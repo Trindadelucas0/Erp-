@@ -25,6 +25,9 @@ import {
 } from './parcelas-pagamento.js'
 import { repositorioDeFornecedores } from '../fornecedores/repositorio-fornecedores.js'
 import { statusAposEdicao } from './resolver-status-edicao-pedido.js'
+import { conferirLimiteCompra } from '../configuracoes/conferir-limite-compra.js'
+import { repositorioDeUsuarios } from '../usuarios/repositorio-usuarios.js'
+import { usuarioEhAdmin } from '../../compartilhado/paginas/registro-de-paginas.js'
 import {
   normalizarUnidadeCodigoItens,
   validarUnidadeCodigoItens,
@@ -375,6 +378,9 @@ async function aprovarPedidoCompra(id: string, companyId: string, idDoAutor: str
     )
   }
 
+  const usuario = await repositorioDeUsuarios.buscarPorId(idDoAutor)
+  if (!usuario) throw new ErroDaAplicacao('Usuário não encontrado', 401)
+  const aviso = await conferirLimiteCompra(companyId, existente, usuarioEhAdmin(usuario.roles))
   const pedido = await repositorioDePedidosCompra.aprovar(id)
   await servicoDoPortalFornecedor.bloquearPortal(id, companyId)
 
@@ -390,7 +396,7 @@ async function aprovarPedidoCompra(id: string, companyId: string, idDoAutor: str
     },
   })
 
-  return pedido
+  return { ...pedido, aviso }
 }
 
 async function obterContextoFornecedor(fornecedorPessoaId: string, companyId: string) {
