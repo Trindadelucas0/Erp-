@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.30.9 — Regras Fiscais
-**Última atualização:** 03/12/2026 (Clientes aceita cadastro sem e-mail, mantendo telefone obrigatório)
+**Versão do sistema:** 1.31.0 — Relatório de estoque
+**Última atualização:** 03/12/2026 (Relatórios → Estoque consulta saldos e vendas no banco por empresa)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.31.0 — Relatório de estoque (03/12/2026):** nova tela em Relatórios → Estoque, com posição por produto, giro, cobertura, curva ABC, filtros e CSV. Os dados vêm de produtos, saldos e pedidos de venda da empresa ativa no PostgreSQL.
 - **1.30.9 — Regras Fiscais (03/12/2026):** em Clientes, o e-mail passa a ser opcional no contato simples e na lista de contatos; se preenchido, deve ser válido. Telefone ou celular continua obrigatório na tela e na API. O banco já aceita cliente sem e-mail.
 - **1.30.8 — Regras Fiscais (11/11/2026):** a navegação interna do ERP exibe **Carregando…** antes de abrir a próxima tela e bloqueia cliques repetidos durante a troca. Downloads, links externos e redirecionamentos de acesso permanecem diretos.
 
@@ -78,6 +79,16 @@ flowchart LR
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
 
 ### 3.8 Mapa comercial
+
+**Relatórios → Estoque:** a empresa ativa define quais produtos e vendas entram na consulta. O operador vê posição, valor, giro e cobertura, filtra as linhas e exporta o resultado mostrado.
+
+```mermaid
+flowchart LR
+  Empresa[Selecionar empresa ativa] --> Relatorio[Abrir Relatórios e Estoque]
+  Relatorio --> Posicao[Ver posição e indicadores]
+  Posicao --> Filtro[Buscar ou filtrar situação e curva]
+  Filtro --> CSV[Exportar linhas exibidas em CSV]
+```
 
 **Clientes:** o operador pode cadastrar PF/PJ apenas com telefone ou celular. Um e-mail informado precisa estar no formato válido; cadastros sem e-mail permanecem disponíveis na lista. O envio de contrato por e-mail exige endereço do destinatário na etapa de assinatura.
 
@@ -206,6 +217,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+**Relatórios → Estoque:** escolha a empresa ativa, abra **Relatórios → Estoque**, consulte os totais e a posição por produto. Use **Buscar**, **Situação** e **Curva ABC** para reduzir a lista. **Exportar CSV** baixa somente as linhas exibidas. A tela exige acesso à página e permissão de visualizar estoque.
+
 **Clientes — Contato:** informe um telefone ou celular. O campo **E-mail** pode ficar vazio; se você o preencher, use um endereço válido. Em **Múltiplos contatos**, é possível manter apenas o telefone. Para enviar contrato por e-mail, informe o endereço do destinatário antes da assinatura.
 
 **Como usar — Integrações:** abra **Configurações → Integrações** e escolha **Assinatura digital**, **Buscador de NF** ou **Boleto**. Assinatura mantém Configuração/Documentos e senha de administrador para Documentos; Buscador mantém token e ambiente Focus; Boleto mantém a lista, **Novo**, **Editar**, ativo/inativo e **Padrão** por empresa. Só aparecem seções permitidas para o perfil. Links antigos continuam funcionando.
@@ -224,8 +237,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.30.9 — Regras Fiscais |
-| Última atualização | 03/12/2026 (Clientes aceita cadastro sem e-mail, mantendo telefone obrigatório) |
+| Versão do sistema  | 1.31.0 — Relatório de estoque |
+| Última atualização | 03/12/2026 (Relatórios → Estoque consulta o banco da empresa ativa) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -488,8 +501,9 @@ Próxima tela nova = **1.31.0** + nome. Não inventar versão sem tela/módulo. 
 | 1.30.7 | Regras Fiscais | Reanalisar uma NF-e procura e vincula CT-e compartilhado já existente antes de validar a etapa Frete. | `/entrada-notas/[id]` |
 | 1.30.8 | Regras Fiscais | Navegação interna mostra **Carregando…** e bloqueia cliques repetidos durante a troca. | shell / navegação interna |
 | 1.30.9 | Regras Fiscais | Clientes permite salvar sem e-mail, exige telefone ou celular e valida e-mail somente quando preenchido. | `/clientes` |
+| 1.31.0 | Relatório de estoque | Posição, valores, giro, cobertura, ABC, filtros e CSV por empresa ativa. | `/relatorios/estoque` |
 
-**Versão vigente:** 1.30.9 — Regras Fiscais.
+**Versão vigente:** 1.31.0 — Relatório de estoque.
 
 ### Endereços em desenvolvimento local
 
@@ -4171,6 +4185,23 @@ Ajuste de inventário ──► POST movimento dimensao=fisico tipo=inventario
 **Efeitos em cadeia:** inventário → nova linha no kardex (com custo/parceiro se houver) + cards físico/disponível. **Consolidar estoque** na Entrada de Notas → `aplicarEntradaNotaFiscal` → movimentos físico + fiscal (`origem=nfe`).
 
 ---
+
+### 6.17d.1 Relatórios → Estoque — `/relatorios/estoque`
+
+**Objetivo:** consultar a posição e o valor do estoque da empresa ativa, com giro de pedidos de venda, cobertura, curva ABC e CSV das linhas filtradas.
+
+**Resumo visual:** seis indicadores no topo; abaixo, busca por SKU/nome, filtros de Situação e Curva ABC e tabela por produto. A página exige acesso `relatorio-estoque`; a API exige sessão, empresa ativa e `estoque:view`.
+
+| Aba / seção | Campo | O que é | Obrigatório | Quem preenche | De onde vem | Para onde conecta | Como funciona | Regra / bloqueio |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Relatório | Empresa ativa | Escopo da consulta | Sim | Sessão | Cabeçalho | API e PostgreSQL | Filtra produtos e vendas por `companyId` | Sem acesso, não consulta |
+| Posição | Físico, Reservado, Disponível | Quantidades por produto | — | ERP | `EstoqueSaldo` | Indicadores e tabela | Disponível = físico − reservado − bloqueado (§7.10) | Produto inativo ou sem controle de estoque não entra |
+| Posição | Custo, Valor (custo) | Valor da posição | — | ERP | `Produto.precoCusto` e físico | Curva ABC | Valor = físico × custo; maior valor primeiro | Sem custo, usa zero |
+| Giro | Vendidos 30d, Cobertura | Saída comercial recente | — | ERP | `PedidoVendaItem` e data do pedido | Situação | Cobertura = disponível ÷ (vendidos em 30 dias / 30) | Sem venda em 90 dias = Sem giro; pedido criado por conversão é válido |
+| Filtros | Buscar, Situação, Curva ABC | Redução da lista | Não | Operador | Tabela carregada | CSV | Busca por palavras no SKU/nome, filtros combinados | Totais superiores continuam da empresa inteira |
+| Exportação | Exportar CSV | Baixar resultado | Não | Clique | Linhas filtradas | Arquivo local | Usa as linhas exibidas | Não altera o banco |
+
+**Onde olhar no código:** `frontend/app/relatorios/estoque/page.tsx`, `src/modulos/relatorios-estoque/relatorio-estoque.ts`, `rotas-relatorio-estoque.ts`, `src/compartilhado/paginas/registro-de-paginas.ts`, `frontend/lib/menu-grupos.ts`.
 
 ### 6.17i Endereços WMS — `/enderecos-wms`
 
