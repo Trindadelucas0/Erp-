@@ -12,6 +12,8 @@ Esta pasta acompanha a integração de funcionalidades da origem `cliente/design
 
 A origem implementa API em Next.js e persiste em `frontend/dados/db.json`. O destino usa Next.js, API Fastify, Prisma e PostgreSQL. Para cada unidade, adaptar regras e contratos aos serviços e ao banco do destino; copiar uma página isolada não conclui a migração.
 
+O cliente continua enviando mudanças à origem. Esta migração usa a referência fixa `d9c48cb`; commits posteriores ainda não baixados ficam para uma comparação separada após a entrega deste recorte. Não remover nem atualizar o repositório da origem durante esta execução.
+
 ## Fluxo
 
 1. Comparar uma unidade funcional, seus contratos, dependências e regras com a documentação oficial do destino.

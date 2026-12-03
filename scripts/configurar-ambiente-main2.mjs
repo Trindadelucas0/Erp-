@@ -33,6 +33,7 @@ if (nomeNovo === nomeOriginal) throw new Error('O banco de destino coincide com 
 const conteudo = [
   ...chaves.filter((chave) => chave !== 'DB_NAME').map((chave) => `${chave}=${valores.get(chave)}`),
   `DB_NAME=${nomeNovo}`,
+  `ERP_MAIN2_DB_NAME=${nomeNovo}`,
   `JWT_SECRET=${randomBytes(48).toString('hex')}`,
   'PORT=8886',
   'JOBS_WORKER=false',

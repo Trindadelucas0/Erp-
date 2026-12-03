@@ -10,3 +10,5 @@ Em 03/12/2026, no checkout original do destino em `b99a08b`:
 | Testes com PostgreSQL isolado | Aguardam provisionamento do banco próprio |
 
 Os erros de tipos precisam ser levantados integralmente e tratados em unidade própria antes de usar TypeScript como gate de regressão da migração. Nenhum deles foi atribuído à `main2`, que ainda não contém alterações de código.
+
+No worktree `main2`, `npm install --no-package-lock` resolveu versões sem usar o `package-lock.json` ignorado do destino. O teste resultou em 149 arquivos aprovados e 22 falhas (incluindo testes de frontend coletados pela configuração raiz e uma mensagem de validação Zod diferente). Este resultado não é comparável diretamente aos 132 arquivos/1.072 testes do checkout original. A verificação TypeScript ainda falha em erros de base; a configuração de dependências precisa ser alinhada antes de usar o resultado como gate.

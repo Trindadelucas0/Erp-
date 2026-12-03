@@ -14,4 +14,6 @@ Antes de executar qualquer migration ou iniciar serviços da `main2`:
 
 O `.env` privado deste worktree foi criado por `node scripts/configurar-ambiente-main2.mjs <caminho-do-env-original>`. Ele reutiliza temporariamente host, porta, usuário e senha do ERP original, mas usa `DB_NAME=erp_main2`, novo segredo JWT, `PORT=8886`, `JOBS_WORKER=false` e `FOCUS_NFE_AGENDADOR=false`. O arquivo permanece ignorado pelo Git. **Isolamento de dados foi confirmado pelo nome do banco; isolamento de credenciais ainda não foi implementado.** Não iniciar o sistema junto ao original até conferir portas do frontend e integrações manuais.
 
-Falta preparar banco de testes separado, testar instalação limpa e restauração e introduzir proteção contra comandos de migration no banco original.
+O banco `erp_main2_test` foi criado separado do desenvolvimento e recebeu as mesmas 112 migrations em instalação limpa. O arquivo versionado `.main2-db-guard` exige `DB_NAME=erp_main2` ao montar a URL do banco neste worktree; a tentativa de usar o nome do banco original foi bloqueada em teste. O `.env` privado contém também `ERP_MAIN2_DB_NAME=erp_main2`. Comandos Prisma executados fora dos scripts do projeto exigem conferência explícita do destino.
+
+Permanecem pendentes a credencial exclusiva, um teste de restauração e a validação completa dos serviços de desenvolvimento. Não foi copiado dado real.
