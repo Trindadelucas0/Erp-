@@ -82,6 +82,11 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
       'relatorios-financeiros',
     ],
   },
+  {
+    id: 'relatorios',
+    rotulo: 'Relatórios',
+    chaves: ['relatorio-estoque'],
+  },
 ]
 
 const CHAVES_AVULSAS = [
@@ -104,6 +109,7 @@ const ICONES_POR_CHAVE: Record<string, LucideIcon> = {
   contagens: ClipboardCheck,
   'auditoria-entradas': SearchCheck,
   estoque: Warehouse,
+  'relatorio-estoque': FileText,
   'enderecos-wms': MapPin,
   requisicoes: ClipboardList,
   'guardar-mercadorias': Archive,
