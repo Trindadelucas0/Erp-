@@ -32,6 +32,21 @@ const decimalOpcional = z.preprocess(
     })
 )
 
+const estoqueReposicaoOpcional = z.preprocess(
+  v => v === '' ? null : typeof v === 'string' ? Number(v.replace(',', '.')) : v,
+  z.number().finite().min(0, 'Estoque deve ser maior ou igual a zero').max(99999999999).nullable().optional()
+)
+const prazoReposicaoOpcional = z.preprocess(
+  v => v === '' ? null : v,
+  z.coerce.number().int().min(0, 'Prazo de reposição inválido').max(365, 'Prazo de reposição de até 365 dias').nullable().optional()
+)
+
+function refinarReposicao(dados: { estoqueMinimo?: number | null; estoqueMaximo?: number | null }, ctx: z.RefinementCtx) {
+  if (dados.estoqueMinimo != null && dados.estoqueMaximo != null && dados.estoqueMaximo < dados.estoqueMinimo) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Estoque máximo deve ser maior ou igual ao mínimo', path: ['estoqueMaximo'] })
+  }
+}
+
 const inteiroOpcional = z.preprocess(
   nulParaUndefined,
   z
@@ -270,6 +285,9 @@ const camposProduto = {
   ),
   nomeCompra: textoOpcionalNulavel(200),
   precoCusto: decimalOpcional,
+  estoqueMinimo: estoqueReposicaoOpcional,
+  estoqueMaximo: estoqueReposicaoOpcional,
+  prazoReposicaoDias: prazoReposicaoOpcional,
   precoVenda: decimalOpcional,
   agruparSimilaresRuptura: z.boolean().optional().default(false),
   fornecedores: z.array(esquemaProdutoFornecedor).optional().default([]),
@@ -322,6 +340,7 @@ export const esquemaDeCriacaoDeProduto = z
     refinarCodigosBarrasProduto(dados, ctx)
     refinarMultiplicadorEntradaPorUnidades(dados, ctx)
     refinarMultiploVendaFracionada(dados, ctx)
+    refinarReposicao(dados, ctx)
   })
 
 export const esquemaDeEdicaoDeProduto = z
@@ -346,6 +365,7 @@ export const esquemaDeEdicaoDeProduto = z
     refinarCodigosBarrasProduto(dados, ctx)
     refinarMultiplicadorEntradaPorUnidades(dados, ctx)
     refinarMultiploVendaFracionada(dados, ctx)
+    refinarReposicao(dados, ctx)
   })
 
 export const esquemaDeAtivarProduto = z.object({

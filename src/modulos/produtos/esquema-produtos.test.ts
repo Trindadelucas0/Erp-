@@ -35,6 +35,14 @@ describe('esquemaDeCriacaoDeProduto', () => {
     expect(r.success).toBe(true)
   })
 
+  it('valida os campos de reposição antes de gravar', () => {
+    expect(esquemaDeCriacaoDeProduto.safeParse({ ...payloadMinimo, estoqueMinimo: 5, estoqueMaximo: 4 }).success).toBe(false)
+    expect(esquemaDeCriacaoDeProduto.safeParse({ ...payloadMinimo, prazoReposicaoDias: 366 }).success).toBe(false)
+    const valido = esquemaDeCriacaoDeProduto.safeParse({ ...payloadMinimo, estoqueMinimo: 0, estoqueMaximo: 10, prazoReposicaoDias: 7 })
+    expect(valido.success).toBe(true)
+    if (valido.success) expect(valido.data.estoqueMinimo).toBe(0)
+  })
+
   it('rejeita produto sem marca', () => {
     const r = esquemaDeCriacaoDeProduto.safeParse({ ...payloadMinimo, marca: '' })
     expect(r.success).toBe(false)

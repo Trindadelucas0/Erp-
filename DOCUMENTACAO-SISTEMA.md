@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.32.0 — Compras
-**Última atualização:** 03/12/2026 (Configurações → Compras e limite na aprovação do pedido)
+**Versão do sistema:** 1.32.1 — Compras
+**Última atualização:** 03/12/2026 (Produtos → Compras grava estoque mínimo, máximo e prazo de reposição)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.32.1 — Compras (03/12/2026):** Produtos → Compras ganhou Estoque mínimo, Estoque máximo e Prazo de reposição (dias), opcionais por produto e gravados no PostgreSQL. O máximo não pode ficar abaixo do mínimo; a duplicação preserva esses valores.
 - **1.32.0 — Compras (03/12/2026):** Configurações → Compras permite gravar limites e metas por empresa no PostgreSQL e acompanhar os valores dos pedidos. A aprovação confere limite geral, fornecedor, marca e alçada; a política escolhida avisa, exige administrador ou bloqueia.
 - **1.31.0 — Relatório de estoque (03/12/2026):** nova tela em Relatórios → Estoque, com posição por produto, giro, cobertura, curva ABC, filtros e CSV. Os dados vêm de produtos, saldos e pedidos de venda da empresa ativa no PostgreSQL.
 - **1.30.9 — Regras Fiscais (03/12/2026):** em Clientes, o e-mail passa a ser opcional no contato simples e na lista de contatos; se preenchido, deve ser válido. Telefone ou celular continua obrigatório na tela e na API. O banco já aceita cliente sem e-mail.
@@ -80,6 +81,18 @@ flowchart LR
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
 
 ### 3.8 Mapa comercial
+
+**Produtos → Compras → Reposição:** o gestor pode informar estoque mínimo, máximo e prazo de reposição de cada produto. Ao salvar, o ERP confere se o máximo não é inferior ao mínimo e guarda os valores para a futura tela Sugestão de compras.
+
+```mermaid
+flowchart LR
+  Produto[Abrir produto] --> Compras[Abrir aba Compras]
+  Compras --> Reposicao[Informar mínimo, máximo e prazo]
+  Reposicao --> Validar{Máximo maior ou igual ao mínimo?}
+  Validar -->|Sim| Salvar[Salvar produto]
+  Validar -->|Não| Corrigir[Corrigir valores]
+  Salvar --> Sugestao[Usar na Sugestão de compras após integração da tela]
+```
 
 **Configurações → Compras:** o responsável define o orçamento mensal, limites por fornecedor e marca e metas. No pedido de compra, **Aprovar** consulta esses valores; o resultado pode avisar, pedir administrador ou bloquear. O acompanhamento consulta pedidos, vendas e estoque da empresa ativa.
 
@@ -234,6 +247,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+**Produtos → Compras → Reposição:** abra o cadastro do produto, entre na aba **Compras** e preencha **Estoque mínimo**, **Estoque máximo** e **Prazo de reposição (dias)** conforme necessário. Deixe em branco quando não houver regra específica. O máximo deve ser maior ou igual ao mínimo. Salve o produto; ao duplicá-lo, confira os valores copiados antes de salvar a cópia.
+
 **Configurações → Compras:** escolha a empresa ativa e abra **Configurações → Compras**. Em **Limite de compras**, informe o limite geral, exceções por mês, alçada, política e limites por fornecedor ou marca; clique **Salvar limites**. Em **Metas de compras**, defina os indicadores desejados e clique **Salvar metas**. O quadro **Acompanhamento** mostra o mês selecionado. Para aprovar um pedido enviado, use **Aprovar** no pedido; as exigências de documento aprovado já existentes continuam valendo.
 
 **Relatórios → Estoque:** escolha a empresa ativa, abra **Relatórios → Estoque**, consulte os totais e a posição por produto. Use **Buscar**, **Situação** e **Curva ABC** para reduzir a lista. **Exportar CSV** baixa somente as linhas exibidas. A tela exige acesso à página e permissão de visualizar estoque.
@@ -256,8 +271,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.32.0 — Compras |
-| Última atualização | 03/12/2026 (Configurações → Compras e limite na aprovação do pedido) |
+| Versão do sistema  | 1.32.1 — Compras |
+| Última atualização | 03/12/2026 (Produtos → Compras: reposição) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -522,8 +537,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.30.9 | Regras Fiscais | Clientes permite salvar sem e-mail, exige telefone ou celular e valida e-mail somente quando preenchido. | `/clientes` |
 | 1.31.0 | Relatório de estoque | Posição, valores, giro, cobertura, ABC, filtros e CSV por empresa ativa. | `/relatorios/estoque` |
 | 1.32.0 | Compras | Configurações de limite e metas por empresa, acompanhamento mensal e conferência no ato de aprovar o pedido. | `/configuracoes?aba=compras`, `/pedidos-compra` |
+| 1.32.1 | Compras | Campos opcionais de estoque mínimo, máximo e prazo de reposição por produto. | `/produtos?aba=compras` |
 
-**Versão vigente:** 1.32.0 — Compras.
+**Versão vigente:** 1.32.1 — Compras.
 
 ### Endereços em desenvolvimento local
 
@@ -2557,6 +2573,7 @@ Compras
   Múltiplo de compra            ──► Pedido > Lançamento > Múltiplo de compra
   Quantidade por embalagem      ──► Pedido > Lançamento > Itens por embalagem
   Preço de custo                ──► Pedido > Lançamento > Preço (sugestão)
+  Estoque mínimo / máximo e prazo de reposição ──► futura Sugestão de compras
   Preço de venda                ──► Precificação (Gravar) e cadastro Compras
 
 Fiscal
@@ -2577,6 +2594,7 @@ Fiscal
 | Camada                            | Caminho                                                                                                                                                                                                                                                                             |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Página UI                         | `frontend/app/produtos/page.tsx`                                                                                                                                                                                                                                                    |
+| Reposição do produto              | `frontend/app/produtos/page.tsx`; `src/modulos/produtos/esquema-produtos.ts`; `repositorio-produtos.ts`; `prisma/schema.prisma` (`Produto.estoqueMinimo`, `estoqueMaximo`, `prazoReposicaoDias`) |
 | Skeleton da lista                 | `frontend/components/ui/linhas-skeleton-tabela.tsx`                                                                                                                                                                                                                                 |
 | Paginação da lista                | `frontend/components/ui/controles-paginacao.tsx`                                                                                                                                                                                                                                    |
 | Vínculo fornecedor (aba Compras)  | `frontend/components/produtos/lista-fornecedores-produto.tsx`                                                                                                                                                                                                                       |
@@ -2649,6 +2667,9 @@ Fiscal
 | Nome de compra                           | Nome usado na compra             | Não                     | Digitação                              | —                                                  | Compras                                         | —                                                                              | —                                                                                                               |
 | Preço de custo                           | Preço de referência do produto   | Não                     | Digitação / migração                   | Cadastro ou import Santri                          | **Pedido → Preço** (sugestão origem estoque)    | Ao escolher o produto no pedido, pode sugerir este valor se > 0                | Opcional; valor > 0                                                                                             |
 | Preço de venda                           | Preço de venda do cadastro       | Não                     | Digitação / **Gravar** na Precificação | Cadastro ou grade da NF consolidada                | Pedido de venda (futuro)                        | **Gravar** na Precificação atualiza este campo; não sobrescreve Preço de custo | Opcional                                                                                                        |
+| Reposição · Estoque mínimo | Quantidade alvo mínima por produto | Não | Digitação | Cadastro do produto | Sugestão de compras após integração | Aceita zero ou vazio; grava no PostgreSQL | Se máximo informado, não pode excedê-lo |
+| Reposição · Estoque máximo | Quantidade alvo máxima por produto | Não | Digitação | Cadastro do produto | Sugestão de compras após integração | Aceita zero ou vazio; grava no PostgreSQL | Deve ser maior ou igual ao mínimo |
+| Reposição · Prazo de reposição (dias) | Dias para receber o produto | Não | Digitação | Cadastro do produto | Sugestão de compras após integração | Inteiro de 0 a 365; grava no PostgreSQL | Em branco, a futura sugestão usa o prazo da tela |
 | Fornecedor (do produto)                  | Quem fornece este item           | Condicional para compra | Seleção                                | **Fornecedores**                                   | **Pedido → produto**                            | Sem vínculo, código/unidade do pedido podem ficar incompletos                  | Fornecedor ativo; sem duplicar o mesmo                                                                          |
 | Código Original                          | Código no catálogo do fornecedor | Condicional             | Digitação                              | —                                                  | **Pedido → Código original**                    | Ao escolher o produto no pedido, preenche automaticamente                      | —                                                                                                               |
 | Múltiplo de compra                       | Múltiplo exigido na compra       | Não                     | Digitação                              | —                                                  | **Pedido → Múltiplo de compra**                 | Pedido pode avisar se qtd não for múltiplo                                     | Independente da quantidade por embalagem; vazio permanece vazio no save                                         |

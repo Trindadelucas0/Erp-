@@ -48,6 +48,9 @@ export type FormProdutoDuplicavel = {
   enderecosEstoque: EnderecoEstoqueForm[]
   nomeCompra: string
   precoCusto: string
+  estoqueMinimo: string
+  estoqueMaximo: string
+  prazoReposicaoDias: string
   precoVenda: string
   fornecedores: FornecedorProdutoForm[]
   similares: ProdutoSimilarItem[]
