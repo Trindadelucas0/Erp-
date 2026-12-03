@@ -50,7 +50,7 @@ describe('rotas de Configurações → Compras', () => {
   })
 
   it('usa só a empresa da sessão e exige acesso à aba', async () => {
-    expect((await pedir('GET')).statusCode).toBe(200)
+    expect((await pedir('GET', '')).statusCode).toBe(200)
     expect(servicoConfiguracaoCompras.obter).toHaveBeenCalledWith('a')
     expect(exigirAcessoAba).toHaveBeenCalledWith('u', 'configuracoes', 'compras:limites')
     expect((await pedir('GET', '/acompanhamento?competencia=2026-12')).statusCode).toBe(200)
