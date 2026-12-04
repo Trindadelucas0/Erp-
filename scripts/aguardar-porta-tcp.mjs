@@ -3,13 +3,18 @@
  * Uso: node scripts/aguardar-porta-tcp.mjs [host] [porta] [timeoutMs]
  */
 import net from 'node:net'
+import { fileURLToPath } from 'node:url'
+import { config } from 'dotenv'
+
+config({ path: fileURLToPath(new URL('../.env', import.meta.url)) })
 
 const host = process.argv[2]?.trim() || '127.0.0.1'
-const port = Number(process.argv[3] ?? 8885)
+const portaConfigurada = process.argv[3] ?? (process.env.PORT?.trim() || '8886')
+const port = Number(portaConfigurada)
 const timeoutMs = Number(process.argv[4] ?? 120_000)
 
-if (!Number.isFinite(port) || port <= 0) {
-  console.error('[aguardar-porta-tcp] Porta inválida:', process.argv[3])
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  console.error('[aguardar-porta-tcp] Porta inválida:', portaConfigurada)
   process.exit(1)
 }
 
