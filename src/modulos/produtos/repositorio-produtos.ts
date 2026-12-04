@@ -329,7 +329,7 @@ function mapearProdutoLista(produto: ProdutoListaDb, companyId: string) {
   }
 }
 
-async function idsProdutoCamposSemPonto(
+export async function idsProdutoCamposSemPonto(
   companyId: string,
   token: string
 ): Promise<string[]> {

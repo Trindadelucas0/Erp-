@@ -45,3 +45,5 @@ O arquivo versionado `.main2-db-guard` permite `erp_main2`, `erp_main2_test` e a
 **MIG-005A (04/12/2026):** a migration 121 adicionou o parâmetro por empresa a `ParametrizacaoCustoVenda` com padrão **Sim**. A execução usou `erp_main2_test` e `erp_main2` na porta local 5433. No banco de desenvolvimento, as contagens antes e depois foram 3 empresas, 2 orçamentos, 1 parametrização e 4.842 produtos. A parametrização existente recebeu o valor padrão. Para reverter o código, preserve a coluna e os valores gravados.
 
 **MIG-005B (04/12/2026):** a migration 122 adiciona duas colunas opcionais a `Orcamento` e um índice único para o resumo criptográfico do link público. Orçamentos anteriores começam sem link. Para reverter o código, preserve as colunas e remova o acesso público pela aplicação.
+
+**MIG-005C (04/12/2026):** a migration 123 acrescenta as tabelas de posição por lote e de ajustes. Ela não distribui saldo antigo por endereço. O PostgreSQL impede que o total confirmado ultrapasse o físico. Em caso de reversão do código, preserve as posições, o histórico e a proteção de integridade. Qualquer retirada da proteção exige antes conferir e reconciliar as posições.
