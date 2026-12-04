@@ -11,6 +11,7 @@ datasource db {
 }
 
 model Company {
+  lancamentosDesempenho      DesempenhoLancamento[]
   funcionarios                Funcionario[]
   cargos                      Cargo[]
   jornadas                    Jornada[]
@@ -2120,6 +2121,7 @@ model OrcamentoItem {
 }
 
 model Funcionario {
+  lancamentosDesempenho DesempenhoLancamento[]
   id                   String   @id @default(uuid())
   companyId            String
   company              Company  @relation(fields: [companyId], references: [id])
@@ -2139,6 +2141,22 @@ model Funcionario {
 
   @@index([companyId, ativo])
   @@index([companyId, cargoId])
+}
+
+model DesempenhoLancamento {
+  id            String      @id @default(uuid())
+  companyId     String
+  company       Company     @relation(fields: [companyId], references: [id])
+  funcionarioId String
+  funcionario   Funcionario @relation(fields: [funcionarioId], references: [id], onDelete: Cascade)
+  competencia   String
+  metricaId     String
+  valor         Decimal     @db.Decimal(14, 2)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([funcionarioId, competencia, metricaId])
+  @@index([companyId, competencia])
 }
 
 model Cargo {
