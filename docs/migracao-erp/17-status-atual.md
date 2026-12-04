@@ -2,6 +2,7 @@
 
 Atualizado em 04/12/2026.
 
+- MIG-005B: a proposta pública usa o orçamento salvo no PostgreSQL. O link pode ser gerado e revogado por quem tem permissão de edição na empresa e não expõe documentos, anexos ou observações internas. A migration 122 acrescenta duas colunas opcionais. A validação direcionada passou em `erp_main2_test`.
 - MIG-005A integrada à `main2`: Configurações → Vendas guarda a opção de cliente digitado por empresa. Orçamentos verifica o cadastro no Fastify e repete a verificação dentro da transação de fechamento. A migration 121 foi aplicada em `erp_main2` e `erp_main2_test`. Os 26 testes direcionados passaram, incluindo gravação, isolamento e bloqueio do fechamento no banco de testes. O Caixa e a entrega agendada seguem no escopo pendente da MIG-005.
 - MIG-008D integrada à `main2`: Pessoas → Feriados guarda decisões e feriados locais por empresa e ano no PostgreSQL. Migration 120 aplicada em `erp_main2`; seis testes de calendário/API, TypeScript, build e CRUD/isolamento temporário passaram. O calendário nacional da origem foi conferido com a lista federal de 2026. Controle de ponto e benefícios ainda não usam essas datas.
 - MIG-008C integrada à `main2`: Pessoas → Desempenho usa metas de Cargos, Funcionários e lançamentos manuais por competência no PostgreSQL. Migration 119 aplicada em `erp_main2`; quatro testes de cálculo/validação, TypeScript, build e CRUD/isolamento temporário passaram. Indicadores automáticos de ponto permanecem sem resultado até a integração do Controle de ponto; a nota exibida é explicitamente manual.
@@ -12,12 +13,12 @@ Atualizado em 04/12/2026.
 
 - Branch de integração: `main2`, criada de `main` (`b99a08b`) em worktree isolado.
 - Origem fixada para o recorte atual: `cliente/design` (`519979d`), igual a `origin/cliente/design` e com worktree limpo em `D:\Area de Trabalho\erp-frontend-`.
-- O recorte inclui todos os commits anteriores e os 27 commits de `d9c48cb..519979d`; não se limita ao último commit. A origem atual tem 89 rotas `page.tsx`; a `main2` tem 64, faltam 26 rotas e `/relatorios-financeiros` permanece exclusiva da `main2`.
+- O recorte inclui todos os commits anteriores e os 27 commits de `d9c48cb..519979d`. Após MIG-005B, a origem tem 89 rotas de tela e a `main2` tem 65, com 25 rotas ausentes. `/relatorios-financeiros` permanece exclusiva da `main2`.
 - A origem segue sem `frontend/dados/db.json` ou `seed.json`; nenhum dado desse repositório será importado. A migração preserva e evolui o PostgreSQL isolado da `main2`.
 - Última unidade concluída: MIG-008D (Pessoas → Feriados). MIG-008A/B/C, MIG-011A, MIG-004A, MIG-003A/B/C e MIG-010A também estão integradas em seus escopos documentados. A comparação completa das 18 telas novas e 17 alteradas ainda tem pendências detalhadas em `19-cobertura-telas-cliente.md`.
 - MIG-003B aplicou a migration 113 nos bancos da main2; a automação de proposta de limites da origem continua pendente.
 - MIG-003C integrada: Produtos → Compras recebeu estoque mínimo, máximo e prazo de reposição; migration 114 aplicada apenas nos bancos da main2. A Sugestão de compras usa essa base desde MIG-004A.
-- Último merge de funcionalidade: MIG-005A (cliente cadastrado em Orçamentos).
+- Último merge de funcionalidade: MIG-005B (Link do cliente).
 - Em andamento: MIG-001, conclusão do ambiente independente, e reconciliação do inventário completo em `519979d`. As próximas unidades devem tratar o estado final da origem por dependência funcional, não aplicar os commits por `cherry-pick`.
 - Próxima unidade recomendada após consolidar a MIG-001: fundação comercial compartilhada de permissões, crédito/prazo de retirada, Cargo e Produto; em seguida Orçamentos/Vendas, Recebimento e Separação WMS. Controle de ponto continua na trilha de Pessoas/RH após essas dependências compartilhadas.
 - Banco da main2: `erp_main2` contém a cópia do ERP local original (`erp`), cuja restauração foi validada com 114 migrações e contagens equivalentes em 14 conjuntos. As migrations aditivas de integração elevaram `erp_main2` e `erp_main2_test` a 120 em 04/12/2026. Na cópia inicial havia 3 empresas, 4 usuários, 4.842 produtos, 60 notas recebidas e 24 arquivos JPG copiados. Tokens de Focus NFe, ZapSign e boleto foram retirados **só da cópia** e as integrações desativadas. O antigo banco vazio permanece como `erp_main2_before_import_20261203`; `erp_main2_test` segue separado. Credencial exclusiva ainda pendente.

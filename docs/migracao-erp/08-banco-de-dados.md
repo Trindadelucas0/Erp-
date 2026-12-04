@@ -43,3 +43,5 @@ O pacote `erp_2026-12-04_04h00m01s.tar.gz` foi restaurado em `erp_main2_vps_2026
 O arquivo versionado `.main2-db-guard` permite `erp_main2`, `erp_main2_test` e a cópia local `erp_main2_vps_20261204` em endereço local. Na conferência da MIG-005A, o `.env` ativo apontava para a cópia local.
 
 **MIG-005A (04/12/2026):** a migration 121 adicionou o parâmetro por empresa a `ParametrizacaoCustoVenda` com padrão **Sim**. A execução usou `erp_main2_test` e `erp_main2` na porta local 5433. No banco de desenvolvimento, as contagens antes e depois foram 3 empresas, 2 orçamentos, 1 parametrização e 4.842 produtos. A parametrização existente recebeu o valor padrão. Para reverter o código, preserve a coluna e os valores gravados.
+
+**MIG-005B (04/12/2026):** a migration 122 adiciona duas colunas opcionais a `Orcamento` e um índice único para o resumo criptográfico do link público. Orçamentos anteriores começam sem link. Para reverter o código, preserve as colunas e remova o acesso público pela aplicação.

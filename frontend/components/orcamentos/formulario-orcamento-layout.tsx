@@ -8,6 +8,7 @@ import { MenuAcoesLinha } from '@/components/compartilhado/menu-acoes-linha'
 import { useSessaoDoUsuario } from '@/components/compartilhado/sessao-do-usuario'
 import { ModalDescontoOrcamento } from '@/components/orcamentos/modal-desconto-orcamento'
 import { ModalCopiarPedido } from '@/components/orcamentos/modal-copiar-pedido'
+import { CompartilharLinkOrcamento } from '@/components/orcamentos/compartilhar-link-orcamento'
 import { Abas } from '@/components/ui/abas'
 import { BadgeStatus } from '@/components/ui/badge-status'
 import { BotaoPrimario } from '@/components/ui/botao-primario'
@@ -1291,6 +1292,11 @@ export function FormularioOrcamentoLayout({ orcamentoId, iniciais }: Props) {
           </BotaoPrimario>
         </div>
       </div>
+
+      {idGravado && podeEditar && (
+        <CompartilharLinkOrcamento key={idGravado} id={idGravado} telefone={orcamento.telefone}
+          desabilitarGeracao={ocupado || orcamento.status === 'expirado'} />
+      )}
 
       {modalFinalizadoAberto ? (
         <div

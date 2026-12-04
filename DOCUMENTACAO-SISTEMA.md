@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.38.1 — Feriados
-**Última atualização:** 04/12/2026 (Configurações → Vendas controla cliente sem cadastro em Orçamentos)
+**Versão do sistema:** 1.39.0 — Link do cliente
+**Última atualização:** 04/12/2026 (Orçamentos → Link do cliente)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.39.0 — Link do cliente (04/12/2026):** o operador pode compartilhar uma proposta salva por link ou WhatsApp. O cliente consulta e imprime a proposta sem login. O link pode ser revogado e expira em até sete dias.
 - **1.38.1 — Feriados (04/12/2026):** Configurações → Vendas permite definir se a empresa aceita orçamento para cliente digitado. Quando desativado, Orçamentos exige seleção em **Buscar cliente** e o servidor confirma que o CPF/CNPJ pertence a um cliente da empresa ativa antes de salvar ou finalizar.
 - **1.38.0 — Feriados (04/12/2026):** Pessoas → Feriados mostra feriados nacionais e pontos facultativos usuais, permite adicionar datas estaduais/municipais e marcar se a empresa trabalha ou folga. Decisões e datas locais são salvas no PostgreSQL por empresa e ano. Controle de ponto e benefícios ainda não usam o calendário nesta versão.
 - **1.37.0 — Desempenho (04/12/2026):** Pessoas → Desempenho mostra metas de Cargos para os Funcionários da empresa e permite lançar métricas manuais por mês no PostgreSQL. A nota exibida considera apenas métricas manuais lançadas; assiduidade, pontualidade e horas trabalhadas aguardam Controle de ponto e ficam sem resultado.
@@ -354,8 +355,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.38.1 — Feriados |
-| Última atualização | 04/12/2026 (Configurações → Vendas controla cliente sem cadastro em Orçamentos) |
+| Versão do sistema  | 1.39.0 — Link do cliente |
+| Última atualização | 04/12/2026 (Orçamentos → Link do cliente) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -628,8 +629,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.37.0 | Desempenho | Lançamento e nota de métricas manuais por competência; métricas de ponto aguardam integração. | `/pessoas/desempenho` |
 | 1.38.0 | Feriados | Calendário anual com decisões da empresa e datas locais, preparado para ponto e benefícios. | `/pessoas/feriados` |
 | 1.38.1 | Feriados | Parâmetro por empresa para permitir ou bloquear orçamento com cliente digitado; bloqueio validado no servidor. | `/configuracoes?aba=vendas`, `/orcamentos` |
+| 1.39.0 | Link do cliente | Consulta pública por link revogável para uma proposta salva. | `/orcamentos/[id]`, `/orcamento-cliente/[token]` |
 
-**Versão vigente:** 1.38.1 — Feriados.
+**Versão vigente:** 1.39.0 — Link do cliente.
 
 ### Endereços em desenvolvimento local
 
@@ -2163,6 +2165,8 @@ flowchart TB
   PV --> PC["Consulta — condição, parcelas, valores e vencimentos de boleto"]
   Z --> T["Orçamento Convertido — edição bloqueada"]
   F --> I["Rodapé — Imprimir orçamento"]
+  F --> LC["Link do cliente — gerar ou revogar acesso à proposta salva"]
+  LC --> CL["Cliente abre a proposta pelo endereço recebido e pode imprimir ou salvar PDF"]
   F --> E["Rodapé — Enviar ao cliente"]
   E --> PDF["Salvar se editável e preparar PDF"]
   PDF --> W["Compartilhar pelo WhatsApp quando suportado"]
@@ -4775,6 +4779,10 @@ Some de vez ──► quando o estado deixa de ser pendente
 
 ### 6.21 Orçamentos — `/orcamentos`, `/orcamentos/novo` e `/orcamentos/[id]`
 
+**Link do cliente:** após salvar, o operador com permissão de edição clica em **Gerar link**. Pode **Copiar link** ou **Abrir WhatsApp** com o telefone informado. O cliente abre `/orcamento-cliente/[token]` sem login, confere itens, condições e valores e usa **Imprimir ou salvar PDF**. **Revogar link** encerra o acesso. Gerar outro endereço invalida o anterior. Endereços de localhost só funcionam no próprio computador.
+
+**Onde conferir o link:** a seção fica em `frontend/components/orcamentos/compartilhar-link-orcamento.tsx`. `POST/DELETE /orcamentos/:id/link-cliente` exige `vendas:edit` e usa a empresa da sessão. `POST /orcamentos/link-cliente/consulta` recebe a referência e a chave e responde apenas com os campos comerciais da proposta. A consulta usa o orçamento salvo, inclusive após edições. CPF/CNPJ, telefone, histórico, anexos e observações internas ficam na ficha do ERP.
+
 **Objetivo:** gravar a proposta, imprimir, compartilhar PDF pelo WhatsApp e criar um pedido de venda em **Fechar pedido**, sem checkbox de conversão.
 
 **Como usar:** Vendas → Orçamentos → Novo orçamento ou abra uma ficha. Informe cliente, itens e **Condição de pagamento**. Se Configurações → Vendas estiver com **Permitir vender para cliente sem cadastro? = Não**, use obrigatoriamente **Buscar cliente**; **Digitar** fica desabilitado. Boleto: escolha **Parâmetro de boleto** ativo e digite **Prazos em dias**, como 28/56/84. Crédito: selecione **Quantidade de parcelas** disponível nos cartões ativos. **Salvar orçamento** mantém Em aberto; **Fechar pedido** exige aprovação e converte uma única vez. **Copiar pedido** fica em **Mais opções**. No rodapé, **Imprimir orçamento** abre a impressão e **Enviar ao cliente** prepara o PDF para WhatsApp. Se não houver compartilhamento nativo, baixe e anexe manualmente pelo link mostrado. Telefone exige DDD; abrir o WhatsApp não registra envio. A retirar e No ato continuam sem endereço/Frete.
@@ -5747,7 +5755,7 @@ Produto `controlaEstoque=false`: tarefa ok, zero movimento. Chaves: `reqwms:{id}
 | Conversão | **Fechar pedido** sempre cria um `PedidoVenda` (`@@unique` por `orcamentoId`); número `PV-` + dígitos; status convertido. Bloqueio transacional de linha impede concorrência com edição, cópia e desconto. Nova tentativa → 409. Exige cliente, ≥1 item, pagamento válido e `vendas:approve`. Checkbox removido; flag legada não decide conversão. |
 | Pagamento | Cinco condições; boleto com parâmetro ativo da empresa, prazos positivos crescentes, valor por parcela, quantidade e média dentro dos limites. Crédito segue parcelas de cartões/adquirentes ativos. Revalidar no fechamento. Detalhes incompatíveis são limpos ao gravar. |
 | Vencimentos comerciais | Boleto dividido em centavos, ajuste na última parcela; dias contados da data civil de São Paulo no fechamento e gravados no pedido. Não emite cobrança. |
-| Compartilhamento | PDF autenticado e restrito à empresa; salva antes de gerar se editável. Compartilhamento nativo ou download + WhatsApp com anexação manual. Cancelamento não aciona envio. Sem link público. |
+| Compartilhamento | O PDF interno continua restrito à empresa. O Link do cliente é somente leitura, exige uma proposta válida com cliente e item e expira em sete dias ou quando vencer a proposta. A chave fica no fragmento do endereço e o PostgreSQL guarda somente seu resumo criptográfico. Geração e revogação registram a ação no histórico e invalidam o endereço anterior. |
 | Copiar pedido | Substitui itens do orçamento em aberto pelos do pedido escolhido; origem intacta. `vendas:edit`. |
 | Caixa | `STATUS_ORCAMENTO_RECEBIVEL` = `em_aberto` + `convertido`. Forma padrão Pix (`formaPadraoDoOrcamento`); condição de prazo não escolhe forma. |
 | Financeiro / estoque | Conversão **não** gera Contas a Receber nem movimento de estoque. Separação nasce só ao receber o pagamento (§6.22 / §7.27). |
@@ -5777,7 +5785,7 @@ Produto `controlaEstoque=false`: tarefa ok, zero movimento. Chaves: `reqwms:{id}
 | Senha                        | bcrypt; mudança/desativação invalida tokens antigos                                                                                                                                                                                       |
 | Ações sensíveis (assinatura) | Reautenticação com token curto (~15 min)                                                                                                                                                                                                  |
 | Permissões                   | Consultadas no banco (não “congeladas” só no JWT)                                                                                                                                                                                         |
-| Rotas públicas (front)       | `/login`, `/assinatura`, `/portal-fornecedor`, `/uploads` — sem cookie `erp_token`, `frontend/middleware.ts` libera passagem; `/uploads` precisa estar na lista para fotos de produto carregarem na tela de itens do portal do fornecedor |
+| Rotas públicas (front)       | `/login`, `/assinatura`, `/portal-fornecedor`, `/uploads`, `/orcamento-cliente/[token]`. A proposta pública exige a chave do endereço na API. |
 
 
 **Como usar — Estrutura WMS e Endereços WMS:** em **Logística → Endereços WMS**, use **Cadastrar endereços** no topo ou **Gerar em massa** no menu da linha (um apartamento ou uma faixa; a prévia mostra o código). A coluna **Nível** identifica rua, andar etc. **Excluir** na linha some com o vazio; se houver produto no código, realoque em Produtos > Logística. O `+` na linha acrescenta o próximo nível. O código sai `A-RC-20-01-2-05`; o tipo fica no apartamento. No **produto** (aba Logística), busque esse código no bloco **Endereços de estoque**. Se o produto **já está cadastrado**, clique **Salvar neste produto**. Se ainda está criando, use **Cadastrar produto** no rodapé. No **Kardex de Estoque**, os mesmos códigos aparecem no painel do produto (só leitura). **Configurações → Logística → Estrutura WMS** só aponta para essa tela. Detalhe nas fichas §6.17d / §6.17i / §6.17j / §6.8 e na regra §7.25.
