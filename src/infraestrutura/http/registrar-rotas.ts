@@ -46,6 +46,7 @@ import { rotasDoPortalFornecedor } from '../../modulos/portal-fornecedor/rotas-p
 import { rotasConciliacaoBancaria } from '../../modulos/conciliacao-bancaria/rotas-conciliacao-bancaria.js'
 import { rotasRelatorioEstoque } from '../../modulos/relatorios-estoque/rotas-relatorio-estoque.js'
 import { rotasJornadas } from '../../modulos/jornadas/rotas-jornadas.js'
+import { rotasSugestaoCompras } from '../../modulos/sugestao-compras/rotas-sugestao-compras.js'
 
 /**
  * Conecta cada módulo às suas rotas HTTP.
@@ -71,6 +72,7 @@ export async function registrarRotas(aplicacao: FastifyInstance): Promise<void> 
   await aplicacao.register(rotasConciliacaoBancaria)
   await aplicacao.register(rotasRelatorioEstoque, { prefix: '/relatorios' })
   await aplicacao.register(rotasJornadas, { prefix: '/jornadas' })
+  await aplicacao.register(rotasSugestaoCompras, { prefix: '/sugestao-compras' })
   await aplicacao.register(rotasDePendencias, { prefix: '/pendencias' })
   await aplicacao.register(rotasDeEnderecosWms, { prefix: '/enderecos-wms' })
   await aplicacao.register(rotasDeEstruturaWms, { prefix: '/estrutura-wms' })
