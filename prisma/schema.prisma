@@ -11,6 +11,7 @@ datasource db {
 }
 
 model Company {
+  cargos                      Cargo[]
   jornadas                    Jornada[]
   ajustesCustoEntrada          CustoEntradaAjuste[]
   memoriasCustoEntrada         CustoEntradaMemoria[]
@@ -2114,6 +2115,26 @@ model OrcamentoItem {
 
   @@index([orcamentoId])
   @@index([produtoId])
+}
+
+model Cargo {
+  id              String    @id @default(uuid())
+  companyId       String
+  company         Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  nome            String
+  descricao       String    @default("")
+  cbo             String    @default("")
+  funcoes         String[]  @default([])
+  metricas        Json      @default("[]")
+  descontoMaximo  Decimal?  @db.Decimal(5, 2)
+  insalubridade   String    @default("nao")
+  periculosidade  Boolean   @default(false)
+  ativo           Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([companyId, nome])
+  @@index([companyId, ativo])
 }
 
 model Jornada {

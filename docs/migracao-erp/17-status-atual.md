@@ -2,6 +2,7 @@
 
 Atualizado em 04/12/2026.
 
+- MIG-008A integrada à `main2`: Pessoas → Cargos com cadastro, edição, inativação e exclusão no PostgreSQL da empresa ativa. Migrations 116 e 117 aplicadas em `erp_main2`; a 117 garante nome único sem distinção de maiúsculas. Validação de tipos, build, três testes de esquema e CRUD/isolamento temporário no banco passaram. Cargos não substitui Papéis de acesso; vínculo com Funcionários, Desempenho e Salários permanece pendente.
 - MIG-011A integrada à `main2`: tela Pessoas → Jornadas, API Fastify protegida por permissão, cadastro multiempresa no PostgreSQL e migration 115 aplicada em `erp_main2`. Permissões `pessoas:*` sincronizadas no banco da main2; 3 testes de regras, verificação de tipos e build do frontend aprovados. O vínculo com funcionários, ponto e folha continua pendente.
 - MIG-004A integrada à `main2`: tela e fórmula da origem copiadas, API de cálculo e criação de rascunho ligadas ao PostgreSQL por empresa. Os 14 testes originais da fórmula, a build e uma consulta de 4.833 produtos passaram; o cálculo levou cerca de 0,7 segundo. Um pedido temporário foi criado em rascunho e removido com seu registro de auditoria. Os 17 testes direcionados passaram após o merge. MIG-004B continua pendente: devoluções de vendas ainda não têm tabela na main2 e deverão ser abatidas do histórico quando esse módulo entrar.
 

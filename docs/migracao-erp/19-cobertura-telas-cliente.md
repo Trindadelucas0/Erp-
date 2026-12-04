@@ -16,7 +16,7 @@ Conferência em 03/12/2026. Origem `D:\Area de Trabalho\erp-frontend-`, `cliente
 | Notas fiscais — Emissão | Pendente | Venda, fiscal e integração de emissão |
 | Notas fiscais — Entrada manual | Pendente | Entrada, itens, CFOP e financeiro |
 | Notas fiscais — Apuração | Pendente | Notas de entrada/saída e créditos fiscais |
-| Pessoas — Cargos | Pendente | Permissões, usuários, métricas, salário e logística |
+| Pessoas — Cargos | MIG-008A na main2: cadastro de RH no PostgreSQL; vínculo com Funcionários/Desempenho/Salários pendente; Papéis de acesso preservados | Permissões, usuários, métricas, salário e logística |
 | Pessoas — Contracheques | Pendente | Funcionários, ponto, salário e benefícios |
 | Pessoas — Contratação | Pendente | Funcionários, documentos e aprovação |
 | Pessoas — Controle de ponto | Pendente | Funcionários, jornadas e feriados |
