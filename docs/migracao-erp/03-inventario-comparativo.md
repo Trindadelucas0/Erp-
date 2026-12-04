@@ -4,7 +4,7 @@ Referência: `origin/cliente/design` (`d9c48cb`) da origem contra `main2` (`b99a
 
 | Grupo | Rotas ausentes no destino | Estado |
 |---|---|---|
-| Pessoas/RH | `/admissao/[token]`, `/aprovacoes-pendentes`, `/comprovante-ponto`, `/funcionarios`, `/pessoas/cargos`, `/pessoas/contra-cheques`, `/pessoas/contratacao`, `/pessoas/controle-ponto`, `/pessoas/desempenho`, `/pessoas/feriados`, `/pessoas/ferias`, `/pessoas/salarios`, `/pessoas/vale-transporte`, `/terminal-ponto` | `/pessoas/jornadas` integrada em MIG-011A; `/pessoas/cargos` integrada como cadastro base em MIG-008A; demais fluxos pendentes |
+| Pessoas/RH | `/admissao/[token]`, `/aprovacoes-pendentes`, `/comprovante-ponto`, `/funcionarios`, `/pessoas/cargos`, `/pessoas/contra-cheques`, `/pessoas/contratacao`, `/pessoas/controle-ponto`, `/pessoas/desempenho`, `/pessoas/feriados`, `/pessoas/ferias`, `/pessoas/salarios`, `/pessoas/vale-transporte`, `/terminal-ponto` | `/pessoas/jornadas` integrada em MIG-011A; `/pessoas/cargos` e `/funcionarios` integradas como cadastros base em MIG-008A/B; demais fluxos pendentes |
 | Vendas e logística | `/confirmar-devolucao`, `/devolucoes-venda`, `/entregas`, `/totem-retirada` | PENDENTE: dependem de venda, estoque, financeiro e permissões |
 | Fiscal | `/notas-fiscais/apuracao`, `/notas-fiscais/emissao`, `/notas-fiscais/manual` | PENDENTE: comparar com Entrada de Notas e Focus NFe existentes |
 | Compras | `/sugestao-compras` | PENDENTE: depende de produtos, estoque, pedidos e histórico |

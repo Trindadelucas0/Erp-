@@ -10,7 +10,7 @@ Conferência em 03/12/2026. Origem `D:\Area de Trabalho\erp-frontend-`, `cliente
 | Confirmar devolução | Pendente | Venda e devolução com efeitos no estoque e financeiro |
 | Devoluções de vendas | Pendente | Venda, estoque, financeiro e fiscal |
 | Entregas | Pendente | Pedido, separação, retirada e entrega |
-| Funcionários | Pendente | Pessoas, cargo, acesso, ponto e folha |
+| Funcionários | MIG-008B na main2: cadastro base com CPF compartilhado, Cargo/Jornada e admissão/desligamento; acesso, dados bancários, múltiplas empresas e benefícios da origem pendentes | Pessoas, cargo, acesso, ponto e folha |
 | Sugestão de compras | MIG-004A na main2: cálculo, tela e rascunho no PostgreSQL; MIG-004B (abatimento de devoluções) pendente | Produto, estoque, histórico, fornecedor e parâmetros de compras |
 | Totem de retirada | Pendente | Pedido de retirada, pagamento e disparo de separação |
 | Notas fiscais — Emissão | Pendente | Venda, fiscal e integração de emissão |
