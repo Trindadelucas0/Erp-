@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.39.0 — Link do cliente
-**Última atualização:** 04/12/2026 (Orçamentos → Link do cliente)
+**Versão do sistema:** 1.40.0 — DRE
+**Última atualização:** 04/12/2026 (Relatórios → DRE)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.40.0 — DRE (04/12/2026):** Relatórios → DRE mostra receitas, despesas e resultado com base nas contas e baixas da empresa ativa. O relatório permite alternar entre competência e caixa e exportar CSV.
 - **1.39.0 — Link do cliente (04/12/2026):** o operador pode compartilhar uma proposta salva por link ou WhatsApp. O cliente consulta e imprime a proposta sem login. O link pode ser revogado e expira em até sete dias.
 - **1.38.1 — Feriados (04/12/2026):** Configurações → Vendas permite definir se a empresa aceita orçamento para cliente digitado. Quando desativado, Orçamentos exige seleção em **Buscar cliente** e o servidor confirma que o CPF/CNPJ pertence a um cliente da empresa ativa antes de salvar ou finalizar.
 - **1.38.0 — Feriados (04/12/2026):** Pessoas → Feriados mostra feriados nacionais e pontos facultativos usuais, permite adicionar datas estaduais/municipais e marcar se a empresa trabalha ou folga. Decisões e datas locais são salvas no PostgreSQL por empresa e ano. Controle de ponto e benefícios ainda não usam o calendário nesta versão.
@@ -355,8 +356,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.39.0 — Link do cliente |
-| Última atualização | 04/12/2026 (Orçamentos → Link do cliente) |
+| Versão do sistema  | 1.40.0 — DRE |
+| Última atualização | 04/12/2026 (Relatórios → DRE) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -630,8 +631,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.38.0 | Feriados | Calendário anual com decisões da empresa e datas locais, preparado para ponto e benefícios. | `/pessoas/feriados` |
 | 1.38.1 | Feriados | Parâmetro por empresa para permitir ou bloquear orçamento com cliente digitado; bloqueio validado no servidor. | `/configuracoes?aba=vendas`, `/orcamentos` |
 | 1.39.0 | Link do cliente | Consulta pública por link revogável para uma proposta salva. | `/orcamentos/[id]`, `/orcamento-cliente/[token]` |
+| 1.40.0 | DRE | Demonstrativo por competência ou caixa e exportação em CSV. | `/relatorios/dre` |
 
-**Versão vigente:** 1.39.0 — Link do cliente.
+**Versão vigente:** 1.40.0 — DRE.
 
 ### Endereços em desenvolvimento local
 
@@ -2174,6 +2176,16 @@ flowchart TB
 ```
 
 ---
+
+##### 12.11 DRE
+
+```mermaid
+flowchart LR
+  A["Relatórios → DRE"] --> B["Escolher período e regime"]
+  B --> C["Conferir receitas, despesas e resultado"]
+  C --> D["Ver valores agrupados pelo plano financeiro"]
+  C --> E["Exportar CSV"]
+```
 
 #### 3.8.13 Diferenciais de valor (falar com o cliente)
 
@@ -5114,6 +5126,21 @@ Legado API
 **Regra / bloqueio:** a API exige sessão, empresa ativa e `pessoas:view` para leitura, `pessoas:edit` para salvar. O servidor valida ano, datas, duplicidade e escolhas, e ignora empresa enviada pelo cliente. Sem registro salvo, prevalece **Folga** nos feriados e **Trabalha** nos pontos facultativos usuais. A [Portaria MGI nº 11.460/2025](https://legis.sigepe.gov.br/sigepe-bgp-ws-legis/legis-service/download/?id=0026440285-ALPDF%2F2025) foi consultada como referência federal para 2026; decisões da empresa e feriados locais devem ser conferidos pelo responsável. Ponto e benefícios ainda não consomem estes dados nesta unidade.
 
 **Como validar:** adicionar feriado local, escolher Folga/Trabalha, salvar, recarregar e alternar empresa; conferir que decisões ficam separadas. Tentar data inválida, duplicada ou de outro ano e acesso sem permissão.
+
+### 6.30 Relatórios → DRE — `/relatorios/dre`
+
+**Como usar:** abra **Relatórios → DRE**, informe **Início**, **Fim** e **Regime**, e clique em **Consultar**. Use **Exportar CSV** para guardar o demonstrativo do período já consultado.
+
+| Seção | Campo | O que é | Obrigatório | Quem preenche | De onde vem | Para onde conecta | Como funciona | Regra / bloqueio |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Período | Início e fim | Datas do demonstrativo | Sim | Financeiro | Formulário | Consulta do DRE | Inclui as duas datas | Máximo 366 dias |
+| Período | Regime | Critério de apuração | Sim | Financeiro | Formulário | Contas ou baixas | Competência pela emissão, ou cadastro se não houver emissão. Caixa pela data da baixa. | Deve ser Competência ou Caixa |
+| Demonstrativo | Plano e valor | Grupo financeiro e soma | — | Sistema | Contas a Pagar e a Receber | Tabela e CSV | Filhos somam nos pais. Valores sem plano válido aparecem separados. | Planos inativos ou sem Mostrar na DRE são excluídos |
+| Margem | Estimativa de margem dos pedidos de venda | Indicador comercial | — | Sistema | Itens dos pedidos e custo atual do produto | Resumo separado | Receita dos itens menos custo estimado | Sem custo disponível em algum item, a margem fica indisponível |
+
+**Regra:** `GET /relatorios/dre` exige `financeiro:view` e empresa ativa. Contas canceladas e baixas de pagamento canceladas ficam fora. O resultado soma cada lançamento uma vez. Os valores de pedidos não são somados novamente aos títulos financeiros.
+
+**Onde olhar no código:** `frontend/app/relatorios/dre/page.tsx`, `src/modulos/relatorio-dre/relatorio-dre.ts`, `src/modulos/relatorio-dre/rotas-relatorio-dre.ts`.
 
 ## 7. Regras de negócio consolidadas
 
