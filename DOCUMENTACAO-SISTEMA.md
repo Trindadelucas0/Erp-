@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.34.0 — Sugestão de compras
-**Última atualização:** 04/12/2026 (Compras → Sugestão de compras consulta dados da empresa no PostgreSQL)
+**Versão do sistema:** 1.35.0 — Cargos
+**Última atualização:** 04/12/2026 (Pessoas → Cargos cadastra funções e metas por empresa no PostgreSQL)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.35.0 — Cargos (04/12/2026):** Pessoas → Cargos permite cadastrar nome, CBO, funções logísticas, métricas de desempenho e parâmetros de remuneração por empresa. O cadastro fica no PostgreSQL e exige permissão de Pessoas. Cargos ainda não são vinculados a funcionários nem calculam remuneração; o acesso ao ERP continua sendo definido em Configurações → Geral → Papéis.
 - **1.34.0 — Sugestão de compras (04/12/2026):** nova tela em Compras calcula reposição com histórico de pedidos de venda, saldo disponível, pedidos de compra a receber e parâmetros do produto. Permite filtrar, revisar quantidades, exportar CSV e gerar rascunho no fluxo de pedido de compra existente. A base ainda não tem devoluções de vendas; quando esse fluxo for integrado, suas quantidades deverão ser abatidas das vendas na sugestão.
 - **1.33.0 — Jornadas (04/12/2026):** Pessoas → Jornadas permite cadastrar, editar e excluir escalas por empresa, com dias, períodos, tolerância e escolha entre hora extra e banco de horas. O cadastro fica no PostgreSQL e exige permissão do módulo Pessoas. A ligação com funcionários, ponto e folha será entregue nas respectivas telas; esta versão não calcula pagamentos.
 - **1.32.1 — Compras (03/12/2026):** Produtos → Compras ganhou Estoque mínimo, Estoque máximo e Prazo de reposição (dias), opcionais por produto e gravados no PostgreSQL. O máximo não pode ficar abaixo do mínimo; a duplicação preserva esses valores.
@@ -83,6 +84,17 @@ flowchart LR
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
 
 ### 3.8 Mapa comercial
+
+**Pessoas → Cargos:** o responsável cadastra nome, CBO, funções logísticas, métricas, desconto máximo, insalubridade e periculosidade para a empresa ativa. O cadastro poderá ser vinculado a funcionários em uma próxima etapa. A concessão de acesso ao ERP continua em **Configurações → Geral → Papéis**.
+
+```mermaid
+flowchart LR
+  AbrirCargos[Abrir Pessoas e Cargos] --> NovoCargo[Clicar Novo cargo]
+  NovoCargo --> DadosCargo[Preencher nome CBO e descrição]
+  DadosCargo --> FuncoesCargo[Marcar funções e métricas]
+  FuncoesCargo --> SalvarCargo[Salvar cargo]
+  SalvarCargo --> ListaCargos[Consultar ou editar na lista]
+```
 
 **Compras → Sugestão de compras:** o comprador escolhe meses, filtros, dias de reposição e tipo de sugestão. O ERP consulta as vendas e o estoque da empresa, mostra quanto já vem em pedidos aprovados e sugere quantidades. Após revisar os itens e escolher o fornecedor, **Gerar pedido de compra** abre um rascunho no fluxo de Compras. Devoluções de vendas entrarão no cálculo quando seu módulo for integrado.
 
@@ -273,6 +285,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+**Pessoas → Cargos:** escolha a empresa ativa, abra **Pessoas → Cargos** e clique em **+ Novo cargo**. Informe **Nome**, **CBO** se houver, funções e métricas, e clique em **Salvar cargo**. Clique na linha para editar ou excluir. Para conceder acesso ao ERP, use **Configurações → Geral → Papéis**; o cargo de RH não concede acesso. A associação a funcionários, cálculo de desempenho e remuneração ainda não estão disponíveis nesta unidade.
+
 **Compras → Sugestão de compras:** escolha a empresa ativa, abra **Compras → Sugestão de compras**, selecione o período e os filtros e clique em **Calcular sugestão**. Confira a aba **Resultado**, ajuste as quantidades e escolha o fornecedor do pedido. **Gerar pedido de compra** cria um rascunho; abra o número exibido para completar as condições e aprovar pelo fluxo normal. **Exportar planilha (CSV)** baixa o resultado. É necessário acesso à página e permissão de Compras; a criação do pedido exige `compras:create`. Enquanto Devoluções de vendas não estiver integrado, o histórico usado no cálculo contém apenas pedidos de venda.
 
 **Pessoas → Jornadas:** abra **Pessoas → Jornadas** e clique em **+ Nova jornada**. Escolha os dias, informe cada período de trabalho e intervalo, confira a carga calculada e escolha **Hora extra** ou **Banco de horas**. Clique em **Cadastrar jornada**. Para alterar ou excluir, clique na linha da jornada. O cadastro exige permissão de Pessoas; vínculo com funcionários e cálculo de ponto/contracheque ainda não estão nesta unidade.
@@ -301,8 +315,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.34.0 — Sugestão de compras |
-| Última atualização | 04/12/2026 (Compras → Sugestão de compras) |
+| Versão do sistema  | 1.35.0 — Cargos |
+| Última atualização | 04/12/2026 (Pessoas → Cargos) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -570,8 +584,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.32.1 | Compras | Campos opcionais de estoque mínimo, máximo e prazo de reposição por produto. | `/produtos?aba=compras` |
 | 1.33.0 | Jornadas | Cadastro de dias, períodos, tolerância e compensação por empresa ativa. | `/pessoas/jornadas` |
 | 1.34.0 | Sugestão de compras | Sugere reposição por histórico, estoque e compras a receber; gera rascunho de pedido. | `/sugestao-compras` |
+| 1.35.0 | Cargos | Cadastro de funções, CBO, métricas e parâmetros de RH por empresa ativa, sem alterar Papéis de acesso. | `/pessoas/cargos` |
 
-**Versão vigente:** 1.34.0 — Sugestão de compras.
+**Versão vigente:** 1.35.0 — Cargos.
 
 ### Endereços em desenvolvimento local
 
@@ -2177,6 +2192,7 @@ Sem as etapas 1–4, o pedido pode falhar ou ficar incompleto (código/unidade v
 | Fornecedores                            | `/fornecedores`                                                                                      | `frontend/app/fornecedores/page.tsx`                                                                                    |
 | Transportadoras                         | `/transportadoras`                                                                                   | `frontend/app/transportadoras/page.tsx`                                                                                 |
 | Produtos                                | `/produtos`                                                                                          | `frontend/app/produtos/page.tsx`                                                                                        |
+| Cargos (Pessoas)                        | `/pessoas/cargos`                                                                                     | `frontend/app/pessoas/cargos/page.tsx`                                                                                   |
 | Orçamentos (lista)                      | `/orcamentos` (menu **Vendas**)                                                                      | `frontend/app/orcamentos/page.tsx`                                                                                      |
 | Novo orçamento                          | `/orcamentos/novo`                                                                                   | `frontend/app/orcamentos/novo/page.tsx` + `formulario-orcamento-layout.tsx`                                             |
 | Orçamento (ficha)                       | `/orcamentos/[id]`                                                                                   | `frontend/app/orcamentos/[id]/page.tsx` + `formulario-orcamento-layout.tsx`                                             |
@@ -4957,6 +4973,29 @@ Legado API
 **Regra / bloqueio:** a API exige sessão, empresa ativa e `compras:view`; para gerar pedido exige `compras:create`. Produto bloqueado para compra não aparece. O custo precisa ser positivo para o serviço existente aceitar o rascunho. Curva ABCD usa faturamento dos meses selecionados. A origem prevê vendas líquidas de devoluções, mas a `main2` ainda não possui o módulo de devolução: a ligação deverá ser concluída quando essa tela for integrada. Prazo por fornecedor da origem também não existe no cadastro atual; usa prazo do produto ou o informado nos filtros.
 
 **Como validar:** calcular em uma empresa com produtos, alternar filtros e meses, conferir a receber de pedido parcial com entrada consolidada, exportar CSV e gerar um rascunho. Usuário sem `compras:view` não calcula; sem `compras:create` não gera pedido. Pedido com custo ausente é recusado pela validação normal de Compras.
+
+### 6.26 Pessoas → Cargos — `/pessoas/cargos`
+
+**Objetivo:** cadastrar cargos de RH por empresa para associação futura aos funcionários. O cadastro não altera os Papéis que autorizam o acesso ao ERP.
+
+**Resumo visual:** Pessoas → Cargos → **+ Novo cargo** → dados, funções e métricas → **Salvar cargo**. Clique numa linha para editar ou excluir. A página usa `GET /cargos`; escrita usa `POST /cargos`, `PUT /cargos/:id` e `DELETE /cargos/:id`.
+
+**Onde olhar no código:** `frontend/app/pessoas/cargos/page.tsx`, `src/modulos/cargos/rotas-cargos.ts`, `prisma/schema.prisma` (`Cargo`), `src/compartilhado/paginas/registro-de-paginas.ts`, `frontend/lib/menu-grupos.ts`.
+
+| Aba | Campo | O que é | Obrigatório | Quem preenche | De onde vem | Para onde conecta | Como funciona | Regra / bloqueio |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Cargo | Nome | Identificação do cargo | Sim | Gestor | Digitação | `Cargo.nome` | Aparece na lista | Mínimo 2 caracteres; único por empresa na API |
+| Cargo | CBO | Código da ocupação | Não | Gestor | Digitação | `Cargo.cbo` | Armazenado no cadastro | Se preenchido, 6 dígitos, com hífen opcional |
+| Cargo | Descrição | Resumo do cargo | Não | Gestor | Digitação | `Cargo.descricao` | Armazenado no cadastro | Até 1.000 caracteres |
+| Cargo | Funções de logística | Separação de pedidos e Entrega | Não | Gestor | Marcação | `Cargo.funcoes` | Prepara vínculo futuro com operações | Não concede acesso operacional nesta unidade |
+| Cargo | Métricas de desempenho | Nome, fonte, meta e unidade | Não | Gestor | Digitação | `Cargo.metricas` | Prepara avaliação futura | Até 20 métricas; meta positiva |
+| Cargo | Desconto máximo (%) | Limite planejado para o cargo | Não | Gestor | Digitação | `Cargo.descontoMaximo` | Cadastro de RH | De 0 a 100; não limita vendas nesta unidade |
+| Cargo | Insalubridade e Periculosidade | Parâmetros do cargo | Não | Gestor | Seleção | `Cargo.insalubridade`, `Cargo.periculosidade` | Cadastro de RH | Não gera folha nesta unidade |
+| Cargo | Ativo | Situação do cadastro | Sim | Gestor | Marcação | `Cargo.ativo` | Aparece na lista | Inativo permanece armazenado |
+
+**Regra / bloqueio:** a API exige sessão, empresa ativa e permissão `pessoas:view/create/edit/delete` conforme a ação; consulta e alteração são filtradas pelo `companyId` da sessão. O acesso à página também depende da liberação por Papel. O cargo de RH não substitui `Role` nem altera permissões do ERP. Ainda não há vínculo com funcionário, ponto, desempenho ou folha.
+
+**Como validar:** criar, recarregar, editar, inativar e excluir um cargo; trocar de empresa e conferir isolamento; tentar nome duplicado, CBO inválido e acesso sem permissão.
 
 ## 7. Regras de negócio consolidadas
 
