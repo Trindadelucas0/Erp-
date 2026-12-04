@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
 **Versão do sistema:** 1.34.0 — Sugestão de compras
-**Última atualização:** 04/12/2026 (Compras → Sugestão de compras consulta dados da empresa no PostgreSQL)
+**Última atualização:** 04/12/2026 (Sugestão de compras pesquisa e pagina todo o catálogo da empresa)
 
 ## 1. Modo correção de bug
 
@@ -11,7 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
-- **1.34.0 — Sugestão de compras (04/12/2026):** nova tela em Compras calcula reposição com histórico de pedidos de venda, saldo disponível, pedidos de compra a receber e parâmetros do produto. Permite filtrar, revisar quantidades, exportar CSV e gerar rascunho no fluxo de pedido de compra existente. A base ainda não tem devoluções de vendas; quando esse fluxo for integrado, suas quantidades deverão ser abatidas das vendas na sugestão.
+- **1.34.0 — Sugestão de compras (04/12/2026):** nova tela em Compras calcula reposição com histórico de pedidos de venda, saldo disponível, pedidos de compra a receber e parâmetros do produto. O filtro Produto pesquisa todo o catálogo da empresa no PostgreSQL, pagina 50 itens por vez e preserva os itens marcados. Permite revisar quantidades, exportar CSV e gerar rascunho no fluxo de pedido de compra existente. A base ainda não tem devoluções de vendas; quando esse fluxo for integrado, suas quantidades deverão ser abatidas das vendas na sugestão.
 - **1.33.0 — Jornadas (04/12/2026):** Pessoas → Jornadas permite cadastrar, editar e excluir escalas por empresa, com dias, períodos, tolerância e escolha entre hora extra e banco de horas. O cadastro fica no PostgreSQL e exige permissão do módulo Pessoas. A ligação com funcionários, ponto e folha será entregue nas respectivas telas; esta versão não calcula pagamentos.
 - **1.32.1 — Compras (03/12/2026):** Produtos → Compras ganhou Estoque mínimo, Estoque máximo e Prazo de reposição (dias), opcionais por produto e gravados no PostgreSQL. O máximo não pode ficar abaixo do mínimo; a duplicação preserva esses valores.
 - **1.32.0 — Compras (03/12/2026):** Configurações → Compras permite gravar limites e metas por empresa no PostgreSQL e acompanhar os valores dos pedidos. A aprovação confere limite geral, fornecedor, marca e alçada; a política escolhida avisa, exige administrador ou bloqueia.
@@ -84,7 +84,7 @@ flowchart LR
 
 ### 3.8 Mapa comercial
 
-**Compras → Sugestão de compras:** o comprador escolhe meses, filtros, dias de reposição e tipo de sugestão. O ERP consulta as vendas e o estoque da empresa, mostra quanto já vem em pedidos aprovados e sugere quantidades. Após revisar os itens e escolher o fornecedor, **Gerar pedido de compra** abre um rascunho no fluxo de Compras. Devoluções de vendas entrarão no cálculo quando seu módulo for integrado.
+**Compras → Sugestão de compras:** o comprador escolhe meses, filtros, dias de reposição e tipo de sugestão. Em Produto, pode pesquisar por nome, SKU, barras ou marca em todo o catálogo da empresa e carregar mais resultados em blocos de 50. O ERP consulta as vendas e o estoque da empresa, mostra quanto já vem em pedidos aprovados e sugere quantidades. Após revisar os itens e escolher o fornecedor, **Gerar pedido de compra** abre um rascunho no fluxo de Compras. Devoluções de vendas entrarão no cálculo quando seu módulo for integrado.
 
 ```mermaid
 flowchart LR
@@ -273,7 +273,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
-**Compras → Sugestão de compras:** escolha a empresa ativa, abra **Compras → Sugestão de compras**, selecione o período e os filtros e clique em **Calcular sugestão**. Confira a aba **Resultado**, ajuste as quantidades e escolha o fornecedor do pedido. **Gerar pedido de compra** cria um rascunho; abra o número exibido para completar as condições e aprovar pelo fluxo normal. **Exportar planilha (CSV)** baixa o resultado. É necessário acesso à página e permissão de Compras; a criação do pedido exige `compras:create`. Enquanto Devoluções de vendas não estiver integrado, o histórico usado no cálculo contém apenas pedidos de venda.
+**Compras → Sugestão de compras:** escolha a empresa ativa, abra **Compras → Sugestão de compras**, selecione o período e os filtros e clique em **Calcular sugestão**. No filtro **Produto**, digite partes do nome, SKU, código de barras ou marca; a tela informa quantos itens foram carregados do total encontrado e **Carregar mais produtos** traz o próximo bloco de 50. As marcações permanecem ao trocar a busca. Sem produto marcado, o cálculo considera todos que passam pelos demais filtros. Confira a aba **Resultado**, ajuste as quantidades e escolha o fornecedor do pedido. **Gerar pedido de compra** cria um rascunho; abra o número exibido para completar as condições e aprovar pelo fluxo normal. **Exportar planilha (CSV)** baixa o resultado. É necessário acesso à página e permissão de Compras; a criação do pedido exige `compras:create`. Enquanto Devoluções de vendas não estiver integrado, o histórico usado no cálculo contém apenas pedidos de venda.
 
 **Pessoas → Jornadas:** abra **Pessoas → Jornadas** e clique em **+ Nova jornada**. Escolha os dias, informe cada período de trabalho e intervalo, confira a carga calculada e escolha **Hora extra** ou **Banco de horas**. Clique em **Cadastrar jornada**. Para alterar ou excluir, clique na linha da jornada. O cadastro exige permissão de Pessoas; vínculo com funcionários e cálculo de ponto/contracheque ainda não estão nesta unidade.
 
@@ -4940,13 +4940,14 @@ Legado API
 
 **Objetivo:** orientar a reposição com dados já registrados no ERP, permitindo gerar um pedido de compra em rascunho sem contornar a validação de fornecedor, produto e preço do fluxo existente.
 
-**Resumo visual:** filtros → `POST /sugestao-compras/calcular` → resultado por produto → revisão de quantidade → `POST /sugestao-compras/pedido` → rascunho em Pedidos de Compra. A lista completa de produtos para os filtros vem de `GET /sugestao-compras/produtos`, sempre da empresa ativa.
+**Resumo visual:** filtros → `POST /sugestao-compras/calcular` → resultado por produto → revisão de quantidade → `POST /sugestao-compras/pedido` → rascunho em Pedidos de Compra. O filtro Produto usa `GET /sugestao-compras/produtos?q=&pagina=&limite=50`, sempre da empresa ativa, com busca no servidor e paginação. `GET /sugestao-compras/marcas` mantém o filtro Marca completo sem depender da página de produtos carregada.
 
 **Onde olhar no código:** `frontend/app/sugestao-compras/page.tsx`, `frontend/lib/sugestao-compras.ts`, `src/modulos/sugestao-compras/rotas-sugestao-compras.ts`, `src/modulos/sugestao-compras/servico-sugestao-compras.ts`, `src/modulos/pedidos-compra/servico-pedidos-compra.ts`, `prisma/schema.prisma` (`Produto`, `EstoqueSaldo`, `PedidoVenda`, `PedidoCompra`, `NfeRecebidaItem`), `src/compartilhado/paginas/registro-de-paginas.ts` e `frontend/lib/menu-grupos.ts`.
 
 | Aba | Campo | O que é | Obrigatório | Quem preenche | De onde vem | Para onde conecta | Como funciona | Regra / bloqueio |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Filtros | Meses fechados para a média | Histórico de saídas | Sim | Comprador | Seleção | `PedidoVenda.data` e itens | Média por produto | De 1 a 12 meses fechados |
+| Filtros | Produto | Recorte opcional do catálogo | Não | Comprador | Busca e marcação | `Produto` da empresa ativa | Pesquisa no servidor e carrega 50 por página; marcações permanecem ao trocar a busca | Nenhum marcado = todos; busca segue §7.13 |
 | Filtros | Tipo de sugestão de compra baseada | Alvo de reposição | Sim | Comprador | Seleção | `Produto.estoqueMinimo` / `estoqueMaximo` | Média, mínimo ou máximo conforme opção | Produto sem parâmetro exigido recebe alvo zero nessa opção |
 | Filtros | Dias de entrega, segurança e ciclo | Horizonte de reposição | Sim | Comprador | Digitação/cadastro | `Produto.prazoReposicaoDias` e filtros | Projeta necessidade | Parâmetros não negativos; prazo do produto prevalece |
 | Resultado | Disponível | Saldo livre | — | Sistema | `EstoqueSaldo` | Cálculo da sugestão | Físico menos reservado e bloqueado | Empresa ativa |
@@ -4954,9 +4955,9 @@ Legado API
 | Resultado | Comprar | Quantidade revisada | Sim para gerar | Comprador | Sugestão editável | Pedido de compra | Arredonda conforme múltiplo de entrada | Maior que zero |
 | Resultado | Fornecedor do pedido | Parceiro do rascunho | Sim para gerar | Comprador | Cadastro de fornecedores | Pedido de compra | Um pedido para o fornecedor selecionado | Serviço de pedido valida fornecedor e itens |
 
-**Regra / bloqueio:** a API exige sessão, empresa ativa e `compras:view`; para gerar pedido exige `compras:create`. Produto bloqueado para compra não aparece. O custo precisa ser positivo para o serviço existente aceitar o rascunho. Curva ABCD usa faturamento dos meses selecionados. A origem prevê vendas líquidas de devoluções, mas a `main2` ainda não possui o módulo de devolução: a ligação deverá ser concluída quando essa tela for integrada. Prazo por fornecedor da origem também não existe no cadastro atual; usa prazo do produto ou o informado nos filtros.
+**Regra / bloqueio:** a API exige sessão, empresa ativa e `compras:view`; para gerar pedido exige `compras:create`. O catálogo inclui ativos e inativos, identifica os inativos no rótulo e nunca mistura empresas. A busca usa o contrato de produto do §7.13; o limite aceito é 10, 25, 50 ou 100 e a tela usa 50. Produto bloqueado para compra não aparece no resultado calculado. O custo precisa ser positivo para o serviço existente aceitar o rascunho. Curva ABCD usa faturamento dos meses selecionados. A origem prevê vendas líquidas de devoluções, mas a `main2` ainda não possui o módulo de devolução: a ligação deverá ser concluída quando essa tela for integrada. Prazo por fornecedor da origem também não existe no cadastro atual; usa prazo do produto ou o informado nos filtros.
 
-**Como validar:** calcular em uma empresa com produtos, alternar filtros e meses, conferir a receber de pedido parcial com entrada consolidada, exportar CSV e gerar um rascunho. Usuário sem `compras:view` não calcula; sem `compras:create` não gera pedido. Pedido com custo ausente é recusado pela validação normal de Compras.
+**Como validar:** abrir uma empresa com mais de 50 produtos, conferir o contador, carregar a página seguinte e pesquisar por várias palavras e por SKU com/sem ponto. Marcar um produto, trocar a busca e confirmar que a seleção permanece. Depois calcular, alternar filtros e meses, conferir a receber de pedido parcial com entrada consolidada, exportar CSV e gerar um rascunho. Usuário sem `compras:view` não consulta/calcula; sem `compras:create` não gera pedido. Pedido com custo ausente é recusado pela validação normal de Compras.
 
 ## 7. Regras de negócio consolidadas
 
@@ -5207,9 +5208,9 @@ Regra de ouro: em listagens e comboboxes de **catálogo** (produto, marca, CFOP,
 | OR por token           | Campos do módulo (ex. produto: nomeVenda, sku, codigoBarras, marca, EAN embalagem)                                                                                                                                                                          |
 | Parcial                | `contains` / `includes` — não equality                                                                                                                                                                                                                      |
 | Ponto visual (produto) | SKU e `nomeVenda` ignoram `.` (`9.325` acha `9325`; `6500` acha `6.500K`). Cadastro de SKU continua gravado sem ponto                                                                                                                                       |
-| Backend                | Helper de tokens: `filtro-busca-textual.ts`; produto: `filtro-busca-produto.ts` + `tokensSkuParaBusca`. Query opcional `marca=` no `GET /produtos` filtra **só** `Produto.marca` (AND com `q` se os dois vierem)                                            |
+| Backend                | Helper de tokens: `filtro-busca-textual.ts`; produto: `filtro-busca-produto.ts` + `tokensSkuParaBusca`. Query opcional `marca=` no `GET /produtos` filtra **só** `Produto.marca` (AND com `q` se os dois vierem). Sugestão de compras reutiliza o mesmo contrato em `GET /sugestao-compras/produtos?q=&pagina=&limite=` |
 | Frontend               | `normalizar-busca.ts` (`tokensBusca`, `textoContemTodosTermos`, `textosContemTodosTermos`, `textoContemTermoIgnorandoPontos` no combobox de produto)                                                                                                        |
-| Telas                  | Produtos, Pedido, Entrada Conciliar, Estoque, CFOP, catálogos, planos, marcas, fornecedores (nome), filtros locais (usuários, pessoa, banco), filtros de lista Contas a Pagar / Contas a Receber (Fornecedor/Cliente e Plano financeiro), **Endereços WMS**, **Tipos de Veículos** |
+| Telas                  | Produtos, Pedido, **Sugestão de compras**, Entrada Conciliar, Estoque, CFOP, catálogos, planos, marcas, fornecedores (nome), filtros locais (usuários, pessoa, banco), filtros de lista Contas a Pagar / Contas a Receber (Fornecedor/Cliente e Plano financeiro), **Endereços WMS**, **Tipos de Veículos** |
 | Cursor                 | `.cursor/rules/busca-textual-catalogo.mdc` (`alwaysApply`)                                                                                                                                                                                                  |
 
 

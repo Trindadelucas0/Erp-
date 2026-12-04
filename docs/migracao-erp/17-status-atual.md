@@ -4,6 +4,7 @@ Atualizado em 04/12/2026.
 
 - MIG-011A integrada à `main2`: tela Pessoas → Jornadas, API Fastify protegida por permissão, cadastro multiempresa no PostgreSQL e migration 115 aplicada em `erp_main2`. Permissões `pessoas:*` sincronizadas no banco da main2; 3 testes de regras, verificação de tipos e build do frontend aprovados. O vínculo com funcionários, ponto e folha continua pendente.
 - MIG-004A integrada à `main2`: tela e fórmula da origem copiadas, API de cálculo e criação de rascunho ligadas ao PostgreSQL por empresa. Os 14 testes originais da fórmula, a build e uma consulta de 4.833 produtos passaram; o cálculo levou cerca de 0,7 segundo. Um pedido temporário foi criado em rascunho e removido com seu registro de auditoria. Os 17 testes direcionados passaram após o merge. MIG-004B continua pendente: devoluções de vendas ainda não têm tabela na main2 e deverão ser abatidas do histórico quando esse módulo entrar.
+- Ajuste pós-MIG-004A na branch `codex/mig-004-catalogo-produtos`: o filtro Produto deixou de carregar o catálogo inteiro no navegador e passou a pesquisar/paginar no servidor em blocos de 50, preservando seleção e o filtro completo de marcas. Dezesseis testes direcionados e a build do frontend passaram; aguarda integração na `main2`.
 
 - Branch de integração: `main2`, criada de `main` (`b99a08b`) em worktree isolado.
 - Origem fixada para inventário: `origin/cliente/design` (`d9c48cb`).

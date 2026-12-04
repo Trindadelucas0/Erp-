@@ -5,7 +5,7 @@
  * cada produto, conforme os filtros. Do resultado, gera o pedido de compra em rascunho.
  * Regras do cálculo em lib/sugestao-compras.ts.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ProtegerRota } from '@/components/compartilhado/proteger-rota'
 import { Abas } from '@/components/ui/abas'
@@ -19,6 +19,7 @@ import { Aviso, Th, mensagemDeErroApi, useColecao } from '@/components/pessoas/c
 import { usePermissao } from '@/hooks/use-permissao'
 import { clienteHttp } from '@/services/api'
 import { formatarMoeda } from '@/lib/formatar-moeda'
+import { textosContemTodosTermos } from '@/lib/normalizar-busca'
 import { cn } from '@/lib/utils'
 import {
   FILTROS_PADRAO,
@@ -38,6 +39,7 @@ import {
 
 type Produto = { id: string; sku?: string; nomeVenda?: string; marca?: string; ativo?: boolean }
 type Fornecedor = { id: string; nome?: string; nomeFantasia?: string; ativo?: boolean }
+type RespostaCatalogoProdutos = { produtos: Produto[]; total: number; pagina: number; limite: number }
 
 type Linha = {
   produtoId: string
@@ -85,6 +87,8 @@ type Aba = 'filtros' | 'resultado'
 
 const qtd = (n: number | null | undefined) => (n == null ? '—' : n.toLocaleString('pt-BR', { maximumFractionDigits: 2 }))
 const ROTULO_ORIGEM_DIAS = { produto: 'do produto', fornecedor: 'do fornecedor', tela: 'da tela' } as const
+const LIMITE_CATALOGO_PRODUTOS = 50
+const DEBOUNCE_CATALOGO_MS = 300
 
 /** Seleção múltipla simples com busca (checkboxes nativos). */
 function SelecaoMultipla({
@@ -95,6 +99,12 @@ function SelecaoMultipla({
   aoMudar,
   omitir,
   aoMudarOmitir,
+  buscaControlada,
+  aoMudarBusca,
+  totalOpcoes,
+  carregando,
+  erro,
+  aoCarregarMais,
 }: {
   id: string
   rotulo: string
@@ -103,10 +113,26 @@ function SelecaoMultipla({
   aoMudar: (v: string[]) => void
   omitir?: boolean
   aoMudarOmitir?: (v: boolean) => void
+  buscaControlada?: string
+  aoMudarBusca?: (v: string) => void
+  totalOpcoes?: number
+  carregando?: boolean
+  erro?: string
+  aoCarregarMais?: () => void
 }) {
-  const [busca, setBusca] = useState('')
+  const [buscaInterna, setBuscaInterna] = useState('')
+  const busca = buscaControlada ?? buscaInterna
+  const buscaRemota = aoMudarBusca != null
   const termo = busca.trim().toLowerCase()
-  const visiveis = opcoes.filter((o) => !termo || o.rotulo.toLowerCase().includes(termo)).slice(0, 60)
+  const visiveis = buscaRemota
+    ? opcoes
+    : opcoes.filter((opcao) => !termo || textosContemTodosTermos([opcao.rotulo], termo)).slice(0, 60)
+  const total = totalOpcoes ?? opcoes.length
+  const podeCarregarMais = aoCarregarMais != null && opcoes.length < total
+  const mudarBusca = (valor: string) => {
+    if (aoMudarBusca) aoMudarBusca(valor)
+    else setBuscaInterna(valor)
+  }
   return (
     <fieldset className="space-y-2 rounded-md border border-border p-3">
       <legend className="px-1 text-sm font-medium">{rotulo}</legend>
@@ -114,7 +140,7 @@ function SelecaoMultipla({
         <label htmlFor={`${id}-busca`} className="sr-only">
           Buscar em {rotulo}
         </label>
-        <input id={`${id}-busca`} name={`${id}-busca`} type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar…" className={cn(classesCampo, 'max-w-xs')} />
+        <input id={`${id}-busca`} name={`${id}-busca`} type="search" value={busca} onChange={(e) => mudarBusca(e.target.value)} placeholder="Buscar…" className={cn(classesCampo, 'max-w-xs')} />
         {aoMudarOmitir && (
           <label htmlFor={`${id}-omitir`} className="flex items-center gap-2 text-sm">
             <input id={`${id}-omitir`} name={`${id}-omitir`} type="checkbox" className="size-4" checked={!!omitir} onChange={(e) => aoMudarOmitir(e.target.checked)} />
@@ -141,9 +167,21 @@ function SelecaoMultipla({
             {o.rotulo}
           </label>
         ))}
-        {!visiveis.length && <p className="text-sm text-muted-foreground">Nada encontrado.</p>}
+        {!carregando && !visiveis.length && <p className="text-sm text-muted-foreground">Nada encontrado.</p>}
       </div>
-      <p className="text-xs text-muted-foreground">{selecionados.length ? `${selecionados.length} marcado(s).` : 'Nenhum marcado = todos.'}</p>
+      {erro && <p className="text-sm text-destructive">{erro}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          {selecionados.length ? `${selecionados.length} marcado(s).` : 'Nenhum marcado = todos.'}
+          {buscaRemota ? ` Mostrando ${opcoes.length} de ${total}.` : ''}
+        </p>
+        {podeCarregarMais && (
+          <Button type="button" variant="outline" size="sm" onClick={aoCarregarMais} disabled={carregando}>
+            {carregando ? 'Carregando...' : 'Carregar mais produtos'}
+          </Button>
+        )}
+      </div>
+      {carregando && !podeCarregarMais && <p className="text-xs text-muted-foreground">Carregando produtos...</p>}
     </fieldset>
   )
 }
@@ -161,7 +199,7 @@ function CampoNumero({ id, rotulo, valor, aoMudar, ajuda }: { id: string; rotulo
 }
 
 function Conteudo() {
-  const produtos = useColecao<Produto>('/sugestao-compras/produtos', 'produtos')
+  const marcas = useColecao<string>('/sugestao-compras/marcas', 'marcas')
   const fornecedores = useColecao<Fornecedor>('/fornecedores', 'fornecedores')
   const empresas = useColecao<{ id: string; name?: string; active?: boolean }>('/companies', 'empresas')
   const podeGerarPedido = usePermissao('compras:create')
@@ -178,6 +216,51 @@ function Conteudo() {
   const [erroPedido, setErroPedido] = useState('')
   // Saldo do limite de compras do mês (Configurações › Compras).
   const [limiteMes, setLimiteMes] = useState<{ limite: number | null; comprometido: number; saldo: number | null } | null>(null)
+  const [buscaProdutos, setBuscaProdutos] = useState('')
+  const [produtosCatalogo, setProdutosCatalogo] = useState<Produto[]>([])
+  const [totalProdutos, setTotalProdutos] = useState(0)
+  const [paginaProdutos, setPaginaProdutos] = useState(0)
+  const [carregandoProdutos, setCarregandoProdutos] = useState(true)
+  const [erroProdutos, setErroProdutos] = useState('')
+  const requisicaoCatalogoRef = useRef(0)
+
+  const carregarProdutos = useCallback(async (pagina: number, anexar: boolean) => {
+    const requisicaoId = ++requisicaoCatalogoRef.current
+    setCarregandoProdutos(true)
+    setErroProdutos('')
+    try {
+      const { data } = await clienteHttp.get<RespostaCatalogoProdutos>('/sugestao-compras/produtos', {
+        params: { q: buscaProdutos.trim() || undefined, pagina, limite: LIMITE_CATALOGO_PRODUTOS },
+      })
+      if (requisicaoId !== requisicaoCatalogoRef.current) return
+      setProdutosCatalogo((atuais) => {
+        if (!anexar) return data.produtos
+        const unicos = new Map(atuais.map((produto) => [produto.id, produto]))
+        for (const produto of data.produtos) unicos.set(produto.id, produto)
+        return [...unicos.values()]
+      })
+      setTotalProdutos(data.total)
+      setPaginaProdutos(data.pagina)
+    } catch (falha) {
+      if (requisicaoId !== requisicaoCatalogoRef.current) return
+      if (!anexar) {
+        setProdutosCatalogo([])
+        setTotalProdutos(0)
+        setPaginaProdutos(0)
+      }
+      setErroProdutos(mensagemDeErroApi(falha, 'Não foi possível carregar os produtos.'))
+    } finally {
+      if (requisicaoId === requisicaoCatalogoRef.current) setCarregandoProdutos(false)
+    }
+  }, [buscaProdutos])
+
+  useEffect(() => {
+    requisicaoCatalogoRef.current += 1
+    setCarregandoProdutos(true)
+    const timer = window.setTimeout(() => void carregarProdutos(1, false), buscaProdutos ? DEBOUNCE_CATALOGO_MS : 0)
+    return () => window.clearTimeout(timer)
+  }, [buscaProdutos, carregarProdutos])
+
   useEffect(() => {
     clienteHttp
       .get<{ geral: { limite: number | null; comprometido: number; saldo: number | null } }>('/configuracoes-compras/acompanhamento')
@@ -191,12 +274,12 @@ function Conteudo() {
   const mudar = (parcial: Partial<FiltrosSugestao>) => setFiltros((f) => ({ ...f, ...parcial }))
 
   const opcoesProdutos = useMemo(
-    () => produtos.itens.map((p) => ({ valor: p.id, rotulo: `${p.sku ?? ''} · ${p.nomeVenda ?? ''}${p.ativo === false ? ' (inativo)' : ''}` })).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR')),
-    [produtos.itens]
+    () => produtosCatalogo.map((p) => ({ valor: p.id, rotulo: `${p.sku ?? ''} · ${p.nomeVenda ?? ''}${p.ativo === false ? ' (inativo)' : ''}` })),
+    [produtosCatalogo]
   )
   const opcoesMarcas = useMemo(
-    () => [...new Set(produtos.itens.map((p) => p.marca ?? '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')).map((m) => ({ valor: m, rotulo: m })),
-    [produtos.itens]
+    () => marcas.itens.map((marca) => ({ valor: marca, rotulo: marca })),
+    [marcas.itens]
   )
   const opcoesFornecedores = useMemo(
     () => fornecedores.itens.filter((f) => f.ativo !== false).map((f) => ({ valor: f.id, rotulo: f.nomeFantasia || f.nome || '' })).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR')),
@@ -407,7 +490,21 @@ function Conteudo() {
                   </label>
                 ))}
               </div>
-              <SelecaoMultipla id="filtro-produto" rotulo="Produto" opcoes={opcoesProdutos} selecionados={filtros.produtoIds} aoMudar={(v) => mudar({ produtoIds: v })} omitir={filtros.omitirProdutos} aoMudarOmitir={(v) => mudar({ omitirProdutos: v })} />
+              <SelecaoMultipla
+                id="filtro-produto"
+                rotulo="Produto"
+                opcoes={opcoesProdutos}
+                selecionados={filtros.produtoIds}
+                aoMudar={(v) => mudar({ produtoIds: v })}
+                omitir={filtros.omitirProdutos}
+                aoMudarOmitir={(v) => mudar({ omitirProdutos: v })}
+                buscaControlada={buscaProdutos}
+                aoMudarBusca={setBuscaProdutos}
+                totalOpcoes={totalProdutos}
+                carregando={carregandoProdutos}
+                erro={erroProdutos}
+                aoCarregarMais={() => void carregarProdutos(paginaProdutos + 1, true)}
+              />
               <SelecaoMultipla id="filtro-marca" rotulo="Marca" opcoes={opcoesMarcas} selecionados={filtros.marcas} aoMudar={(v) => mudar({ marcas: v })} omitir={filtros.omitirMarcas} aoMudarOmitir={(v) => mudar({ omitirMarcas: v })} />            </div>
           </CardPadrao>
 
