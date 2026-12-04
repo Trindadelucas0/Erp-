@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.36.0 — Funcionários
-**Última atualização:** 04/12/2026 (Cadastros → Funcionários vincula pessoa, cargo e jornada por empresa)
+**Versão do sistema:** 1.37.0 — Desempenho
+**Última atualização:** 04/12/2026 (Pessoas → Desempenho registra métricas manuais por mês)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.37.0 — Desempenho (04/12/2026):** Pessoas → Desempenho mostra metas de Cargos para os Funcionários da empresa e permite lançar métricas manuais por mês no PostgreSQL. A nota exibida considera apenas métricas manuais lançadas; assiduidade, pontualidade e horas trabalhadas aguardam Controle de ponto e ficam sem resultado.
 - **1.36.0 — Funcionários (04/12/2026):** Cadastros → Funcionários cadastra pessoas por CPF na empresa ativa, reutiliza a pessoa já existente, vincula Cargo e Jornada, registra admissão, experiência, desligamento e situação. O cadastro base não cria login, nem calcula ponto, salário ou folha; esses fluxos permanecem em integração.
 - **1.35.0 — Cargos (04/12/2026):** Pessoas → Cargos permite cadastrar nome, CBO, funções logísticas, métricas de desempenho e parâmetros de remuneração por empresa. O cadastro fica no PostgreSQL e exige permissão de Pessoas. O vínculo com funcionários entrou na 1.36.0; o cargo não calcula remuneração nem concede acesso ao ERP.
 - **1.34.0 — Sugestão de compras (04/12/2026):** nova tela em Compras calcula reposição com histórico de pedidos de venda, saldo disponível, pedidos de compra a receber e parâmetros do produto. Permite filtrar, revisar quantidades, exportar CSV e gerar rascunho no fluxo de pedido de compra existente. A base ainda não tem devoluções de vendas; quando esse fluxo for integrado, suas quantidades deverão ser abatidas das vendas na sugestão.
@@ -86,6 +87,15 @@ flowchart LR
 
 ### 3.8 Mapa comercial
 
+**Pessoas → Desempenho:** o gestor escolhe o mês e o Cargo, vê os funcionários e as metas cadastradas, informa o realizado das métricas manuais e acompanha a nota manual. Métricas dependentes de batidas de ponto aparecem como **Aguardando ponto** até esse módulo ser integrado.
+
+```mermaid
+flowchart LR
+  AbrirDesempenho[Abrir Pessoas e Desempenho] --> Mes[Escolher mês e Cargo]
+  Mes --> Metas[Conferir metas por funcionário]
+  Metas --> Lancar[Informar valor manual]
+  Lancar --> Nota[Ver nota manual e média]
+```
 **Cadastros → Funcionários:** o responsável informa o CPF. Se a pessoa já estiver cadastrada na empresa, o ERP reaproveita seu nome e evita duplicidade. Depois escolhe Cargo e, se desejar, Jornada, informa admissão e salva. A lista permite consultar, alterar situação e desligamento. O acesso ao sistema continua em **Configurações → Geral → Usuários**.
 
 ```mermaid
@@ -297,9 +307,11 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+**Pessoas → Desempenho:** escolha a empresa ativa, abra **Pessoas → Desempenho**, escolha o **Mês** e, se desejar, filtre por **Cargo**. Em cada métrica manual, digite o realizado e saia do campo para salvar. Apagar o valor remove o lançamento. A coluna **Nota manual** considera somente métricas manuais com valor; **Aguardando ponto** indica que o cálculo automático depende do Controle de ponto ainda não integrado. A edição exige permissão de Pessoas.
+
 **Cadastros → Funcionários:** escolha a empresa ativa, abra **Cadastros → Funcionários** e clique em **+ Novo funcionário**. Informe o **CPF**; ao sair do campo, o sistema avisa se a pessoa já existe. Escolha um **Cargo** ativo e, se aplicável, uma **Jornada** ativa; preencha **Data de admissão** e opcionalmente **Contrato de experiência**. Clique em **Salvar funcionário**. Abra uma linha para alterar vínculo, situação ou desligamento. O nome de uma pessoa já compartilhada é mantido pelo cadastro original. Login e permissões são administrados em **Configurações → Geral → Usuários**.
 
-**Pessoas → Cargos:** escolha a empresa ativa, abra **Pessoas → Cargos** e clique em **+ Novo cargo**. Informe **Nome**, **CBO** se houver, funções e métricas, e clique em **Salvar cargo**. Clique na linha para editar ou excluir. O cargo pode ser escolhido em **Cadastros → Funcionários**. Para conceder acesso ao ERP, use **Configurações → Geral → Papéis**; o cargo de RH não concede acesso. Cálculo de desempenho e remuneração ainda não estão disponíveis.
+**Pessoas → Cargos:** escolha a empresa ativa, abra **Pessoas → Cargos** e clique em **+ Novo cargo**. Informe **Nome**, **CBO** se houver, funções e métricas, e clique em **Salvar cargo**. Clique na linha para editar ou excluir. O cargo pode ser escolhido em **Cadastros → Funcionários** e suas metas manuais aparecem em **Pessoas → Desempenho**. Para conceder acesso ao ERP, use **Configurações → Geral → Papéis**; o cargo de RH não concede acesso. Remuneração ainda não é calculada.
 
 **Compras → Sugestão de compras:** escolha a empresa ativa, abra **Compras → Sugestão de compras**, selecione o período e os filtros e clique em **Calcular sugestão**. Confira a aba **Resultado**, ajuste as quantidades e escolha o fornecedor do pedido. **Gerar pedido de compra** cria um rascunho; abra o número exibido para completar as condições e aprovar pelo fluxo normal. **Exportar planilha (CSV)** baixa o resultado. É necessário acesso à página e permissão de Compras; a criação do pedido exige `compras:create`. Enquanto Devoluções de vendas não estiver integrado, o histórico usado no cálculo contém apenas pedidos de venda.
 
@@ -329,8 +341,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.36.0 — Funcionários |
-| Última atualização | 04/12/2026 (Cadastros → Funcionários) |
+| Versão do sistema  | 1.37.0 — Desempenho |
+| Última atualização | 04/12/2026 (Pessoas → Desempenho) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -600,8 +612,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.34.0 | Sugestão de compras | Sugere reposição por histórico, estoque e compras a receber; gera rascunho de pedido. | `/sugestao-compras` |
 | 1.35.0 | Cargos | Cadastro de funções, CBO, métricas e parâmetros de RH por empresa ativa, sem alterar Papéis de acesso. | `/pessoas/cargos` |
 | 1.36.0 | Funcionários | Cadastro base por CPF, Cargo, Jornada, admissão e desligamento; sem criar acesso ao ERP. | `/funcionarios` |
+| 1.37.0 | Desempenho | Lançamento e nota de métricas manuais por competência; métricas de ponto aguardam integração. | `/pessoas/desempenho` |
 
-**Versão vigente:** 1.36.0 — Funcionários.
+**Versão vigente:** 1.37.0 — Desempenho.
 
 ### Endereços em desenvolvimento local
 
@@ -2209,6 +2222,7 @@ Sem as etapas 1–4, o pedido pode falhar ou ficar incompleto (código/unidade v
 | Produtos                                | `/produtos`                                                                                          | `frontend/app/produtos/page.tsx`                                                                                        |
 | Cargos (Pessoas)                        | `/pessoas/cargos`                                                                                     | `frontend/app/pessoas/cargos/page.tsx`                                                                                   |
 | Funcionários                            | `/funcionarios`                                                                                        | `frontend/app/funcionarios/page.tsx`                                                                                      |
+| Desempenho (Pessoas)                    | `/pessoas/desempenho`                                                                                | `frontend/app/pessoas/desempenho/page.tsx`                                                                                |
 | Orçamentos (lista)                      | `/orcamentos` (menu **Vendas**)                                                                      | `frontend/app/orcamentos/page.tsx`                                                                                      |
 | Novo orçamento                          | `/orcamentos/novo`                                                                                   | `frontend/app/orcamentos/novo/page.tsx` + `formulario-orcamento-layout.tsx`                                             |
 | Orçamento (ficha)                       | `/orcamentos/[id]`                                                                                   | `frontend/app/orcamentos/[id]/page.tsx` + `formulario-orcamento-layout.tsx`                                             |
@@ -5009,7 +5023,7 @@ Legado API
 | Cargo | Insalubridade e Periculosidade | Parâmetros do cargo | Não | Gestor | Seleção | `Cargo.insalubridade`, `Cargo.periculosidade` | Cadastro de RH | Não gera folha nesta unidade |
 | Cargo | Ativo | Situação do cadastro | Sim | Gestor | Marcação | `Cargo.ativo` | Aparece na lista | Inativo permanece armazenado |
 
-**Regra / bloqueio:** a API exige sessão, empresa ativa e permissão `pessoas:view/create/edit/delete` conforme a ação; consulta e alteração são filtradas pelo `companyId` da sessão. O acesso à página também depende da liberação por Papel. O cargo de RH não substitui `Role` nem altera permissões do ERP. O vínculo com Funcionários foi integrado; ponto, desempenho e folha ainda não usam este cadastro.
+**Regra / bloqueio:** a API exige sessão, empresa ativa e permissão `pessoas:view/create/edit/delete` conforme a ação; consulta e alteração são filtradas pelo `companyId` da sessão. O acesso à página também depende da liberação por Papel. O cargo de RH não substitui `Role` nem altera permissões do ERP. Funcionários e Desempenho manual usam este cadastro; ponto e folha ainda não.
 
 **Como validar:** criar, recarregar, editar, inativar e excluir um cargo; trocar de empresa e conferir isolamento; tentar nome duplicado, CBO inválido e acesso sem permissão.
 
@@ -5035,6 +5049,27 @@ Legado API
 **Regra / bloqueio:** sessão, empresa ativa e `pessoas:view/create/edit` na API; página liberada por Papel. CPF já cadastrado como cliente, fornecedor ou transportadora na mesma empresa é reaproveitado; CPF já vinculado a funcionário é recusado. O cadastro base não gera `User`, senha, papel, ponto, salário, contracheque, benefício ou admissão digital. O ERP continua usando Configurações → Geral → Usuários para acesso. Exclusão não é oferecida para preservar o histórico.
 
 **Como validar:** cadastrar um CPF novo, voltar à lista, editar Cargo e Jornada, inativar; testar CPF já existente e duplicidade; trocar de empresa e conferir isolamento; tentar Cargo/Jornada de outra empresa e confirmar recusa.
+
+### 6.28 Pessoas → Desempenho — `/pessoas/desempenho`
+
+**Objetivo:** comparar lançamentos manuais do mês com as metas cadastradas em Cargos, por funcionário e empresa. As fontes automáticas de ponto ainda não têm dados e não entram na nota manual.
+
+**Resumo visual:** Pessoas → Desempenho → escolher Mês e Cargo → lançar valor da métrica manual → sair do campo para salvar → conferir percentual e Nota manual. `GET /desempenho-lancamentos?competencia=AAAA-MM` lista; `POST` cria ou atualiza; `DELETE /:id` remove.
+
+**Onde olhar no código:** `frontend/app/pessoas/desempenho/page.tsx`, `frontend/lib/rh/desempenho-manual.ts`, `src/modulos/desempenho/rotas-desempenho.ts`, `prisma/schema.prisma` (`DesempenhoLancamento`), `src/compartilhado/paginas/registro-de-paginas.ts`, `frontend/lib/menu-grupos.ts`.
+
+| Aba | Campo | O que é | Obrigatório | Quem preenche | De onde vem | Para onde conecta | Como funciona | Regra / bloqueio |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Filtros | Mês | Competência da avaliação | Sim | Gestor | Seleção | `DesempenhoLancamento.competencia` | Filtra lançamentos | Formato AAAA-MM válido |
+| Filtros | Cargo | Recorte opcional | Não | Gestor | Pessoas → Cargos | `Funcionario.cargoId` | Mostra funcionários do cargo | Apenas empresa ativa |
+| Tabela | Meta | Alvo do cargo | — | Sistema | `Cargo.metricas` | Nota manual | Informa referência | Métrica precisa estar cadastrada no cargo |
+| Tabela | Realizado manual | Valor atingido no mês | Não | Gestor | Digitação | `DesempenhoLancamento.valor` | Salva ao sair do campo; apagar remove | Só métrica manual do cargo e funcionário da empresa |
+| Tabela | Percentual | Atingimento da meta | — | Sistema | Meta e realizado | Tabela | Até 200%; nota limita cada parcela a 100% | Sem valor, fica vazio |
+| Tabela | Nota manual | Média das métricas manuais lançadas | — | Sistema | Percentuais manuais | Resumo | Média simples das métricas com valor | Não inclui ponto pendente |
+
+**Regra / bloqueio:** a API exige sessão, empresa ativa e `pessoas:view` para leitura, `pessoas:edit` para lançamento/exclusão. Funcionário e métrica são verificados no servidor antes de gravar; a competência deve ser mês válido. Métricas de assiduidade, pontualidade e horas trabalhadas aparecem **Aguardando ponto**, sem nota ou lançamento, até a tela Controle de ponto ser integrada. Lançamentos antigos de métrica removida permanecem no banco para histórico, mas não compõem a tabela atual.
+
+**Como validar:** criar dois funcionários com métricas manuais no cargo, lançar valores em um mês, recarregar, trocar mês e empresa, apagar um valor e conferir a média; tentar métrica automática ou funcionário de outra empresa pela API e confirmar recusa.
 
 ## 7. Regras de negócio consolidadas
 

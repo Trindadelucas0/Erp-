@@ -20,7 +20,7 @@ Conferência em 03/12/2026. Origem `D:\Area de Trabalho\erp-frontend-`, `cliente
 | Pessoas — Contracheques | Pendente | Funcionários, ponto, salário e benefícios |
 | Pessoas — Contratação | Pendente | Funcionários, documentos e aprovação |
 | Pessoas — Controle de ponto | Pendente | Funcionários, jornadas e feriados |
-| Pessoas — Desempenho | Pendente | Cargos, métricas, ponto e lançamentos |
+| Pessoas — Desempenho | MIG-008C na main2: metas e lançamentos manuais por mês no PostgreSQL; indicadores de ponto da origem pendentes | Cargos, métricas, ponto e lançamentos |
 | Pessoas — Férias | Pendente | Funcionários, ponto e folha |
 | Pessoas — Jornadas | Integrada em MIG-011A: cadastro isolado no PostgreSQL; vínculo com funcionários, ponto e folha pendente | Funcionários, ponto e feriados |
 | Pessoas — Salários | Pendente | Cargos, funcionários e folha |
