@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.33.0 — Jornadas
-**Última atualização:** 04/12/2026 (Pessoas → Jornadas com cadastro por empresa no PostgreSQL)
+**Versão do sistema:** 1.34.0 — Sugestão de compras
+**Última atualização:** 04/12/2026 (Compras → Sugestão de compras consulta dados da empresa no PostgreSQL)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.34.0 — Sugestão de compras (04/12/2026):** nova tela em Compras calcula reposição com histórico de pedidos de venda, saldo disponível, pedidos de compra a receber e parâmetros do produto. Permite filtrar, revisar quantidades, exportar CSV e gerar rascunho no fluxo de pedido de compra existente. A base ainda não tem devoluções de vendas; quando esse fluxo for integrado, suas quantidades deverão ser abatidas das vendas na sugestão.
 - **1.33.0 — Jornadas (04/12/2026):** Pessoas → Jornadas permite cadastrar, editar e excluir escalas por empresa, com dias, períodos, tolerância e escolha entre hora extra e banco de horas. O cadastro fica no PostgreSQL e exige permissão do módulo Pessoas. A ligação com funcionários, ponto e folha será entregue nas respectivas telas; esta versão não calcula pagamentos.
 - **1.32.1 — Compras (03/12/2026):** Produtos → Compras ganhou Estoque mínimo, Estoque máximo e Prazo de reposição (dias), opcionais por produto e gravados no PostgreSQL. O máximo não pode ficar abaixo do mínimo; a duplicação preserva esses valores.
 - **1.32.0 — Compras (03/12/2026):** Configurações → Compras permite gravar limites e metas por empresa no PostgreSQL e acompanhar os valores dos pedidos. A aprovação confere limite geral, fornecedor, marca e alçada; a política escolhida avisa, exige administrador ou bloqueia.
@@ -83,6 +84,18 @@ flowchart LR
 
 ### 3.8 Mapa comercial
 
+**Compras → Sugestão de compras:** o comprador escolhe meses, filtros, dias de reposição e tipo de sugestão. O ERP consulta as vendas e o estoque da empresa, mostra quanto já vem em pedidos aprovados e sugere quantidades. Após revisar os itens e escolher o fornecedor, **Gerar pedido de compra** abre um rascunho no fluxo de Compras. Devoluções de vendas entrarão no cálculo quando seu módulo for integrado.
+
+```mermaid
+flowchart LR
+  AbrirCompras[Abrir Sugestão de compras] --> Filtros[Escolher meses e filtros]
+  Filtros --> Calcular[Calcular sugestão]
+  Calcular --> Resultado[Conferir estoque vendas e a receber]
+  Resultado --> Revisar[Marcar itens e ajustar quantidades]
+  Revisar --> Fornecedor[Escolher fornecedor]
+  Fornecedor --> Rascunho[Gerar pedido de compra em rascunho]
+```
+
 **Pessoas → Jornadas:** o responsável define os dias e horários de trabalho, vê a carga semanal antes de salvar e escolhe o tratamento das horas a mais. O cadastro fica separado por empresa. A associação a funcionários e os cálculos de ponto/folha entram nas próximas telas.
 
 ```mermaid
@@ -95,7 +108,7 @@ flowchart LR
   Compensacao --> Salvar[Salvar jornada da empresa ativa]
 ```
 
-**Produtos → Compras → Reposição:** o gestor pode informar estoque mínimo, máximo e prazo de reposição de cada produto. Ao salvar, o ERP confere se o máximo não é inferior ao mínimo e guarda os valores para a futura tela Sugestão de compras.
+**Produtos → Compras → Reposição:** o gestor pode informar estoque mínimo, máximo e prazo de reposição de cada produto. Ao salvar, o ERP confere se o máximo não é inferior ao mínimo e guarda os valores para a tela Sugestão de compras.
 
 ```mermaid
 flowchart LR
@@ -104,7 +117,7 @@ flowchart LR
   Reposicao --> Validar{Máximo maior ou igual ao mínimo?}
   Validar -->|Sim| Salvar[Salvar produto]
   Validar -->|Não| Corrigir[Corrigir valores]
-  Salvar --> Sugestao[Usar na Sugestão de compras após integração da tela]
+  Salvar --> Sugestao[Usar na Sugestão de compras]
 ```
 
 **Configurações → Compras:** o responsável define o orçamento mensal, limites por fornecedor e marca e metas. No pedido de compra, **Aprovar** consulta esses valores; o resultado pode avisar, pedir administrador ou bloquear. O acompanhamento consulta pedidos, vendas e estoque da empresa ativa.
@@ -260,6 +273,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+**Compras → Sugestão de compras:** escolha a empresa ativa, abra **Compras → Sugestão de compras**, selecione o período e os filtros e clique em **Calcular sugestão**. Confira a aba **Resultado**, ajuste as quantidades e escolha o fornecedor do pedido. **Gerar pedido de compra** cria um rascunho; abra o número exibido para completar as condições e aprovar pelo fluxo normal. **Exportar planilha (CSV)** baixa o resultado. É necessário acesso à página e permissão de Compras; a criação do pedido exige `compras:create`. Enquanto Devoluções de vendas não estiver integrado, o histórico usado no cálculo contém apenas pedidos de venda.
+
 **Pessoas → Jornadas:** abra **Pessoas → Jornadas** e clique em **+ Nova jornada**. Escolha os dias, informe cada período de trabalho e intervalo, confira a carga calculada e escolha **Hora extra** ou **Banco de horas**. Clique em **Cadastrar jornada**. Para alterar ou excluir, clique na linha da jornada. O cadastro exige permissão de Pessoas; vínculo com funcionários e cálculo de ponto/contracheque ainda não estão nesta unidade.
 
 **Produtos → Compras → Reposição:** abra o cadastro do produto, entre na aba **Compras** e preencha **Estoque mínimo**, **Estoque máximo** e **Prazo de reposição (dias)** conforme necessário. Deixe em branco quando não houver regra específica. O máximo deve ser maior ou igual ao mínimo. Salve o produto; ao duplicá-lo, confira os valores copiados antes de salvar a cópia.
@@ -286,8 +301,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.33.0 — Jornadas |
-| Última atualização | 04/12/2026 (Pessoas → Jornadas) |
+| Versão do sistema  | 1.34.0 — Sugestão de compras |
+| Última atualização | 04/12/2026 (Compras → Sugestão de compras) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -554,8 +569,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.32.0 | Compras | Configurações de limite e metas por empresa, acompanhamento mensal e conferência no ato de aprovar o pedido. | `/configuracoes?aba=compras`, `/pedidos-compra` |
 | 1.32.1 | Compras | Campos opcionais de estoque mínimo, máximo e prazo de reposição por produto. | `/produtos?aba=compras` |
 | 1.33.0 | Jornadas | Cadastro de dias, períodos, tolerância e compensação por empresa ativa. | `/pessoas/jornadas` |
+| 1.34.0 | Sugestão de compras | Sugere reposição por histórico, estoque e compras a receber; gera rascunho de pedido. | `/sugestao-compras` |
 
-**Versão vigente:** 1.33.0 — Jornadas.
+**Versão vigente:** 1.34.0 — Sugestão de compras.
 
 ### Endereços em desenvolvimento local
 
@@ -2589,7 +2605,7 @@ Compras
   Múltiplo de compra            ──► Pedido > Lançamento > Múltiplo de compra
   Quantidade por embalagem      ──► Pedido > Lançamento > Itens por embalagem
   Preço de custo                ──► Pedido > Lançamento > Preço (sugestão)
-  Estoque mínimo / máximo e prazo de reposição ──► futura Sugestão de compras
+  Estoque mínimo / máximo e prazo de reposição ──► Sugestão de compras
   Preço de venda                ──► Precificação (Gravar) e cadastro Compras
 
 Fiscal
@@ -2683,9 +2699,9 @@ Fiscal
 | Nome de compra                           | Nome usado na compra             | Não                     | Digitação                              | —                                                  | Compras                                         | —                                                                              | —                                                                                                               |
 | Preço de custo                           | Preço de referência do produto   | Não                     | Digitação / migração                   | Cadastro ou import Santri                          | **Pedido → Preço** (sugestão origem estoque)    | Ao escolher o produto no pedido, pode sugerir este valor se > 0                | Opcional; valor > 0                                                                                             |
 | Preço de venda                           | Preço de venda do cadastro       | Não                     | Digitação / **Gravar** na Precificação | Cadastro ou grade da NF consolidada                | Pedido de venda (futuro)                        | **Gravar** na Precificação atualiza este campo; não sobrescreve Preço de custo | Opcional                                                                                                        |
-| Reposição · Estoque mínimo | Quantidade alvo mínima por produto | Não | Digitação | Cadastro do produto | Sugestão de compras após integração | Aceita zero ou vazio; grava no PostgreSQL | Se máximo informado, não pode excedê-lo |
-| Reposição · Estoque máximo | Quantidade alvo máxima por produto | Não | Digitação | Cadastro do produto | Sugestão de compras após integração | Aceita zero ou vazio; grava no PostgreSQL | Deve ser maior ou igual ao mínimo |
-| Reposição · Prazo de reposição (dias) | Dias para receber o produto | Não | Digitação | Cadastro do produto | Sugestão de compras após integração | Inteiro de 0 a 365; grava no PostgreSQL | Em branco, a futura sugestão usa o prazo da tela |
+| Reposição · Estoque mínimo | Quantidade alvo mínima por produto | Não | Digitação | Cadastro do produto | Sugestão de compras | Aceita zero ou vazio; grava no PostgreSQL | Se máximo informado, não pode excedê-lo |
+| Reposição · Estoque máximo | Quantidade alvo máxima por produto | Não | Digitação | Cadastro do produto | Sugestão de compras | Aceita zero ou vazio; grava no PostgreSQL | Deve ser maior ou igual ao mínimo |
+| Reposição · Prazo de reposição (dias) | Dias para receber o produto | Não | Digitação | Cadastro do produto | Sugestão de compras | Inteiro de 0 a 365; grava no PostgreSQL | Em branco, a sugestão usa o prazo da tela |
 | Fornecedor (do produto)                  | Quem fornece este item           | Condicional para compra | Seleção                                | **Fornecedores**                                   | **Pedido → produto**                            | Sem vínculo, código/unidade do pedido podem ficar incompletos                  | Fornecedor ativo; sem duplicar o mesmo                                                                          |
 | Código Original                          | Código no catálogo do fornecedor | Condicional             | Digitação                              | —                                                  | **Pedido → Código original**                    | Ao escolher o produto no pedido, preenche automaticamente                      | —                                                                                                               |
 | Múltiplo de compra                       | Múltiplo exigido na compra       | Não                     | Digitação                              | —                                                  | **Pedido → Múltiplo de compra**                 | Pedido pode avisar se qtd não for múltiplo                                     | Independente da quantidade por embalagem; vazio permanece vazio no save                                         |
@@ -4919,6 +4935,28 @@ Legado API
 **Regra / bloqueio:** a API exige sessão, empresa ativa e permissão `pessoas:view/create/edit/delete` conforme a ação. Todas as consultas e alterações usam `companyId` da sessão. Carga acima de 44 horas por semana ou 10 horas por dia é recusada; intervalo mínimo de 1 hora acima de 6 horas trabalhadas e de 15 minutos acima de 4 até 6 horas. A exclusão apaga apenas uma jornada ainda sem vínculo de funcionário.
 
 **Como validar:** cadastrar uma jornada, recarregar, editar e excluir; trocar de empresa e confirmar que não aparece; testar acesso sem permissão e período inválido. A página nova não indica quantidade de funcionários até esse cadastro ser integrado.
+
+### 6.25 Compras → Sugestão de compras — `/sugestao-compras`
+
+**Objetivo:** orientar a reposição com dados já registrados no ERP, permitindo gerar um pedido de compra em rascunho sem contornar a validação de fornecedor, produto e preço do fluxo existente.
+
+**Resumo visual:** filtros → `POST /sugestao-compras/calcular` → resultado por produto → revisão de quantidade → `POST /sugestao-compras/pedido` → rascunho em Pedidos de Compra. A lista completa de produtos para os filtros vem de `GET /sugestao-compras/produtos`, sempre da empresa ativa.
+
+**Onde olhar no código:** `frontend/app/sugestao-compras/page.tsx`, `frontend/lib/sugestao-compras.ts`, `src/modulos/sugestao-compras/rotas-sugestao-compras.ts`, `src/modulos/sugestao-compras/servico-sugestao-compras.ts`, `src/modulos/pedidos-compra/servico-pedidos-compra.ts`, `prisma/schema.prisma` (`Produto`, `EstoqueSaldo`, `PedidoVenda`, `PedidoCompra`, `NfeRecebidaItem`), `src/compartilhado/paginas/registro-de-paginas.ts` e `frontend/lib/menu-grupos.ts`.
+
+| Aba | Campo | O que é | Obrigatório | Quem preenche | De onde vem | Para onde conecta | Como funciona | Regra / bloqueio |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Filtros | Meses fechados para a média | Histórico de saídas | Sim | Comprador | Seleção | `PedidoVenda.data` e itens | Média por produto | De 1 a 12 meses fechados |
+| Filtros | Tipo de sugestão de compra baseada | Alvo de reposição | Sim | Comprador | Seleção | `Produto.estoqueMinimo` / `estoqueMaximo` | Média, mínimo ou máximo conforme opção | Produto sem parâmetro exigido recebe alvo zero nessa opção |
+| Filtros | Dias de entrega, segurança e ciclo | Horizonte de reposição | Sim | Comprador | Digitação/cadastro | `Produto.prazoReposicaoDias` e filtros | Projeta necessidade | Parâmetros não negativos; prazo do produto prevalece |
+| Resultado | Disponível | Saldo livre | — | Sistema | `EstoqueSaldo` | Cálculo da sugestão | Físico menos reservado e bloqueado | Empresa ativa |
+| Resultado | A receber | Compra ainda pendente | — | Sistema | Pedidos enviados, aprovados e parciais; entradas consolidadas | Cálculo da sugestão | Quantidade pedida menos consolidada por produto | Pedidos recebidos/cancelados não contam |
+| Resultado | Comprar | Quantidade revisada | Sim para gerar | Comprador | Sugestão editável | Pedido de compra | Arredonda conforme múltiplo de entrada | Maior que zero |
+| Resultado | Fornecedor do pedido | Parceiro do rascunho | Sim para gerar | Comprador | Cadastro de fornecedores | Pedido de compra | Um pedido para o fornecedor selecionado | Serviço de pedido valida fornecedor e itens |
+
+**Regra / bloqueio:** a API exige sessão, empresa ativa e `compras:view`; para gerar pedido exige `compras:create`. Produto bloqueado para compra não aparece. O custo precisa ser positivo para o serviço existente aceitar o rascunho. Curva ABCD usa faturamento dos meses selecionados. A origem prevê vendas líquidas de devoluções, mas a `main2` ainda não possui o módulo de devolução: a ligação deverá ser concluída quando essa tela for integrada. Prazo por fornecedor da origem também não existe no cadastro atual; usa prazo do produto ou o informado nos filtros.
+
+**Como validar:** calcular em uma empresa com produtos, alternar filtros e meses, conferir a receber de pedido parcial com entrada consolidada, exportar CSV e gerar um rascunho. Usuário sem `compras:view` não calcula; sem `compras:create` não gera pedido. Pedido com custo ausente é recusado pela validação normal de Compras.
 
 ## 7. Regras de negócio consolidadas
 

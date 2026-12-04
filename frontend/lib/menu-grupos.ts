@@ -56,7 +56,7 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
   {
     id: 'compras',
     rotulo: 'Compras',
-    chaves: ['pedidos-compra', 'entrada-notas', 'auditoria-entradas'],
+    chaves: ['pedidos-compra', 'sugestao-compras', 'entrada-notas', 'auditoria-entradas'],
   },
   {
     id: 'logistica',
@@ -111,6 +111,7 @@ const ICONES_POR_CHAVE: Record<string, LucideIcon> = {
   'pedidos-venda': ShoppingCart,
   'receber-pagamento': HandCoins,
   'pedidos-compra': ShoppingCart,
+  'sugestao-compras': ShoppingCart,
   'entrada-notas': FileInput,
   contagens: ClipboardCheck,
   'auditoria-entradas': SearchCheck,

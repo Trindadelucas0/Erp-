@@ -73,6 +73,12 @@ export const PAGINAS_VINCULAVEIS: readonly PaginaDoSistema[] = [
     modulo: 'compras',
   },
   {
+    chave: 'sugestao-compras',
+    caminho: '/sugestao-compras',
+    rotulo: 'Sugestão de compras',
+    modulo: 'compras',
+  },
+  {
     chave: 'entrada-notas',
     caminho: '/entrada-notas',
     rotulo: 'Entrada de Notas',
@@ -243,7 +249,7 @@ export const PAGINAS_PADRAO_POR_PAPEL_MENU: Record<
   (typeof PAPEIS_MENU_EXPLICITO)[number],
   readonly string[]
 > = {
-  comprador: ['pedidos-compra', 'entrada-notas'],
+  comprador: ['pedidos-compra', 'sugestao-compras', 'entrada-notas'],
   administrativo: ['entrada-notas'],
   logistica: [
     'contagens',

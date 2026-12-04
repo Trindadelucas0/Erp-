@@ -112,6 +112,7 @@ export const GRUPOS_TELAS_CATALOGO: GrupoTelasCatalogo[] = [
     rotulo: 'Compras',
     telas: [
       { pageKey: 'pedidos-compra', rotulo: 'Pedidos de Compra', abas: [] },
+      { pageKey: 'sugestao-compras', rotulo: 'Sugestão de compras', abas: [] },
       {
         pageKey: 'entrada-notas',
         rotulo: 'Entrada de Notas',
@@ -148,6 +149,13 @@ export const GRUPOS_TELAS_CATALOGO: GrupoTelasCatalogo[] = [
       },
       { pageKey: 'contas', rotulo: 'Contas', abas: [] },
       { pageKey: 'pendencias', rotulo: 'Pendências', abas: [] },
+    ],
+  },
+  {
+    id: 'pessoas',
+    rotulo: 'Pessoas',
+    telas: [
+      { pageKey: 'jornadas', rotulo: 'Jornadas', abas: [] },
     ],
   },
   {
