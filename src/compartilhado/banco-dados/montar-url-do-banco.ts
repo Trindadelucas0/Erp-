@@ -18,9 +18,15 @@ export function montarUrlDoBancoDeDados(): string {
 
   const marcador = resolve(process.cwd(), '.main2-db-guard')
   if (existsSync(marcador)) {
-    const bancoPermitido = readFileSync(marcador, 'utf8').trim()
-    if (!bancoPermitido || DB_NAME !== bancoPermitido) {
-      throw new Error(`Ambiente main2 exige DB_NAME=${bancoPermitido || '[não configurado]'}.`)
+    const bancosPermitidos = readFileSync(marcador, 'utf8')
+      .split(/\r?\n/)
+      .map((linha) => linha.trim())
+      .filter(Boolean)
+    if (!bancosPermitidos.includes(DB_NAME)) {
+      throw new Error(`Ambiente main2 aceita somente DB_NAME em: ${bancosPermitidos.join(', ') || '[não configurado]'}.`)
+    }
+    if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(DB_HOST)) {
+      throw new Error('Ambiente main2 exige um PostgreSQL local.')
     }
   }
 

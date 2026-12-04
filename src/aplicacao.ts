@@ -19,7 +19,10 @@ process.on('uncaughtException', (erro) => {
   console.error('[aplicacao] Exceção não capturada:', erro)
 })
 
-const porta = Number(process.env.PORT) || 8885
+const porta = Number(process.env.PORT?.trim() || '8886')
+if (!Number.isInteger(porta) || porta < 1 || porta > 65535) {
+  throw new Error('PORT deve ser uma porta entre 1 e 65535.')
+}
 
 const aplicacao = await criarServidor()
 

@@ -36,6 +36,7 @@ const conteudo = [
   `ERP_MAIN2_DB_NAME=${nomeNovo}`,
   `JWT_SECRET=${randomBytes(48).toString('hex')}`,
   'PORT=8886',
+  'FRONTEND_PORT=3334',
   'JOBS_WORKER=false',
   'FOCUS_NFE_AGENDADOR=false',
   '',

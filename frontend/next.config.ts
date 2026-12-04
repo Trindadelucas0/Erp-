@@ -19,7 +19,7 @@ const urlPublicaDaApi =
 const destinoApiInterno =
   combinedEnv.API_PROXY_DESTINO?.trim() ||
   process.env.API_PROXY_DESTINO?.trim() ||
-  'http://127.0.0.1:8886'
+  `http://127.0.0.1:${combinedEnv.PORT?.trim() || process.env.PORT?.trim() || '8886'}`
 
 const buildDeProducao = process.env.NODE_ENV === 'production'
 

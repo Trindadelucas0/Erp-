@@ -5879,6 +5879,10 @@ Produto `controlaEstoque=false`: tarefa ok, zero movimento. Chaves: `reqwms:{id}
 
 ## 11. Atalhos frequentes
 
+**Portas locais da main2:** no `.env` da raiz, `PORT` define a porta da API e `FRONTEND_PORT` define a do frontend. Os padrões são 8886 e 3334. Com `API_PROXY_DESTINO` e `NEXT_PUBLIC_API_URL` vazios, o navegador usa `/api` no mesmo endereço do frontend e o Next encaminha para a porta da API. Após trocar as portas, reinicie os serviços locais. O comando `npm run parar` atua nas portas configuradas, então use-o somente enquanto elas pertencerem à main2.
+
+**Banco local da main2:** a API e os comandos Prisma usam o `DB_NAME` e as credenciais do `.env`. Neste worktree, a trava aceita apenas PostgreSQL local nos bancos `erp_main2` e `erp_main2_vps_20261204`. Para selecionar a cópia restaurada, trocar as variáveis de conexão pelo perfil privado desse banco e reiniciar a API. Para aplicar as migrations pendentes no banco selecionado, usar `npm run db:migrate:deploy`. O [guia do banco local](docs/migracao-erp/08-banco-de-dados.md#cópia-da-vps-04122026) descreve como trocar e voltar à base anterior.
+
 
 | Tecla  | Ação típica                   |
 | ------ | ----------------------------- |
