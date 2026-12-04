@@ -155,6 +155,7 @@ export const GRUPOS_TELAS_CATALOGO: GrupoTelasCatalogo[] = [
     id: 'pessoas',
     rotulo: 'Pessoas',
     telas: [
+      { pageKey: 'cargos', rotulo: 'Cargos', abas: [] },
       { pageKey: 'jornadas', rotulo: 'Jornadas', abas: [] },
     ],
   },

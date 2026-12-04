@@ -115,6 +115,12 @@ export const PAGINAS_VINCULAVEIS: readonly PaginaDoSistema[] = [
     modulo: 'pessoas',
   },
   {
+    chave: 'cargos',
+    caminho: '/pessoas/cargos',
+    rotulo: 'Cargos',
+    modulo: 'pessoas',
+  },
+  {
     chave: 'enderecos-wms',
     caminho: '/enderecos-wms',
     rotulo: 'Endereços WMS',
