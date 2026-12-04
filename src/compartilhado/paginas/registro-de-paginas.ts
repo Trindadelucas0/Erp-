@@ -133,6 +133,12 @@ export const PAGINAS_VINCULAVEIS: readonly PaginaDoSistema[] = [
     modulo: 'pessoas',
   },
   {
+    chave: 'feriados',
+    caminho: '/pessoas/feriados',
+    rotulo: 'Feriados',
+    modulo: 'pessoas',
+  },
+  {
     chave: 'enderecos-wms',
     caminho: '/enderecos-wms',
     rotulo: 'Endereços WMS',

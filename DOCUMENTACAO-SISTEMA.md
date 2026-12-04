@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.37.0 — Desempenho
-**Última atualização:** 04/12/2026 (Pessoas → Desempenho registra métricas manuais por mês)
+**Versão do sistema:** 1.38.0 — Feriados
+**Última atualização:** 04/12/2026 (Pessoas → Feriados guarda calendário por empresa)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.38.0 — Feriados (04/12/2026):** Pessoas → Feriados mostra feriados nacionais e pontos facultativos usuais, permite adicionar datas estaduais/municipais e marcar se a empresa trabalha ou folga. Decisões e datas locais são salvas no PostgreSQL por empresa e ano. Controle de ponto e benefícios ainda não usam o calendário nesta versão.
 - **1.37.0 — Desempenho (04/12/2026):** Pessoas → Desempenho mostra metas de Cargos para os Funcionários da empresa e permite lançar métricas manuais por mês no PostgreSQL. A nota exibida considera apenas métricas manuais lançadas; assiduidade, pontualidade e horas trabalhadas aguardam Controle de ponto e ficam sem resultado.
 - **1.36.0 — Funcionários (04/12/2026):** Cadastros → Funcionários cadastra pessoas por CPF na empresa ativa, reutiliza a pessoa já existente, vincula Cargo e Jornada, registra admissão, experiência, desligamento e situação. O cadastro base não cria login, nem calcula ponto, salário ou folha; esses fluxos permanecem em integração.
 - **1.35.0 — Cargos (04/12/2026):** Pessoas → Cargos permite cadastrar nome, CBO, funções logísticas, métricas de desempenho e parâmetros de remuneração por empresa. O cadastro fica no PostgreSQL e exige permissão de Pessoas. O vínculo com funcionários entrou na 1.36.0; o cargo não calcula remuneração nem concede acesso ao ERP.
@@ -87,6 +88,15 @@ flowchart LR
 
 ### 3.8 Mapa comercial
 
+**Pessoas → Feriados:** o responsável abre o ano, confere os feriados nacionais e pontos facultativos, acrescenta os estaduais ou municipais e marca **Folga** ou **Trabalha** em cada data. **Salvar calendário** grava a decisão para a empresa ativa. Essas datas serão usadas na apuração do ponto e dos benefícios quando os respectivos módulos forem integrados.
+
+```mermaid
+flowchart LR
+  AbrirFeriados[Abrir Pessoas e Feriados] --> Ano[Escolher ano]
+  Ano --> Locais[Adicionar feriados locais]
+  Locais --> Decisao[Marcar Folga ou Trabalha]
+  Decisao --> SalvarCalendario[Salvar calendário da empresa]
+```
 **Pessoas → Desempenho:** o gestor escolhe o mês e o Cargo, vê os funcionários e as metas cadastradas, informa o realizado das métricas manuais e acompanha a nota manual. Métricas dependentes de batidas de ponto aparecem como **Aguardando ponto** até esse módulo ser integrado.
 
 ```mermaid
@@ -307,6 +317,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+**Pessoas → Feriados:** escolha a empresa ativa e abra **Pessoas → Feriados**. Navegue para o ano desejado, confira os feriados e pontos facultativos, use **Adicionar feriado estadual ou municipal** para datas locais e escolha **Folga (não trabalha)** ou **Trabalha** em cada linha. Clique em **Salvar calendário** antes de trocar de ano. A tela exige permissão de Pessoas para editar; o calendário ainda não altera ponto, folha ou benefícios automaticamente.
+
 **Pessoas → Desempenho:** escolha a empresa ativa, abra **Pessoas → Desempenho**, escolha o **Mês** e, se desejar, filtre por **Cargo**. Em cada métrica manual, digite o realizado e saia do campo para salvar. Apagar o valor remove o lançamento. A coluna **Nota manual** considera somente métricas manuais com valor; **Aguardando ponto** indica que o cálculo automático depende do Controle de ponto ainda não integrado. A edição exige permissão de Pessoas.
 
 **Cadastros → Funcionários:** escolha a empresa ativa, abra **Cadastros → Funcionários** e clique em **+ Novo funcionário**. Informe o **CPF**; ao sair do campo, o sistema avisa se a pessoa já existe. Escolha um **Cargo** ativo e, se aplicável, uma **Jornada** ativa; preencha **Data de admissão** e opcionalmente **Contrato de experiência**. Clique em **Salvar funcionário**. Abra uma linha para alterar vínculo, situação ou desligamento. O nome de uma pessoa já compartilhada é mantido pelo cadastro original. Login e permissões são administrados em **Configurações → Geral → Usuários**.
@@ -341,8 +353,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.37.0 — Desempenho |
-| Última atualização | 04/12/2026 (Pessoas → Desempenho) |
+| Versão do sistema  | 1.38.0 — Feriados |
+| Última atualização | 04/12/2026 (Pessoas → Feriados) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -613,8 +625,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.35.0 | Cargos | Cadastro de funções, CBO, métricas e parâmetros de RH por empresa ativa, sem alterar Papéis de acesso. | `/pessoas/cargos` |
 | 1.36.0 | Funcionários | Cadastro base por CPF, Cargo, Jornada, admissão e desligamento; sem criar acesso ao ERP. | `/funcionarios` |
 | 1.37.0 | Desempenho | Lançamento e nota de métricas manuais por competência; métricas de ponto aguardam integração. | `/pessoas/desempenho` |
+| 1.38.0 | Feriados | Calendário anual com decisões da empresa e datas locais, preparado para ponto e benefícios. | `/pessoas/feriados` |
 
-**Versão vigente:** 1.37.0 — Desempenho.
+**Versão vigente:** 1.38.0 — Feriados.
 
 ### Endereços em desenvolvimento local
 
@@ -2223,6 +2236,7 @@ Sem as etapas 1–4, o pedido pode falhar ou ficar incompleto (código/unidade v
 | Cargos (Pessoas)                        | `/pessoas/cargos`                                                                                     | `frontend/app/pessoas/cargos/page.tsx`                                                                                   |
 | Funcionários                            | `/funcionarios`                                                                                        | `frontend/app/funcionarios/page.tsx`                                                                                      |
 | Desempenho (Pessoas)                    | `/pessoas/desempenho`                                                                                | `frontend/app/pessoas/desempenho/page.tsx`                                                                                |
+| Feriados (Pessoas)                      | `/pessoas/feriados`                                                                                  | `frontend/app/pessoas/feriados/page.tsx`                                                                                  |
 | Orçamentos (lista)                      | `/orcamentos` (menu **Vendas**)                                                                      | `frontend/app/orcamentos/page.tsx`                                                                                      |
 | Novo orçamento                          | `/orcamentos/novo`                                                                                   | `frontend/app/orcamentos/novo/page.tsx` + `formulario-orcamento-layout.tsx`                                             |
 | Orçamento (ficha)                       | `/orcamentos/[id]`                                                                                   | `frontend/app/orcamentos/[id]/page.tsx` + `formulario-orcamento-layout.tsx`                                             |
@@ -5070,6 +5084,25 @@ Legado API
 **Regra / bloqueio:** a API exige sessão, empresa ativa e `pessoas:view` para leitura, `pessoas:edit` para lançamento/exclusão. Funcionário e métrica são verificados no servidor antes de gravar; a competência deve ser mês válido. Métricas de assiduidade, pontualidade e horas trabalhadas aparecem **Aguardando ponto**, sem nota ou lançamento, até a tela Controle de ponto ser integrada. Lançamentos antigos de métrica removida permanecem no banco para histórico, mas não compõem a tabela atual.
 
 **Como validar:** criar dois funcionários com métricas manuais no cargo, lançar valores em um mês, recarregar, trocar mês e empresa, apagar um valor e conferir a média; tentar métrica automática ou funcionário de outra empresa pela API e confirmar recusa.
+
+### 6.29 Pessoas → Feriados — `/pessoas/feriados`
+
+**Objetivo:** registrar, por empresa e ano, a decisão de trabalhar ou folgar nos feriados listados e as datas estaduais/municipais incluídas pelo gestor. O calendário é base para integração futura com Controle de ponto e benefícios.
+
+**Resumo visual:** Pessoas → Feriados → escolher ano → adicionar feriado local e/ou definir **Trabalhamos?** → **Salvar calendário**. A página usa `GET /feriados/:ano` e `PUT /feriados/:ano`.
+
+**Onde olhar no código:** `frontend/app/pessoas/feriados/page.tsx`, `frontend/lib/rh/feriados.ts`, `src/modulos/feriados/rotas-feriados.ts`, `prisma/schema.prisma` (`CalendarioFeriados`), `src/compartilhado/paginas/registro-de-paginas.ts`, `frontend/lib/menu-grupos.ts`.
+
+| Aba | Campo | O que é | Obrigatório | Quem preenche | De onde vem | Para onde conecta | Como funciona | Regra / bloqueio |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Calendário | Ano | Ano do calendário | Sim | Gestor | Navegação | `CalendarioFeriados.ano` | Carrega decisões da empresa | Entre 2000 e 2100 |
+| Lista | Feriado | Nacional, ponto facultativo ou local | — | Sistema / gestor | Lista embutida ou inclusão | `CalendarioFeriados.locais` | Aparece no ano | Data local válida, única e do ano |
+| Lista | Trabalhamos? | Folga ou trabalha | Sim para salvar decisão | Gestor | Seleção | `CalendarioFeriados.decisoes` | Define a decisão da empresa | Não aceita decisão para data sem feriado |
+| Inclusão | Data, Nome do feriado, Tipo | Feriado estadual/municipal | Sim ao incluir | Gestor | Digitação | `CalendarioFeriados.locais` | Entra na lista e no calendário | Não pode coincidir com feriado já listado |
+
+**Regra / bloqueio:** a API exige sessão, empresa ativa e `pessoas:view` para leitura, `pessoas:edit` para salvar. O servidor valida ano, datas, duplicidade e escolhas, e ignora empresa enviada pelo cliente. Sem registro salvo, prevalece **Folga** nos feriados e **Trabalha** nos pontos facultativos usuais. O calendário do governo federal foi usado como referência para 2026; decisões da empresa e feriados locais devem ser conferidos pelo responsável. Ponto e benefícios ainda não consomem estes dados nesta unidade.
+
+**Como validar:** adicionar feriado local, escolher Folga/Trabalha, salvar, recarregar e alternar empresa; conferir que decisões ficam separadas. Tentar data inválida, duplicada ou de outro ano e acesso sem permissão.
 
 ## 7. Regras de negócio consolidadas
 

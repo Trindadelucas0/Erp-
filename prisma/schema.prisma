@@ -11,6 +11,7 @@ datasource db {
 }
 
 model Company {
+  calendariosFeriados           CalendarioFeriados[]
   lancamentosDesempenho      DesempenhoLancamento[]
   funcionarios                Funcionario[]
   cargos                      Cargo[]
@@ -2118,6 +2119,19 @@ model OrcamentoItem {
 
   @@index([orcamentoId])
   @@index([produtoId])
+}
+
+model CalendarioFeriados {
+  id        String   @id @default(uuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id])
+  ano       Int
+  decisoes  Json     @default("{}")
+  locais    Json     @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, ano])
 }
 
 model Funcionario {
