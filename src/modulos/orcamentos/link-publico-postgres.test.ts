@@ -11,6 +11,7 @@ it.skipIf(!rodar)('isola, gira, expira e revoga links do orçamento no PostgreSQ
   const { criarServidor } = await import('../../infraestrutura/http/servidor.js')
   const app = await criarServidor()
   const ids: string[] = []
+  let usuarioId: string | undefined
   const empresa = async () => {
     const criada = await clientePrisma.company.create({ data: { name: 'Teste Link', cnpj: randomUUID() } })
     ids.push(criada.id)
@@ -39,6 +40,18 @@ it.skipIf(!rodar)('isola, gira, expira e revoga links do orçamento no PostgreSQ
 
     const semSessao = await app.inject({ method: 'POST', url: `/orcamentos/${orcamento.id}/link-cliente` })
     expect(semSessao.statusCode).toBe(401)
+    const usuario = await clientePrisma.user.create({
+      data: { name: 'Teste sem autorização', email: `${randomUUID()}@erp.invalid`,
+        password: randomUUID(), companies: { create: { companyId } } },
+    })
+    usuarioId = usuario.id
+    const semPermissao = await app.inject({
+      method: 'POST',
+      url: `/orcamentos/${orcamento.id}/link-cliente`,
+      headers: { authorization: `Bearer ${app.jwt.sign({ idDoUsuario: usuario.id, tokenVersion: 0 })}`,
+        'x-company-id': companyId },
+    })
+    expect(semPermissao.statusCode).toBe(403)
     await expect(gerarLinkPublicoOrcamento(outraEmpresa, orcamento.id)).rejects.toMatchObject({ codigoHttp: 404 })
     await expect(revogarLinkPublicoOrcamento(outraEmpresa, orcamento.id)).rejects.toMatchObject({ codigoHttp: 404 })
     const primeiro = extrair((await gerarLinkPublicoOrcamento(companyId, orcamento.id)).caminho)
@@ -69,6 +82,7 @@ it.skipIf(!rodar)('isola, gira, expira e revoga links do orçamento no PostgreSQ
     await expect(consultarLinkPublicoOrcamento({ chave: orcamento.id })).rejects.toMatchObject({ codigoHttp: 404 })
   } finally {
     await app.close()
+    if (usuarioId) await clientePrisma.user.delete({ where: { id: usuarioId } })
     await clientePrisma.company.deleteMany({ where: { id: { in: ids } } })
     await clientePrisma.$disconnect()
   }
