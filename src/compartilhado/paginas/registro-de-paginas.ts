@@ -103,6 +103,12 @@ export const PAGINAS_VINCULAVEIS: readonly PaginaDoSistema[] = [
     modulo: 'estoque',
   },
   {
+    chave: 'jornadas',
+    caminho: '/pessoas/jornadas',
+    rotulo: 'Jornadas',
+    modulo: 'pessoas',
+  },
+  {
     chave: 'enderecos-wms',
     caminho: '/enderecos-wms',
     rotulo: 'Endereços WMS',

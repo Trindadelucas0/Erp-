@@ -15,6 +15,7 @@ export const MODULOS_DO_SISTEMA = {
   estoque: 'Estoque',
   financeiro: 'Financeiro',
   relatorios: 'Relatórios',
+  pessoas: 'Pessoas',
   configuracoes: 'Configurações',
 } as const
 

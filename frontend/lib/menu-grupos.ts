@@ -24,6 +24,7 @@ import {
   UserCheck,
   UserCog,
   Users,
+  CalendarDays,
   Warehouse,
 } from 'lucide-react'
 import type { PaginaDoSistema } from '@/types/sessao'
@@ -87,6 +88,11 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
     rotulo: 'Relatórios',
     chaves: ['relatorio-estoque'],
   },
+  {
+    id: 'pessoas',
+    rotulo: 'Pessoas',
+    chaves: ['jornadas'],
+  },
 ]
 
 const CHAVES_AVULSAS = [
@@ -127,6 +133,7 @@ const ICONES_POR_CHAVE: Record<string, LucideIcon> = {
   usuarios: UserCog,
   papeis: Shield,
   auditoria: ScrollText,
+  jornadas: CalendarDays,
   'clientes-aprovacao': UserCheck,
 }
 
