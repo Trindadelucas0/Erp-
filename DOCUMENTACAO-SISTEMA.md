@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.40.0 — DRE
-**Última atualização:** 04/12/2026 (Relatórios → DRE)
+**Versão do sistema:** 1.41.0 — Saldo por endereço
+**Última atualização:** 04/12/2026 (Logística → Saldo por endereço)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.41.0 — Saldo por endereço (04/12/2026):** Logística → Saldo por endereço registra contagens por produto, endereço WMS e lote, com histórico de ajustes e controle da soma contra o estoque físico.
 - **1.40.0 — DRE (04/12/2026):** Relatórios → DRE mostra receitas, despesas e resultado com base nas contas e baixas da empresa ativa. O relatório permite alternar entre competência e caixa e exportar CSV.
 - **1.39.0 — Link do cliente (04/12/2026):** o operador pode compartilhar uma proposta salva por link ou WhatsApp. O cliente consulta e imprime a proposta sem login. O link pode ser revogado e expira em até sete dias.
 - **1.38.1 — Feriados (04/12/2026):** Configurações → Vendas permite definir se a empresa aceita orçamento para cliente digitado. Quando desativado, Orçamentos exige seleção em **Buscar cliente** e o servidor confirma que o CPF/CNPJ pertence a um cliente da empresa ativa antes de salvar ou finalizar.
@@ -356,8 +357,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.40.0 — DRE |
-| Última atualização | 04/12/2026 (Relatórios → DRE) |
+| Versão do sistema  | 1.41.0 — Saldo por endereço |
+| Última atualização | 04/12/2026 (Logística → Saldo por endereço) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -632,8 +633,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.38.1 | Feriados | Parâmetro por empresa para permitir ou bloquear orçamento com cliente digitado; bloqueio validado no servidor. | `/configuracoes?aba=vendas`, `/orcamentos` |
 | 1.39.0 | Link do cliente | Consulta pública por link revogável para uma proposta salva. | `/orcamentos/[id]`, `/orcamento-cliente/[token]` |
 | 1.40.0 | DRE | Demonstrativo por competência ou caixa e exportação em CSV. | `/relatorios/dre` |
+| 1.41.0 | Saldo por endereço | Posição por produto e lote, quantidade sem endereço e histórico de ajustes. | `/saldos-endereco` |
 
-**Versão vigente:** 1.40.0 — DRE.
+**Versão vigente:** 1.41.0 — Saldo por endereço.
 
 ### Endereços em desenvolvimento local
 
@@ -2185,6 +2187,16 @@ flowchart LR
   B --> C["Conferir receitas, despesas e resultado"]
   C --> D["Ver valores agrupados pelo plano financeiro"]
   C --> E["Exportar CSV"]
+```
+
+##### 12.12 Saldo por endereço
+
+```mermaid
+flowchart LR
+  A["Logística → Saldo por endereço"] --> B["Buscar produto ou posição"]
+  B --> C["Conferir físico, endereçado e sem endereço"]
+  C --> D["Ajustar endereço com quantidade e motivo"]
+  D --> E["Consultar antes e depois no histórico"]
 ```
 
 #### 3.8.13 Diferenciais de valor (falar com o cliente)
@@ -4498,7 +4510,7 @@ API /estrutura-wms
 
 ### 6.17l Requisições — `/requisicoes`
 
-**Objetivo:** fila de ordens operacionais do armazém (1 requisição = 1 tarefa). O gestor cria, prioriza e atribui. **Separação** abre em **Separação de pedidos** (`/separacao`): cada bip válido soma 1 na quantidade até igualar a ordem; o endereço de origem só aparece na tela. A Separação **nasce ao confirmar o pagamento** em **Receber pagamento** (`/receber-pagamento`), uma ordem por produto, já Disponível — **não** em Nova requisição. Os demais tipos **Executam** conferindo origem, produto, quantidade e destino. **Só Separação** reserva o disponível ao iniciar e baixa o físico ao concluir (kardex por produto). Reposição e movimentação **não** alteram o total da empresa. Sem saldo por endereço. **Contagem de entrada** nasce só de **Liberar para contagem** (não cria em Nova requisição). **Guardar mercadorias** (`armazenagem`) nasce só ao consolidar NFe 55 Revenda (não cria em Nova requisição; lista própria em `/guardar-mercadorias`). Demais tipos: sem geração automática a partir de NF ou pedido.
+**Objetivo:** fila de ordens operacionais do armazém (1 requisição = 1 tarefa). O gestor cria, prioriza e atribui. **Separação** abre em **Separação de pedidos** (`/separacao`): cada bip válido soma 1 na quantidade até igualar a ordem; o endereço de origem só aparece na tela. A Separação **nasce ao confirmar o pagamento** em **Receber pagamento** (`/receber-pagamento`), uma ordem por produto, já Disponível — **não** em Nova requisição. Os demais tipos **Executam** conferindo origem, produto, quantidade e destino. **Só Separação** reserva o disponível ao iniciar e baixa o físico ao concluir (kardex por produto). Reposição e movimentação **não** alteram o total da empresa. Este fluxo não movimenta posições automaticamente. Os saldos confirmados são consultados em Saldo por endereço (§6.31). **Contagem de entrada** nasce só de **Liberar para contagem** (não cria em Nova requisição). **Guardar mercadorias** (`armazenagem`) nasce só ao consolidar NFe 55 Revenda (não cria em Nova requisição; lista própria em `/guardar-mercadorias`). Demais tipos: sem geração automática a partir de NF ou pedido.
 
 **Como usar:** a Separação nasce em **Vendas → Receber pagamento** (totem, **Receber em dinheiro** ou confirmação de chamado do totem). Depois, **Logística → Separação de pedidos** (ou **Executar** numa Separação já gravada). **Minha fila** (padrão se não for admin): atribuídas a você ou disponíveis sem responsável. **Todas da empresa** para o gestor. **Nova requisição** grava tipo e prioridade (obrigatórios) e **não** oferece Separação. Na ficha da Separação o operador **Inicia**, bipa o código (cada leitura soma 1) e **Concluir separação** só libera com a quantidade completa. O resultado abre um modal na mesma página (**Separação concluída** ou a mensagem de erro). A tela usa o menu hambúrguer normal. Se a ordem está **Atribuída** a outra pessoa, **Iniciar** não aparece: o aviso pede para trocar **Atribuir a** e clicar **Atribuir** (quem não edita só vê o nome do responsável). Na ficha dos outros tipos: Disponibilizar, Atribuir, **Iniciar** (em Disponível assume você e abre a tela de execução). Em execução: **Executar** (bip) e Pausar. Concluir **só** na tela de execução, com os passos gravados no servidor. Cancelar e Bloquear ficam fechados até o clique; o motivo continua obrigatório. Guia ilustrado para o cliente: `guias/separacao-de-pedidos.pdf` (fonte `guias/separacao-de-pedidos.html`).
 
@@ -5142,6 +5154,21 @@ Legado API
 
 **Onde olhar no código:** `frontend/app/relatorios/dre/page.tsx`, `src/modulos/relatorio-dre/relatorio-dre.ts`, `src/modulos/relatorio-dre/rotas-relatorio-dre.ts`.
 
+### 6.31 Logística → Saldo por endereço — `/saldos-endereco`
+
+**Como usar:** busque pelo produto, SKU ou posição. Após a contagem física, clique em **Ajustar endereço**, informe o código completo do endereço WMS, o **Lote** quando conhecido, a **Quantidade contada** e o **Motivo**. Para retirar toda a quantidade de uma posição do endereçamento, informe zero. O estoque histórico começa sem endereço confirmado.
+
+| Seção | Campo | O que mostra | Origem | Regra |
+| --- | --- | --- | --- | --- |
+| Produto | Físico, Reservado e Bloqueado | Saldo por produto na empresa | Kardex | Reserva e bloqueio são do produto inteiro |
+| Produto | Endereçado / Sem endereço | Total confirmado nas posições e diferença para o físico | Contagens das posições e Kardex | Saldo negativo legado aparece como diferença negativa sem endereço |
+| Ajuste | Endereço, lote, quantidade e motivo | Contagem da posição | Operador com `estoque:edit` | Endereço da empresa. Posição inativa ou bloqueada aceita somente redução. Alteração concorrente exige nova consulta |
+| Histórico | Antes, depois, motivo, operador e horário | Últimos 100 ajustes | Eventos no PostgreSQL | Consulta restrita à empresa ativa |
+
+**Conexões e limites:** o ajuste realoca a quantidade confirmada no estoque físico existente. A baixa física recusa resultados abaixo da soma endereçada. A separação, a guarda e a expedição ainda dependem da integração das confirmações de posição para movimentar os lotes automaticamente. Até lá, registre a contagem atual se a localização mudar. O cadastro de endereço por produto continua como referência operacional.
+
+**Onde olhar no código:** `frontend/app/saldos-endereco/page.tsx`, `src/modulos/estoque-enderecos/`, `src/modulos/estoque/repositorio-estoque.ts` e os modelos `EstoquePosicao` e `EstoquePosicaoMovimento`.
+
 ## 7. Regras de negócio consolidadas
 
 ### 7.1 Compra — cabeçalho e status
@@ -5749,7 +5776,7 @@ Regra de ouro: o código do endereço tem **sempre** 6 segmentos com hífen: `LO
 
 ### 7.27 Requisições WMS — execução e kardex (permanente)
 
-Regra de ouro: a requisição é **ordem de trabalho**. Conferência é **servidor** (bip/valor persistido). **Concluir sem os passos exigidos recusa (409)** — inclusive admin. O kardex **só** muda em **Separação** de produto com `controlaEstoque`: reserva ao iniciar; no concluir, **libera a reserva e depois** baixa o físico (mesmo `tx`). Reposição, movimentação, conferência, limpeza, inventário, **contagem de entrada** e **guardar mercadorias** nesta tela **não** geram `EstoqueMovimento`. **Não** existe saldo por endereço. Número sequencial por empresa. Status só muda no servidor. Operador só inicia/pausa/retoma/confere/conclui a tarefa **dele** (em Disponível, Iniciar atribui a quem clicou). **Atribuir** com o mesmo `responsavelId` já em status `atribuida` é no-op (200, sem evento no histórico); trocar de operador gera um único evento. Cancelar com reserva ativa estorna a reserva. `User.cargo` **não** habilita tipo. **Contagem de entrada** nasce em Liberar para contagem. **Guardar mercadorias** nasce ao consolidar NFe 55 Revenda (1 OS por produto; qtd = linhas de estoque da NF; destino = 1º endereço ativo do cadastro; origem vazia; status `disponivel`; passos produto + destino; bip só EAN-13/DUN-14). **Separação** nasce ao confirmar o pagamento em Receber pagamento (1 OS por produto; status `disponivel`; sem responsável; prioridade 3). POST `/requisicoes` recusa `contagem_entrada`, `armazenagem` e `separacao`. NFS-e e Uso e Consumo: nenhuma OS de guardar. Kardex da entrada permanece na consolidação.
+Regra de ouro: a requisição é **ordem de trabalho**. Conferência é **servidor** (bip/valor persistido). **Concluir sem os passos exigidos recusa (409)** — inclusive admin. O kardex **só** muda em **Separação** de produto com `controlaEstoque`: reserva ao iniciar; no concluir, **libera a reserva e depois** baixa o físico (mesmo `tx`). Reposição, movimentação, conferência, limpeza, inventário, **contagem de entrada** e **guardar mercadorias** nesta tela **não** geram `EstoqueMovimento`. A baixa física respeita o saldo por endereço (§6.31) e mantém o fluxo de separação sem alocação automática por posição. Número sequencial por empresa. Status só muda no servidor. Operador só inicia/pausa/retoma/confere/conclui a tarefa **dele** (em Disponível, Iniciar atribui a quem clicou). **Atribuir** com o mesmo `responsavelId` já em status `atribuida` é no-op (200, sem evento no histórico); trocar de operador gera um único evento. Cancelar com reserva ativa estorna a reserva. `User.cargo` **não** habilita tipo. **Contagem de entrada** nasce em Liberar para contagem. **Guardar mercadorias** nasce ao consolidar NFe 55 Revenda (1 OS por produto; qtd = linhas de estoque da NF; destino = 1º endereço ativo do cadastro; origem vazia; status `disponivel`; passos produto + destino; bip só EAN-13/DUN-14). **Separação** nasce ao confirmar o pagamento em Receber pagamento (1 OS por produto; status `disponivel`; sem responsável; prioridade 3). POST `/requisicoes` recusa `contagem_entrada`, `armazenagem` e `separacao`. NFS-e e Uso e Consumo: nenhuma OS de guardar. Kardex da entrada permanece na consolidação.
 
 
 | Tipo | Conferência | Kardex |

@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { clientePrisma } from '../../compartilhado/banco-dados/cliente-prisma.js'
+import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
 import type { NivelEstruturaWms } from './esquema-estrutura-wms.js'
 import { statusParaAtivo } from './status-efetivo-wms.js'
 import {
@@ -167,6 +168,11 @@ async function excluirSubarvore(
       if (ids.length === 0) continue
       await tx.nivelEnderecoWms.deleteMany({ where: { companyId, id: { in: ids } } })
     }
+  }).catch((erro: unknown) => {
+    if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2003') {
+      throw new ErroDaAplicacao('A estrutura contém vínculos ou histórico de estoque. Inative os endereços para preservá-los.', 409)
+    }
+    throw erro
   })
 }
 

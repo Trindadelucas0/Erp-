@@ -176,29 +176,24 @@ async function registrarMovimentoEstoque(
   }
 
   const executarNoTx = async (tx: Prisma.TransactionClient) => {
+    const saldoRow = await repositorioDeEstoque.obterOuCriarSaldo(
+      entrada.companyId,
+      entrada.produtoId,
+      tx
+    )
     const deNovo = await repositorioDeEstoque.buscarMovimentoPorChave(
       entrada.companyId,
       entrada.chaveIdempotencia,
       tx
     )
     if (deNovo) {
-      const saldoAtual = await repositorioDeEstoque.obterOuCriarSaldo(
-        entrada.companyId,
-        entrada.produtoId,
-        tx
-      )
       return {
         idempotente: true as const,
         movimento: mapearMovimento(deNovo),
-        saldos: saldosComDisponivel(repositorioDeEstoque.mapearSaldos(saldoAtual)),
+        saldos: saldosComDisponivel(repositorioDeEstoque.mapearSaldos(saldoRow)),
       }
     }
 
-    const saldoRow = await repositorioDeEstoque.obterOuCriarSaldo(
-      entrada.companyId,
-      entrada.produtoId,
-      tx
-    )
     const saldosAntes = repositorioDeEstoque.mapearSaldos(saldoRow)
     const { saldosNovos, saldoDepois } = aplicarDeltaNaDimensao(
       saldosAntes,

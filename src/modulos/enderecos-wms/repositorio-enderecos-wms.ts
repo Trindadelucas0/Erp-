@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { clientePrisma } from '../../compartilhado/banco-dados/cliente-prisma.js'
+import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
 import { montarFiltroBuscaTextual } from '../../compartilhado/utilitarios/filtro-busca-textual.js'
 import { extrasBuscaEnderecoWms } from './nomenclatura-endereco-wms.js'
 import { statusParaAtivo } from '../estrutura-wms/status-efetivo-wms.js'
@@ -187,7 +188,12 @@ async function excluir(companyId: string, id: string) {
     select: { id: true },
   })
   if (!existente) return false
-  await clientePrisma.enderecoWms.delete({ where: { id } })
+  await clientePrisma.enderecoWms.delete({ where: { id, companyId } }).catch((erro: unknown) => {
+    if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2003') {
+      throw new ErroDaAplicacao('Endereço possui vínculos ou histórico de estoque. Inative o endereço para preservá-los.', 409)
+    }
+    throw erro
+  })
   return true
 }
 

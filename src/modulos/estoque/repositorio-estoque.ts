@@ -2,6 +2,8 @@
  * Persistência do ledger de estoque (EstoqueSaldo + EstoqueMovimento).
  */
 import type { Prisma } from '@prisma/client'
+import { randomUUID } from 'node:crypto'
+import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
 import { clientePrisma } from '../../compartilhado/banco-dados/cliente-prisma.js'
 import {
   decimalParaNumero,
@@ -100,20 +102,18 @@ async function obterOuCriarSaldo(
   produtoId: string,
   tx: Tx
 ) {
-  const existente = await tx.estoqueSaldo.findUnique({
+  await tx.$executeRaw`
+    INSERT INTO "EstoqueSaldo" (id, "companyId", "produtoId", "updatedAt")
+    VALUES (${randomUUID()}, ${companyId}, ${produtoId}, CURRENT_TIMESTAMP)
+    ON CONFLICT ("companyId", "produtoId") DO NOTHING
+  `
+  await tx.$queryRaw`
+    SELECT id FROM "EstoqueSaldo"
+    WHERE "companyId" = ${companyId} AND "produtoId" = ${produtoId}
+    FOR NO KEY UPDATE
+  `
+  return tx.estoqueSaldo.findUniqueOrThrow({
     where: { companyId_produtoId: { companyId, produtoId } },
-  })
-  if (existente) return existente
-
-  return tx.estoqueSaldo.create({
-    data: {
-      companyId,
-      produtoId,
-      qtdFisica: 0,
-      qtdReservada: 0,
-      qtdBloqueada: 0,
-      qtdFiscal: 0,
-    },
   })
 }
 
@@ -130,6 +130,11 @@ async function atualizarSaldo(
       qtdBloqueada: saldos.qtdBloqueada,
       qtdFiscal: saldos.qtdFiscal,
     },
+  }).catch((erro: unknown) => {
+    if (erro instanceof Error && erro.message.includes('ESTOQUE_POSICAO_EXCEDE_FISICO')) {
+      throw new ErroDaAplicacao('A saída reduziria o físico abaixo do saldo endereçado. Confira as posições antes de concluir.', 409)
+    }
+    throw erro
   })
 }
 

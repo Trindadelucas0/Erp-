@@ -1635,9 +1635,43 @@ model EstoqueSaldo {
   qtdFiscal    Decimal  @default(0) @db.Decimal(18, 4)
   updatedAt    DateTime @updatedAt
   createdAt    DateTime @default(now())
+  posicoes     EstoquePosicao[]
 
   @@unique([companyId, produtoId])
   @@index([companyId])
+}
+
+model EstoquePosicao {
+  id          String   @id @default(uuid())
+  companyId   String
+  produtoId   String
+  enderecoId  String
+  lote        String   @default("") @db.VarChar(80)
+  quantidade  Decimal  @default(0) @db.Decimal(18, 4)
+  updatedAt   DateTime @updatedAt
+  saldo       EstoqueSaldo @relation(fields: [companyId, produtoId], references: [companyId, produtoId], onDelete: Cascade, onUpdate: Restrict)
+  endereco    EnderecoWms @relation(fields: [companyId, enderecoId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
+  movimentos  EstoquePosicaoMovimento[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, produtoId, enderecoId, lote])
+  @@index([companyId, enderecoId])
+}
+
+model EstoquePosicaoMovimento {
+  id             String   @id @default(uuid())
+  companyId      String
+  posicaoId      String
+  operacaoId     String
+  anterior       Decimal  @db.Decimal(18, 4)
+  quantidade     Decimal  @db.Decimal(18, 4)
+  motivo         String   @db.VarChar(300)
+  usuarioId      String
+  createdAt      DateTime @default(now())
+  posicao        EstoquePosicao @relation(fields: [companyId, posicaoId], references: [companyId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([companyId, operacaoId])
+  @@index([companyId, posicaoId, createdAt])
 }
 
 model EstoqueMovimento {
@@ -1957,7 +1991,9 @@ model EnderecoWms {
   createdAt          DateTime         @default(now())
   requisicoesOrigem  RequisicaoWms[]  @relation("RequisicaoWmsOrigem")
   requisicoesDestino RequisicaoWms[]  @relation("RequisicaoWmsDestino")
+  posicoes           EstoquePosicao[]
 
+  @@unique([companyId, id])
   @@unique([companyId, codigoCompleto])
   @@unique([andarId, codigo])
   @@index([companyId, andarId])
