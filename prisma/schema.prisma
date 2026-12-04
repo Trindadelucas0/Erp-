@@ -2067,6 +2067,8 @@ model Orcamento {
   vendedorId        String               @default("")
   clienteCodigo     String               @default("")
   clienteNome       String               @default("")
+  linkClienteHash    String?              @unique
+  linkClienteExpiraEm DateTime?
   cnpj              String               @default("")
   telefone          String               @default("")
   email             String               @default("")

@@ -9,6 +9,11 @@ import { middlewareDeAutorizacao } from '../../infraestrutura/autenticacao/middl
 import { middlewareEmpresaAtiva } from '../../infraestrutura/autenticacao/middleware-empresa-ativa.js'
 import { esquemaOrcamento } from './esquema-orcamentos.js'
 import { servicoDeOrcamentos } from './servico-orcamentos.js'
+import {
+  consultarLinkPublicoOrcamento,
+  gerarLinkPublicoOrcamento,
+  revogarLinkPublicoOrcamento,
+} from './link-publico-orcamento.js'
 
 function companyIdDaSessao(requisicao: FastifyRequest): string {
   const companyId = requisicao.empresaAtivaId
@@ -173,6 +178,36 @@ async function enviarEmail(requisicao: FastifyRequest, resposta: FastifyReply) {
 
 export async function rotasDeOrcamentos(aplicacao: FastifyInstance): Promise<void> {
   const auth = [middlewareDeAutenticacao, middlewareEmpresaAtiva]
+  const autorizarLink = [...auth, middlewareDeAutorizacao('vendas:edit')]
+  const tentativasPorIp = new Map<string, number>()
+  let janelaPublicaAte = 0
+  let totalDaJanela = 0
+
+  aplicacao.post('/link-cliente/consulta', { bodyLimit: 1024 }, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store').header('X-Robots-Tag', 'noindex, nofollow')
+    const agora = Date.now()
+    if (agora >= janelaPublicaAte) {
+      janelaPublicaAte = agora + 60_000
+      tentativasPorIp.clear()
+      totalDaJanela = 0
+    }
+    const tentativas = tentativasPorIp.get(req.ip) ?? 0
+    if (tentativas >= 60 || totalDaJanela >= 600) {
+      reply.header('Retry-After', String(Math.ceil((janelaPublicaAte - agora) / 1000)))
+      throw new ErroDaAplicacao('Muitas consultas. Tente novamente em instantes.', 429)
+    }
+    tentativasPorIp.set(req.ip, tentativas + 1)
+    totalDaJanela++
+    return { documento: await consultarLinkPublicoOrcamento(req.body) }
+  })
+  aplicacao.post('/:id/link-cliente', { preHandler: autorizarLink }, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    return gerarLinkPublicoOrcamento(companyIdDaSessao(req), idDaUrl(req), req.idDoUsuario)
+  })
+  aplicacao.delete('/:id/link-cliente', { preHandler: autorizarLink }, async (req, reply) => {
+    await revogarLinkPublicoOrcamento(companyIdDaSessao(req), idDaUrl(req), req.idDoUsuario)
+    return reply.code(204).send()
+  })
 
   aplicacao.get('/', { preHandler: [...auth, middlewareDeAutorizacao('vendas:view')] }, listar)
   aplicacao.get('/opcoes-pagamento', { preHandler: [...auth, middlewareDeAutorizacao('vendas:view')] },
