@@ -139,6 +139,18 @@ export const PAGINAS_VINCULAVEIS: readonly PaginaDoSistema[] = [
     modulo: 'pessoas',
   },
   {
+    chave: 'entregas',
+    caminho: '/entregas',
+    rotulo: 'Entregas',
+    modulo: 'expedicao',
+  },
+  {
+    chave: 'totem-retirada',
+    caminho: '/totem-retirada',
+    rotulo: 'Totem de retirada',
+    modulo: 'retirada',
+  },
+  {
     chave: 'saldos-endereco',
     caminho: '/saldos-endereco',
     rotulo: 'Saldo por endereço',

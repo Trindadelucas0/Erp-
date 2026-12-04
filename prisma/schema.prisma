@@ -2357,14 +2357,49 @@ model VendaCaixa {
   pagaEm            DateTime         @default(now())
   itens             VendaCaixaItem[]
   requisicoes       RequisicaoWms[]
+  expedicao         ExpedicaoVenda?
   createdAt         DateTime         @default(now())
 
   @@unique([companyId, numero])
+  @@unique([companyId, id])
   @@unique([companyId, orcamentoId])
   @@index([companyId, pagaEm])
   @@index([companyId, status])
   @@index([orcamentoId])
   @@index([cartaoPagamentoId])
+}
+
+model ExpedicaoVenda {
+  vendaId       String @id
+  companyId     String
+  venda         VendaCaixa @relation(fields: [companyId, vendaId], references: [companyId, id], onDelete: Cascade)
+  agendadaPara  DateTime? @db.Date
+  hora          String? @db.VarChar(5)
+  entregadorId  String?
+  saiuEm        DateTime?
+  entregueEm    DateTime?
+  saiuPorId     String?
+  entreguePorId String?
+  recebidoPor   String? @db.VarChar(150)
+  retiradaHash  String? @unique
+  retiradaExpiraEm DateTime?
+  updatedAt     DateTime @updatedAt
+  eventos       ExpedicaoVendaEvento[]
+
+  @@unique([companyId, vendaId])
+  @@index([companyId, agendadaPara])
+}
+
+model ExpedicaoVendaEvento {
+  id        String @id @default(uuid())
+  companyId String
+  vendaId   String
+  expedicao ExpedicaoVenda @relation(fields: [companyId, vendaId], references: [companyId, vendaId], onDelete: Cascade)
+  acao      String
+  usuarioId String
+  createdAt DateTime @default(now())
+
+  @@index([companyId, vendaId, createdAt])
 }
 
 model VendaCaixaItem {
