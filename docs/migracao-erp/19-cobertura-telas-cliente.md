@@ -1,6 +1,10 @@
 # Cobertura das telas do cliente na main2
 
-Conferência inicial em 03/12/2026, atualizada em 04/12/2026. Origem `D:\Area de Trabalho\erp-frontend-`, `cliente/design` em `d9c48cb` (85 rotas `page.tsx`). Destino `main2` em integração incremental. **Página copiada sem API, PostgreSQL, autorização e fluxo conectado não conta como integrada.**
+Conferência inicial em 03/12/2026, atualizada em 04/12/2026 para a origem `D:\Area de Trabalho\erp-frontend-`, `cliente/design` em `519979d` (89 rotas `page.tsx`). Destino `main2` em `21c03f7`, com 64 rotas. Faltam 26 rotas da origem; `/relatorios-financeiros` existe somente na `main2` e será preservada. **Página copiada sem API Fastify, PostgreSQL, autorização e fluxo conectado não conta como integrada.**
+
+## Recorte completo desta rodada
+
+Esta rodada não se limita ao commit `519979d`. Ela cobre o estado completo da origem nesse commit: todos os commits anteriores, os 27 commits de `d9c48cb..519979d`, as 26 rotas ausentes e as diferenças das rotas já compartilhadas. O delta novo concentra alterações em Orçamentos/Vendas, Recebimento, Separação WMS, NF-e, Produtos, Funcionários/Cargos e permissões.
 
 ## 18 telas novas informadas pelo cliente
 
