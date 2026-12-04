@@ -308,7 +308,8 @@ async function buscarPorCnpjNaEmpresa(cnpj: string, companyId: string) {
  */
 async function buscarPessoaPorDocumentoNaEmpresa(
   documento: string,
-  companyId: string
+  companyId: string,
+  db: import('@prisma/client').Prisma.TransactionClient = clientePrisma
 ): Promise<ResultadoBuscaPorDocumento> {
   const classificado = classificarDocumento(documento)
   if (!classificado) {
@@ -324,7 +325,7 @@ async function buscarPessoaPorDocumentoNaEmpresa(
     dadosBancarios: true,
   }
 
-  const pessoa = await clientePrisma.pessoa.findFirst({
+  const pessoa = await db.pessoa.findFirst({
     where: {
       companyId,
       ...(ehCpf ? { cpf: nums } : { cnpj: nums }),
@@ -344,7 +345,7 @@ async function buscarPessoaPorDocumentoNaEmpresa(
   let clienteView: ClienteView | null = null
 
   if (papelClienteObj) {
-    const pessoaCompleta = await clientePrisma.pessoa.findUniqueOrThrow({
+    const pessoaCompleta = await db.pessoa.findUniqueOrThrow({
       where: { id: pessoa.id },
       include: INCLUDE_COMPLETO,
     })

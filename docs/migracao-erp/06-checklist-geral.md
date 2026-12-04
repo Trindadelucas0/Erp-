@@ -18,6 +18,7 @@ Uma unidade só será marcada **INTEGRADO NA MAIN2** após implementação compl
 | MIG-004A | Sugestão de compras: cálculo e rascunho | MIG-003 e histórico persistido | INTEGRADO | INTEGRADO | MODELOS EXISTENTES | 14 TESTES DA ORIGEM, BUILD, CONSULTA POSTGRES E RASCUNHO TEMPORÁRIO APROVADOS; 17 TESTES DIRECIONADOS PÓS-MERGE | ATUALIZADA | INTEGRADO NA MAIN2 |
 | MIG-004B | Abatimento de devoluções na sugestão | MIG-006 Devoluções | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-005 | Vendas, condições e logística | Orçamentos, pedidos, estoque e caixa | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
+| MIG-005A | Configurações → Vendas: cliente sem cadastro em Orçamentos | Parametrização por empresa | INTEGRADO | INTEGRADO | MIGRATION 121 EM erp_main2 E erp_main2_test | 26 TESTES DIRECIONADOS, INCLUINDO POSTGRES | ATUALIZADA | INTEGRADO NA MAIN2 |
 | MIG-006 | Devoluções | MIG-005, fiscal e financeiro | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-007 | Fiscal e NCM | Regras fiscais, notas e integração Focus existentes | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-008 | RH, contratação, ponto e benefícios | MIG-002, integrações externas e regras trabalhistas | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |

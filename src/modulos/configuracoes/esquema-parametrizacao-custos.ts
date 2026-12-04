@@ -25,6 +25,7 @@ export const esquemaGravarParametrizacaoCustos = z.object({
   aliquotaCbs: percentualOpcional,
   aliquotaIbs: percentualOpcional,
   validadeOrcamentoDias: diasValidadeOrcamento,
+  permitirClienteSemCadastro: z.boolean().optional(),
   chavePix: z.preprocess((valor) => {
     if (valor === '' || valor === undefined || valor === null) return null
     return valor

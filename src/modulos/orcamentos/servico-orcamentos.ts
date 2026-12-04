@@ -12,6 +12,7 @@ import { fretePersistido } from './esquema-orcamentos.js'
 import { opcoesPagamentoOrcamento, validarPagamentoOrcamento } from './pagamento-orcamento.js'
 import { totalDoOrcamento } from './repositorio-orcamentos.js'
 import { repositorioParametrizacaoCustos } from '../configuracoes/repositorio-parametrizacao-custos.js'
+import { parametrosVendasDaEmpresa, validarClienteDoOrcamento } from './cliente-orcamento.js'
 import {
   ehUnicidadeNumero,
   repositorioDeOrcamentos,
@@ -53,6 +54,7 @@ async function validadeOrcamentoDiasDaEmpresa(companyId: string): Promise<number
   if (dias == null || !Number.isFinite(dias) || dias < 1) return VALIDADE_ORCAMENTO_DIAS_PADRAO
   return dias
 }
+
 
 async function preenchimentoNovo(companyId: string) {
   const [numero, validadeOrcamentoDias] = await Promise.all([
@@ -96,6 +98,7 @@ async function validarMultiplos(companyId: string, dados: DadosOrcamento) {
 }
 
 async function criar(companyId: string, dados: DadosOrcamento, usuarioId?: string) {
+  await validarClienteDoOrcamento(companyId, dados)
   await validarPagamento(companyId, dados)
   await validarMultiplos(companyId, dados)
   const gerado = !dados.numero.trim()
@@ -133,6 +136,7 @@ async function atualizar(companyId: string, id: string, dados: DadosOrcamento, u
   if (existente.status !== 'em_aberto') {
     throw new ErroDaAplicacao('Orçamento expirado ou convertido não pode ser editado', 409)
   }
+  await validarClienteDoOrcamento(companyId, dados)
   await validarPagamento(companyId, dados)
   await validarMultiplos(companyId, dados)
 
@@ -346,4 +350,5 @@ export const servicoDeOrcamentos = {
   baixarAnexo,
   excluirAnexo,
   preenchimentoNovo,
+  parametrosVendasDaEmpresa,
 }

@@ -31,9 +31,12 @@ const registroA = {
   jurosMensaisCustoFinanOperac: 1,
   aliquotaCbs: 0.9,
   aliquotaIbs: 0.1,
+  validadeOrcamentoDias: 14,
+  permitirClienteSemCadastro: true,
+  chavePix: null,
   createdAt: new Date('2026-09-01T00:00:00.000Z'),
   updatedAt: new Date('2026-09-01T00:00:00.000Z'),
-} as NonNullable<Awaited<ReturnType<typeof repositorioParametrizacaoCustos.buscarDaEmpresa>>>
+} as unknown as NonNullable<Awaited<ReturnType<typeof repositorioParametrizacaoCustos.buscarDaEmpresa>>>
 
 describe('esquema parametrização de custos', () => {
   it('rejeita percentual fora de 0–100', () => {
@@ -41,6 +44,14 @@ describe('esquema parametrização de custos', () => {
     expect(esquemaGravarParametrizacaoCustos.safeParse({ pis: 100 }).success).toBe(true)
     expect(esquemaGravarParametrizacaoCustos.safeParse({ pis: -1 }).success).toBe(false)
     expect(esquemaGravarParametrizacaoCustos.safeParse({ pis: 101 }).success).toBe(false)
+  })
+
+  it('normaliza parâmetros de vendas e rejeita valores fora do contrato', () => {
+    const padrao = esquemaGravarParametrizacaoCustos.parse({})
+    expect(padrao).toMatchObject({
+      validadeOrcamentoDias: 14,
+    })
+    expect(esquemaGravarParametrizacaoCustos.safeParse({ permitirClienteSemCadastro: 'sim' }).success).toBe(false)
   })
 
   it('Total da venda soma só PIS, COFINS, IR/SIMPLES, CS, custo fixo e comissão', () => {

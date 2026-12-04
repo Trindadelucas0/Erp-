@@ -42,6 +42,12 @@ async function proximoNumero(requisicao: FastifyRequest, resposta: FastifyReply)
   return resposta.send(dados)
 }
 
+async function parametrosVendas(requisicao: FastifyRequest, resposta: FastifyReply) {
+  return resposta.send(
+    await servicoDeOrcamentos.parametrosVendasDaEmpresa(companyIdDaSessao(requisicao))
+  )
+}
+
 async function obter(requisicao: FastifyRequest, resposta: FastifyReply) {
   const orcamento = await servicoDeOrcamentos.obter(companyIdDaSessao(requisicao), idDaUrl(requisicao))
   return resposta.send({ orcamento })
@@ -180,6 +186,11 @@ export async function rotasDeOrcamentos(aplicacao: FastifyInstance): Promise<voi
     '/proximo-numero',
     { preHandler: [...auth, middlewareDeAutorizacao('vendas:view')] },
     proximoNumero
+  )
+  aplicacao.get(
+    '/parametros-vendas',
+    { preHandler: [...auth, middlewareDeAutorizacao('vendas:view')] },
+    parametrosVendas
   )
   aplicacao.get('/:id', { preHandler: [...auth, middlewareDeAutorizacao('vendas:view')] }, obter)
   aplicacao.post('/', { preHandler: [...auth, middlewareDeAutorizacao('vendas:create')] }, criar)

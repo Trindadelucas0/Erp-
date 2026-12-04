@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.38.0 — Feriados
-**Última atualização:** 04/12/2026 (Pessoas → Feriados guarda calendário por empresa)
+**Versão do sistema:** 1.38.1 — Feriados
+**Última atualização:** 04/12/2026 (Configurações → Vendas controla cliente sem cadastro em Orçamentos)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.38.1 — Feriados (04/12/2026):** Configurações → Vendas permite definir se a empresa aceita orçamento para cliente digitado. Quando desativado, Orçamentos exige seleção em **Buscar cliente** e o servidor confirma que o CPF/CNPJ pertence a um cliente da empresa ativa antes de salvar ou finalizar.
 - **1.38.0 — Feriados (04/12/2026):** Pessoas → Feriados mostra feriados nacionais e pontos facultativos usuais, permite adicionar datas estaduais/municipais e marcar se a empresa trabalha ou folga. Decisões e datas locais são salvas no PostgreSQL por empresa e ano. Controle de ponto e benefícios ainda não usam o calendário nesta versão.
 - **1.37.0 — Desempenho (04/12/2026):** Pessoas → Desempenho mostra metas de Cargos para os Funcionários da empresa e permite lançar métricas manuais por mês no PostgreSQL. A nota exibida considera apenas métricas manuais lançadas; assiduidade, pontualidade e horas trabalhadas aguardam Controle de ponto e ficam sem resultado.
 - **1.36.0 — Funcionários (04/12/2026):** Cadastros → Funcionários cadastra pessoas por CPF na empresa ativa, reutiliza a pessoa já existente, vincula Cargo e Jornada, registra admissão, experiência, desligamento e situação. O cadastro base não cria login, nem calcula ponto, salário ou folha; esses fluxos permanecem em integração.
@@ -353,8 +354,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.38.0 — Feriados |
-| Última atualização | 04/12/2026 (Pessoas → Feriados) |
+| Versão do sistema  | 1.38.1 — Feriados |
+| Última atualização | 04/12/2026 (Configurações → Vendas controla cliente sem cadastro em Orçamentos) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -626,8 +627,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.36.0 | Funcionários | Cadastro base por CPF, Cargo, Jornada, admissão e desligamento; sem criar acesso ao ERP. | `/funcionarios` |
 | 1.37.0 | Desempenho | Lançamento e nota de métricas manuais por competência; métricas de ponto aguardam integração. | `/pessoas/desempenho` |
 | 1.38.0 | Feriados | Calendário anual com decisões da empresa e datas locais, preparado para ponto e benefícios. | `/pessoas/feriados` |
+| 1.38.1 | Feriados | Parâmetro por empresa para permitir ou bloquear orçamento com cliente digitado; bloqueio validado no servidor. | `/configuracoes?aba=vendas`, `/orcamentos` |
 
-**Versão vigente:** 1.38.0 — Feriados.
+**Versão vigente:** 1.38.1 — Feriados.
 
 ### Endereços em desenvolvimento local
 
@@ -3568,7 +3570,7 @@ Permissões
 | Aba        | Conteúdo                                                                                                   | Quem vê                                                                                                |
 | ---------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | Geral | **Usuários** + **Papéis** + **Atalhos** | Usuários/Papéis: admin; Atalhos: admin/`configuracoes:view`, com permissão da seção |
-| Vendas     | **Parametrização de custos** (determinante permanente da empresa ativa)                                    | admin                                                                                                  |
+| Vendas     | **Parâmetros de vendas**: parametrização de custos, validade e cliente sem cadastro                         | admin                                                                                                  |
 | Compras | **Limite de compras** e **Metas de compras**, com acompanhamento mensal | admin ou `configuracoes:view` com aba `compras:limites`; gravação exige `configuracoes:edit` |
 | Logística  | Unidades de medida + **Estrutura WMS** + **Tipos de Veículos**                                             | Unidades: admin / `configuracoes:view` / `produtos:view`; Estrutura: admin / `estoque:view`; Tipos de Veículos: admin / `configuracoes:view` |
 | Financeiro | **Planos Financeiros**, **Recorrência**, **Adquirentes**, **Cartões de Pagamento** | admin / `financeiro:view`, com as permissões de seção existentes |
@@ -3585,7 +3587,7 @@ Permissões
 | Compras: formulário e acompanhamento | `frontend/components/configuracoes/painel-compras.tsx`; `src/modulos/configuracoes/rotas-configuracao-compras.ts`; `acompanhamento-compras.ts` |
 | Compras: validação e gravação | `src/modulos/configuracoes/esquema-configuracao-compras.ts`; `servico-configuracao-compras.ts`; `prisma/schema.prisma` (`ConfiguracaoCompras`) |
 | Compras: aprovação | `src/modulos/configuracoes/conferir-limite-compra.ts`; `src/modulos/pedidos-compra/servico-pedidos-compra.ts` |
-| Parametrização de custos     | `frontend/components/configuracoes/painel-parametrizacao-custos.tsx`                                                                         |
+| Parâmetros de vendas         | `frontend/components/configuracoes/painel-parametrizacao-custos.tsx`                                                                         |
 | API parametrização           | `GET/PUT /configuracoes/parametrizacao-custos` — `src/modulos/configuracoes/` (`rotas-configuracoes.ts`, `servico-parametrizacao-custos.ts`) |
 | Unidades de medida           | `frontend/components/configuracoes/painel-unidades-medida.tsx`                                                                               |
 | Estrutura WMS (embutida)     | `frontend/app/estrutura-wms/conteudo-pagina-estrutura-wms.tsx`                                                                               |
@@ -3603,7 +3605,8 @@ Permissões
 | Lista · Aba Geral | Usuários, Papéis e Atalhos | — | — | Sessão | Acesso e atalhos | `?aba=geral` com `secao` usuários, papéis ou atalhos | Permissões existentes; uma seção omite sub-abas |
 | Geral · Usuários                                                                                | Cadastro de quem acessa o sistema                       | —           | Admin         | —                            | Login / papéis / empresas                                  | Embute `ConteudoDaPaginaDeUsuarios`                                            | Só admin; `/users` redireciona                                     |
 | Geral · Papéis                                                                                  | Conjuntos de permissões                                 | —           | Admin         | —                            | Usuários > Acesso                                          | Embute `ConteudoDaPaginaDePapeis`                                              | Só admin; `/papeis` redireciona                                    |
-| Lista · Aba Vendas                                                                              | Parametrização de custos                                | —           | Admin         | Empresa da sessão            | Precificação de qualquer NF consolidada                    | `?aba=vendas`; alimenta encargos da grade (§7.26)                              | Só admin; companyId só da sessão                                   |
+| Lista · Aba Vendas | Parâmetros de vendas | — | Admin | Empresa da sessão | Precificação e Orçamentos | `?aba=vendas`; grava um registro por empresa | Só admin; companyId só da sessão |
+| Vendas · Permitir vender para cliente sem cadastro? | Aceita cliente digitado no orçamento | Sim | Admin | Empresa da sessão | Orçamentos | Sim mantém **Digitar**; Não exige **Buscar cliente** | O backend confirma CPF/CNPJ e papel Cliente na mesma empresa ao salvar e finalizar |
 | Compras · Limite mensal geral (R$) | Orçamento mensal padrão | Não | Gestor autorizado | Empresa ativa | Aprovação do pedido de compra | Valor não negativo; vazio significa sem limite | A API usa empresa da sessão (§7.29) |
 | Compras · Limite próprio por mês | Exceção do mês selecionado | Não | Gestor autorizado | Empresa ativa | Aprovação do pedido | Substitui limite geral no mês | Mês AAAA-MM e valor não negativo |
 | Compras · Alçada por pedido (R$) | Valor acima do qual só administrador aprova | Não | Gestor autorizado | Empresa ativa | Aprovação do pedido | Em branco desativa a alçada | Recusa não administrador |
@@ -4774,13 +4777,13 @@ Some de vez ──► quando o estado deixa de ser pendente
 
 **Objetivo:** gravar a proposta, imprimir, compartilhar PDF pelo WhatsApp e criar um pedido de venda em **Fechar pedido**, sem checkbox de conversão.
 
-**Como usar:** Vendas → Orçamentos → Novo orçamento ou abra uma ficha. Informe cliente, itens e **Condição de pagamento**. Boleto: escolha **Parâmetro de boleto** ativo e digite **Prazos em dias**, como 28/56/84. Crédito: selecione **Quantidade de parcelas** disponível nos cartões ativos. **Salvar orçamento** mantém Em aberto; **Fechar pedido** exige aprovação e converte uma única vez. **Copiar pedido** fica em **Mais opções**. No rodapé, **Imprimir orçamento** abre a impressão e **Enviar ao cliente** prepara o PDF para WhatsApp. Se não houver compartilhamento nativo, baixe e anexe manualmente pelo link mostrado. Telefone exige DDD; abrir o WhatsApp não registra envio. A retirar e No ato continuam sem endereço/Frete.
+**Como usar:** Vendas → Orçamentos → Novo orçamento ou abra uma ficha. Informe cliente, itens e **Condição de pagamento**. Se Configurações → Vendas estiver com **Permitir vender para cliente sem cadastro? = Não**, use obrigatoriamente **Buscar cliente**; **Digitar** fica desabilitado. Boleto: escolha **Parâmetro de boleto** ativo e digite **Prazos em dias**, como 28/56/84. Crédito: selecione **Quantidade de parcelas** disponível nos cartões ativos. **Salvar orçamento** mantém Em aberto; **Fechar pedido** exige aprovação e converte uma única vez. **Copiar pedido** fica em **Mais opções**. No rodapé, **Imprimir orçamento** abre a impressão e **Enviar ao cliente** prepara o PDF para WhatsApp. Se não houver compartilhamento nativo, baixe e anexe manualmente pelo link mostrado. Telefone exige DDD; abrir o WhatsApp não registra envio. A retirar e No ato continuam sem endereço/Frete.
 
 **Resumo visual:** menu **Vendas** → **Orçamentos**. Lista `GET /orcamentos` (expira vencidos ao listar). **Fechar pedido** na coluna **Ações** só em **Em aberto** com `vendas:approve`. Novo consulta `GET /orcamentos/proximo-numero`. Status: **Em aberto**, **Expirado**, **Convertido**. Faixa única: Cliente, Data (leitura), Validade (leitura), Condição, Vendedor, Tipo de entrega e Frete. Itens: `ComboboxProduto` + **Adicionar itens** (uma linha por vez); ponto de estoque verde/amarelo/vermelho; preço unitário só leitura (catálogo); ST em coluna (0 nesta versão) e somado no total; desconto só no modal. **Copiar pedido** substitui os itens pelos de um `PedidoVenda`. Anexos em `AnexosContaReceber` com `apiBase=/orcamentos`. Histórico da API.
 
 **Onde olhar no código:** `src/modulos/orcamentos/pagamento-orcamento.ts`, `src/modulos/orcamentos/pdf-orcamento.ts`, `frontend/lib/compartilhar-orcamento.ts`, `frontend/app/orcamentos/page.tsx`, `frontend/app/orcamentos/novo/page.tsx`, `frontend/app/orcamentos/[id]/page.tsx`, `frontend/components/orcamentos/formulario-orcamento-layout.tsx`, `modal-desconto-orcamento.tsx`, `modal-copiar-pedido.tsx`, `frontend/lib/orcamento-layout.ts`, `frontend/lib/orcamento-api.ts`, `frontend/types/sessao.ts` (`cargo`), `frontend/components/contas-a-receber/anexos-conta-receber.tsx` (`apiBase`), `src/modulos/orcamentos/` (rotas, serviço, repositório, `calcularStItem`, `totalDoOrcamento`, `armazenamento-anexo-orcamento.ts`), `src/compartilhado/paginas/registro-de-paginas.ts` (chave `orcamentos`).
 
-**Regra / bloqueio:** `companyId` da sessão. Sem `vendas:view` → 403. Criar `vendas:create`; salvar `vendas:edit`; desconto e finalizar `vendas:approve`; copiar pedido `vendas:edit`. Status `expirado`/`convertido` bloqueia edição. **Fechar pedido** sem cliente ou sem itens → incompleto; segundo pedido no mesmo orçamento → 409. Desconto 0–100 **substitui** o percentual (não acumula); `itemIds` nulo = todas as linhas. ST `calcularStItem()` = 0; coluna visível e **soma no total** sem entrar no líquido (`resumirOrcamento` / `totalDoOrcamento`). Condição: `a_vista` / `30_dias` / `60_dias`. Caixa não usa essa condição como forma — totem/caixa escolhem Pix/cartão na hora. Número único `ORC-######`. Validade: `ParametrizacaoCustoVenda.validadeOrcamentoDias` (default 14). **No ato** / **A retirar**: endereço e Frete zerados. Produto só pelo catálogo. Quantidade fora do múltiplo (produto sem venda fracionada) avisa na linha e recusa gravar. E-mail vazio: 400.
+**Regra / bloqueio:** `companyId` da sessão. Sem `vendas:view` → 403. Criar `vendas:create`; salvar `vendas:edit`; desconto e finalizar `vendas:approve`; copiar pedido `vendas:edit`. Status `expirado`/`convertido` bloqueia edição. Se `ParametrizacaoCustoVenda.permitirClienteSemCadastro=false`, salvar e finalizar exigem documento de um cadastro com papel Cliente na empresa ativa; nome ou documento enviado pelo navegador não substitui essa conferência. **Fechar pedido** sem cliente ou sem itens → incompleto; segundo pedido no mesmo orçamento → 409. Desconto 0–100 **substitui** o percentual (não acumula); `itemIds` nulo = todas as linhas. ST `calcularStItem()` = 0; coluna visível e **soma no total** sem entrar no líquido (`resumirOrcamento` / `totalDoOrcamento`). Condição: `a_vista` / `30_dias` / `60_dias`. Caixa não usa essa condição como forma — totem/caixa escolhem Pix/cartão na hora. Número único `ORC-######`. Validade: `ParametrizacaoCustoVenda.validadeOrcamentoDias` (default 14). **No ato** / **A retirar**: endereço e Frete zerados. Produto só pelo catálogo. Quantidade fora do múltiplo (produto sem venda fracionada) avisa na linha e recusa gravar. E-mail vazio: 400.
 
 | Aba / seção | Campo | O que é | Obrigatório | Quem preenche | De onde vem | Para onde conecta | Como funciona | Regra / bloqueio |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -4791,7 +4794,7 @@ Some de vez ──► quando o estado deixa de ser pendente
 | Cabeçalho | Título / Nº / Status | Identificação | Sim | Automático | Preview + config | `Orcamento` | Título **Orçamento de venda**; nº e badge **Em aberto** / **Expirado** / **Convertido** | Status muda em expirar / finalizar |
 | Cabeçalho | Data do orçamento / Validade | Datas da proposta | Sim | Automático | Hoje + validade em dias | `Orcamento` | Somente leitura na faixa | — |
 | Cabeçalho | Vendedor | Quem vendeu | Não | Seleção | Lista fixa (199) + usuário da sessão | Texto | Novo: pré-marca o usuário se o cargo contém “vendedor” | Orçamento antigo com 199 permanece |
-| Cliente | Digitar / Buscar cliente | Modo do cartão | Não | Clique | `GET /clientes` | Campos do `Orcamento` | Buscar copia documento e contato | Trocar de modo zera os campos |
+| Cliente | Digitar / Buscar cliente | Modo do cartão | Não | Clique | `GET /clientes` + `GET /orcamentos/parametros-vendas` | Campos do `Orcamento` | Buscar copia documento e contato | Com cliente sem cadastro desativado, Digitar fica bloqueado e a API revalida o cadastro da empresa |
 | Pagamento e entrega | Condição de pagamento | Forma comercial | Sim ao salvar/fechar | Seleção | Dinheiro, Pix, Boleto, Cartão de Débito, Cartão de Crédito | Orçamento e pedido | Validação no servidor | Legados legíveis; editar/fechar exige opção atual |
 | Pagamento e entrega | Parâmetro de boleto | Limites comerciais | Se Boleto | Seleção explícita | `GET /orcamentos/opcoes-pagamento` | `parametroBoletoId` | Somente ativos da empresa; consulta com Vendas sem credenciais | Sem parâmetro ativo: bloqueia |
 | Pagamento e entrega | Prazos em dias | Dias desde fechamento | Se Boleto | Digitação | Ex.: 28/56/84 | `prazosBoleto`; pedido com vencimentos | Inteiros positivos crescentes, até 36500 dias e 500 parcelas | Limites de quantidade, valor por boleto e média do parâmetro |
@@ -5736,6 +5739,7 @@ Produto `controlaEstoque=false`: tarefa ok, zero movimento. Chaves: `reqwms:{id}
 | ----- | ------- |
 | Status | `em_aberto`, `expirado`, `convertido`. Listagem chama `expirarVencidos` (validade &lt; hoje, ainda em aberto → expirado). |
 | Edição | Só `em_aberto`. Expirado e convertido recusam PATCH, desconto, copiar e finalizar. |
+| Cliente cadastrado | `permitirClienteSemCadastro` vem de `ParametrizacaoCustoVenda` da empresa. Se falso, criar, editar e finalizar exigem CPF/CNPJ localizado com papel `cliente` na mesma empresa; o frontend desabilita **Digitar**, mas a decisão final é do servidor. Default verdadeiro preserva empresas já existentes. |
 | Desconto | `POST /orcamentos/:id/desconto`; percentual 0–100 **substitui** o da linha (não acumula). `itemIds` nulo = todas. Exige `vendas:approve`. |
 | ST | `calcularStItem()` retorna 0 até existir regra fiscal. Coluna visível. Soma no total; não entra no líquido (`resumirOrcamento` / `totalDoOrcamento`). |
 | Múltiplo | Sem `permiteVendaFracionada`, a quantidade precisa ser múltiplo de `multiploVenda` (mesmo critério de `validarMultiplos`). A ficha avisa na linha e recusa gravar. |
@@ -5784,7 +5788,7 @@ Produto `controlaEstoque=false`: tarefa ok, zero movimento. Chaves: `reqwms:{id}
 
 **Como usar — Regras Fiscais:** administrador confere empresa ativa e abre Configurações → Fiscal → Regras Fiscais. Escolhe origem dos créditos e base do ICMS padrão. Em Nova regra, seleciona CFOP de entrada, tributo, CST/CSOSN, recuperabilidade e composição; Adicionar à lista → Salvar. Para II use sem_cst. As decisões fiscais devem ser preenchidas pelo responsável da empresa.
 
-**Como usar — Parametrização de custos:** administrador abre **Configurações → Vendas** e grava os percentuais da **empresa ativa** (não há seletor de mês nem de outra empresa). O **Total** soma só o bloco Venda. Juros, CBS e IBS ficam fora. Esses percentuais alimentam **só** a grade de Precificação; **não** alteram o custo da Auditoria nem o kardex. Mudar o determinante **não** reescreve os preços já gravados no cadastro.
+**Como usar — Parâmetros de vendas:** administrador abre **Configurações → Vendas** e grava os parâmetros da **empresa ativa** (não há seletor de outra empresa). Em **Permitir vender para cliente sem cadastro?**, marque **Não** para obrigar o operador a escolher **Buscar cliente** em Orçamentos. O **Total** soma só o bloco Venda. Juros, CBS e IBS ficam fora. Os percentuais alimentam **só** a grade de Precificação; **não** alteram o custo da Auditoria nem o kardex. Mudar o determinante **não** reescreve os preços já gravados no cadastro.
 
 **Como usar — Auditoria:** abra **Auditoria de entradas → Pendentes**, clique na nota e confira os detalhes. Clique **Auditada** para concluir; consulte **Concluídas** para ver responsável e data. Uso e consumo e serviço não exibem Precificar.
 

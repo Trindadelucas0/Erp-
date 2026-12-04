@@ -19,6 +19,7 @@ type ParametrizacaoCustos = {
   aliquotaCbs: number | null
   aliquotaIbs: number | null
   validadeOrcamentoDias: number
+  permitirClienteSemCadastro: boolean
   chavePix: string | null
   totalVenda: number
 }
@@ -51,6 +52,7 @@ export function PainelParametrizacaoCustos() {
     aliquotaCbs: '',
     aliquotaIbs: '',
     validadeOrcamentoDias: '14',
+    permitirClienteSemCadastro: true,
     chavePix: '',
   })
   const [carregando, setCarregando] = useState(true)
@@ -93,6 +95,7 @@ export function PainelParametrizacaoCustos() {
         aliquotaCbs: textoPercentual(p.aliquotaCbs),
         aliquotaIbs: textoPercentual(p.aliquotaIbs),
         validadeOrcamentoDias: String(p.validadeOrcamentoDias ?? 14),
+        permitirClienteSemCadastro: p.permitirClienteSemCadastro ?? true,
         chavePix: p.chavePix ?? '',
       })
     } catch (e) {
@@ -126,6 +129,7 @@ export function PainelParametrizacaoCustos() {
         aliquotaCbs: parsePercentual(form.aliquotaCbs),
         aliquotaIbs: parsePercentual(form.aliquotaIbs),
         validadeOrcamentoDias: parseInt(form.validadeOrcamentoDias, 10) || 14,
+        permitirClienteSemCadastro: form.permitirClienteSemCadastro,
         chavePix: form.chavePix.trim() || null,
       })
       setMensagem('Parametrização gravada.')
@@ -138,8 +142,8 @@ export function PainelParametrizacaoCustos() {
 
   return (
     <CardPadrao
-      titulo="Parametrização de custos"
-      descricao="Determinante permanente da empresa ativa: estes percentuais valem para todos os produtos até o administrador alterar. Alimentam só a formação de preço (Auditoria → Precificar). Não alteram o custo da Auditoria nem o kardex. Mudar 10% para 11% não reescreve o catálogo — o preço no produto só muda no Gravar da grade."
+      titulo="Parâmetros de vendas"
+      descricao="Configurações permanentes da empresa ativa para Orçamentos e formação de preço. Os percentuais alimentam só Auditoria → Precificar e não alteram o custo contábil nem o kardex."
     >
       <div className="space-y-6">
         {erro && (
@@ -218,6 +222,28 @@ export function PainelParametrizacaoCustos() {
                 placeholder="Exibida no totem ao receber por Pix"
               />
             </div>
+            <fieldset className="mt-4 space-y-2">
+              <legend className="text-sm font-medium">Permitir vender para cliente sem cadastro?</legend>
+              <div className="flex flex-wrap gap-5">
+                {[
+                  { valor: true, rotulo: 'Sim' },
+                  { valor: false, rotulo: 'Não' },
+                ].map((opcao) => (
+                  <label key={String(opcao.valor)} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="permitir-cliente-sem-cadastro"
+                      checked={form.permitirClienteSemCadastro === opcao.valor}
+                      onChange={() => setForm((atual) => ({ ...atual, permitirClienteSemCadastro: opcao.valor }))}
+                    />
+                    {opcao.rotulo}
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Se escolher Não, o orçamento aceitará somente clientes selecionados no cadastro.
+              </p>
+            </fieldset>
           </div>
 
           <div>
