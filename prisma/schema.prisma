@@ -11,6 +11,7 @@ datasource db {
 }
 
 model Company {
+  jornadas                    Jornada[]
   ajustesCustoEntrada          CustoEntradaAjuste[]
   memoriasCustoEntrada         CustoEntradaMemoria[]
   id                          String                       @id @default(uuid())
@@ -2113,6 +2114,23 @@ model OrcamentoItem {
 
   @@index([orcamentoId])
   @@index([produtoId])
+}
+
+model Jornada {
+  id                 String   @id @default(uuid())
+  companyId          String
+  company            Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  nome               String
+  dias               String[]
+  periodos           Json
+  toleranciaMinutos  Int      @default(10)
+  compensacao        String
+  ativo              Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([companyId, nome])
+  @@index([companyId, ativo])
 }
 
 model PedidoVenda {

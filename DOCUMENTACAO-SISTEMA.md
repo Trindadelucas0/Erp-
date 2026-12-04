@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.32.1 — Compras
-**Última atualização:** 03/12/2026 (Produtos → Compras grava estoque mínimo, máximo e prazo de reposição)
+**Versão do sistema:** 1.33.0 — Jornadas
+**Última atualização:** 04/12/2026 (Pessoas → Jornadas com cadastro por empresa no PostgreSQL)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.33.0 — Jornadas (04/12/2026):** Pessoas → Jornadas permite cadastrar, editar e excluir escalas por empresa, com dias, períodos, tolerância e escolha entre hora extra e banco de horas. O cadastro fica no PostgreSQL e exige permissão do módulo Pessoas. A ligação com funcionários, ponto e folha será entregue nas respectivas telas; esta versão não calcula pagamentos.
 - **1.32.1 — Compras (03/12/2026):** Produtos → Compras ganhou Estoque mínimo, Estoque máximo e Prazo de reposição (dias), opcionais por produto e gravados no PostgreSQL. O máximo não pode ficar abaixo do mínimo; a duplicação preserva esses valores.
 - **1.32.0 — Compras (03/12/2026):** Configurações → Compras permite gravar limites e metas por empresa no PostgreSQL e acompanhar os valores dos pedidos. A aprovação confere limite geral, fornecedor, marca e alçada; a política escolhida avisa, exige administrador ou bloqueia.
 - **1.31.0 — Relatório de estoque (03/12/2026):** nova tela em Relatórios → Estoque, com posição por produto, giro, cobertura, curva ABC, filtros e CSV. Os dados vêm de produtos, saldos e pedidos de venda da empresa ativa no PostgreSQL.
@@ -81,6 +82,18 @@ flowchart LR
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
 
 ### 3.8 Mapa comercial
+
+**Pessoas → Jornadas:** o responsável define os dias e horários de trabalho, vê a carga semanal antes de salvar e escolhe o tratamento das horas a mais. O cadastro fica separado por empresa. A associação a funcionários e os cálculos de ponto/folha entram nas próximas telas.
+
+```mermaid
+flowchart LR
+  Abrir[Abrir Pessoas e Jornadas] --> Nova[Clicar Nova jornada]
+  Nova --> Dias[Escolher dias de trabalho]
+  Dias --> Periodos[Informar trabalho e intervalos]
+  Periodos --> Horas[Conferir carga horária]
+  Horas --> Compensacao[Escolher Hora extra ou Banco de horas]
+  Compensacao --> Salvar[Salvar jornada da empresa ativa]
+```
 
 **Produtos → Compras → Reposição:** o gestor pode informar estoque mínimo, máximo e prazo de reposição de cada produto. Ao salvar, o ERP confere se o máximo não é inferior ao mínimo e guarda os valores para a futura tela Sugestão de compras.
 
@@ -247,6 +260,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+**Pessoas → Jornadas:** abra **Pessoas → Jornadas** e clique em **+ Nova jornada**. Escolha os dias, informe cada período de trabalho e intervalo, confira a carga calculada e escolha **Hora extra** ou **Banco de horas**. Clique em **Cadastrar jornada**. Para alterar ou excluir, clique na linha da jornada. O cadastro exige permissão de Pessoas; vínculo com funcionários e cálculo de ponto/contracheque ainda não estão nesta unidade.
+
 **Produtos → Compras → Reposição:** abra o cadastro do produto, entre na aba **Compras** e preencha **Estoque mínimo**, **Estoque máximo** e **Prazo de reposição (dias)** conforme necessário. Deixe em branco quando não houver regra específica. O máximo deve ser maior ou igual ao mínimo. Salve o produto; ao duplicá-lo, confira os valores copiados antes de salvar a cópia.
 
 **Configurações → Compras:** escolha a empresa ativa e abra **Configurações → Compras**. Em **Limite de compras**, informe o limite geral, exceções por mês, alçada, política e limites por fornecedor ou marca; clique **Salvar limites**. Em **Metas de compras**, defina os indicadores desejados e clique **Salvar metas**. O quadro **Acompanhamento** mostra o mês selecionado. Para aprovar um pedido enviado, use **Aprovar** no pedido; as exigências de documento aprovado já existentes continuam valendo.
@@ -271,8 +286,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.32.1 — Compras |
-| Última atualização | 03/12/2026 (Produtos → Compras: reposição) |
+| Versão do sistema  | 1.33.0 — Jornadas |
+| Última atualização | 04/12/2026 (Pessoas → Jornadas) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -538,8 +553,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.31.0 | Relatório de estoque | Posição, valores, giro, cobertura, ABC, filtros e CSV por empresa ativa. | `/relatorios/estoque` |
 | 1.32.0 | Compras | Configurações de limite e metas por empresa, acompanhamento mensal e conferência no ato de aprovar o pedido. | `/configuracoes?aba=compras`, `/pedidos-compra` |
 | 1.32.1 | Compras | Campos opcionais de estoque mínimo, máximo e prazo de reposição por produto. | `/produtos?aba=compras` |
+| 1.33.0 | Jornadas | Cadastro de dias, períodos, tolerância e compensação por empresa ativa. | `/pessoas/jornadas` |
 
-**Versão vigente:** 1.32.1 — Compras.
+**Versão vigente:** 1.33.0 — Jornadas.
 
 ### Endereços em desenvolvimento local
 
@@ -4883,6 +4899,26 @@ Legado API
 | 9 | Configurações sem a página Contas | Não exibe nem consulta o cadastro de Contas |
 
 ---
+
+### 6.24 Pessoas → Jornadas — `/pessoas/jornadas`
+
+**Objetivo:** cadastrar escalas de trabalho da empresa ativa para uso posterior no cadastro de funcionários, ponto e folha. Nesta unidade, apenas o cadastro da jornada está conectado; ainda não há vínculo com funcionário nem cálculo de pagamento.
+
+**Resumo visual:** Pessoas → Jornadas → **+ Nova jornada** → dias e períodos → carga calculada → compensação → **Cadastrar jornada**. Clique numa linha para editar ou excluir. A tela consulta `GET /jornadas`; as ações usam `POST`, `PUT /:id` e `DELETE /:id`.
+
+**Onde olhar no código:** `frontend/app/pessoas/jornadas/page.tsx`, `frontend/lib/rh/jornadas.ts`, `frontend/components/pessoas/comum.tsx`, `src/modulos/jornadas/rotas-jornadas.ts`, `prisma/schema.prisma` (`Jornada`), `src/compartilhado/paginas/registro-de-paginas.ts`, `frontend/lib/menu-grupos.ts`.
+
+| Aba | Campo | O que é | Obrigatório | Quem preenche | De onde vem | Para onde conecta | Como funciona | Regra / bloqueio |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Jornada | Nome | Identifica a escala | Sim | Gestor | Digitação | `Jornada.nome` | Aparece na lista | Único por empresa, sem distinção de maiúsculas |
+| Jornada | Dias de trabalho | Dias da semana | Sim | Gestor | Marcação | `Jornada.dias` | Define carga semanal | De 1 a 6 dias, sem repetição |
+| Jornada | Períodos | Trabalho e intervalos | Sim | Gestor | Horários | `Jornada.periodos` | Calcula horas por dia | Horários crescentes e sem sobreposição; ao menos um período de trabalho |
+| Jornada | Tolerância | Minutos de tolerância | Sim | Gestor | Digitação | `Jornada.toleranciaMinutos` | Preparação para ponto | De 0 a 10 minutos |
+| Jornada | Hora extra ou Banco de horas | Tratamento das horas a mais | Sim | Gestor | Seleção | `Jornada.compensacao` | Preparação para folha | Uma das duas opções; sem cálculo financeiro nesta unidade |
+
+**Regra / bloqueio:** a API exige sessão, empresa ativa e permissão `pessoas:view/create/edit/delete` conforme a ação. Todas as consultas e alterações usam `companyId` da sessão. Carga acima de 44 horas por semana ou 10 horas por dia é recusada; intervalo mínimo de 1 hora acima de 6 horas trabalhadas e de 15 minutos acima de 4 até 6 horas. A exclusão apaga apenas uma jornada ainda sem vínculo de funcionário.
+
+**Como validar:** cadastrar uma jornada, recarregar, editar e excluir; trocar de empresa e confirmar que não aparece; testar acesso sem permissão e período inválido. A página nova não indica quantidade de funcionários até esse cadastro ser integrado.
 
 ## 7. Regras de negócio consolidadas
 
