@@ -1,6 +1,6 @@
 # Cobertura das telas do cliente na main2
 
-Conferência em 03/12/2026. Origem `D:\Area de Trabalho\erp-frontend-`, `cliente/design` local e remota em `d9c48cb` (85 rotas `page.tsx`). Destino `main2` em `6cc27b1` antes desta conferência. **Página copiada sem API, PostgreSQL, autorização e fluxo conectado não conta como integrada.**
+Conferência inicial em 03/12/2026, atualizada em 04/12/2026. Origem `D:\Area de Trabalho\erp-frontend-`, `cliente/design` em `d9c48cb` (85 rotas `page.tsx`). Destino `main2` em integração incremental. **Página copiada sem API, PostgreSQL, autorização e fluxo conectado não conta como integrada.**
 
 ## 18 telas novas informadas pelo cliente
 
@@ -16,13 +16,13 @@ Conferência em 03/12/2026. Origem `D:\Area de Trabalho\erp-frontend-`, `cliente
 | Notas fiscais — Emissão | Pendente | Venda, fiscal e integração de emissão |
 | Notas fiscais — Entrada manual | Pendente | Entrada, itens, CFOP e financeiro |
 | Notas fiscais — Apuração | Pendente | Notas de entrada/saída e créditos fiscais |
-| Pessoas — Cargos | MIG-008A na main2: cadastro de RH no PostgreSQL; vínculo com Funcionários/Desempenho/Salários pendente; Papéis de acesso preservados | Permissões, usuários, métricas, salário e logística |
+| Pessoas — Cargos | MIG-008A na main2: cadastro de RH no PostgreSQL; vínculos com Funcionários e Desempenho manual integrados; Salários e acesso por cargo da origem pendentes; Papéis de acesso preservados | Permissões, usuários, métricas, salário e logística |
 | Pessoas — Contracheques | Pendente | Funcionários, ponto, salário e benefícios |
 | Pessoas — Contratação | Pendente | Funcionários, documentos e aprovação |
 | Pessoas — Controle de ponto | Pendente | Funcionários, jornadas e feriados |
 | Pessoas — Desempenho | MIG-008C na main2: metas e lançamentos manuais por mês no PostgreSQL; indicadores de ponto da origem pendentes | Cargos, métricas, ponto e lançamentos |
 | Pessoas — Férias | Pendente | Funcionários, ponto e folha |
-| Pessoas — Jornadas | Integrada em MIG-011A: cadastro isolado no PostgreSQL; vínculo com funcionários, ponto e folha pendente | Funcionários, ponto e feriados |
+| Pessoas — Jornadas | MIG-011A na main2: cadastro no PostgreSQL e vínculo com Funcionários; ponto e folha pendentes | Funcionários, ponto e feriados |
 | Pessoas — Salários | Pendente | Cargos, funcionários e folha |
 
 ## 17 telas existentes alteradas
