@@ -92,7 +92,7 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
   {
     id: 'pessoas',
     rotulo: 'Pessoas',
-    chaves: ['cargos', 'jornadas', 'desempenho'],
+    chaves: ['cargos', 'jornadas', 'feriados', 'desempenho'],
   },
 ]
 
@@ -139,6 +139,7 @@ const ICONES_POR_CHAVE: Record<string, LucideIcon> = {
   cargos: UserCog,
   funcionarios: Users,
   desempenho: ClipboardCheck,
+  feriados: CalendarDays,
   'clientes-aprovacao': UserCheck,
 }
 

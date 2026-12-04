@@ -43,4 +43,4 @@ Conferência em 03/12/2026. Origem `D:\Area de Trabalho\erp-frontend-`, `cliente
 4. Pessoas e RH: Cargos/Funcionários → Jornadas/Feriados/Ponto → Salários/Contracheques/Férias/Desempenho.
 5. Dashboard e demais relatórios após suas fontes operacionais estarem disponíveis.
 
-**Já integrada fora da lista de 35:** Relatórios → Estoque (MIG-010A). A `main` do ERP e a origem permanecem preservadas.
+**Já integradas fora da lista de 35:** Relatórios → Estoque (MIG-010A) e Pessoas → Feriados (MIG-008D, calendário base). A `main` do ERP e a origem permanecem preservadas.

@@ -158,6 +158,7 @@ export const GRUPOS_TELAS_CATALOGO: GrupoTelasCatalogo[] = [
       { pageKey: 'cargos', rotulo: 'Cargos', abas: [] },
       { pageKey: 'funcionarios', rotulo: 'Funcionários', abas: [] },
       { pageKey: 'desempenho', rotulo: 'Desempenho', abas: [] },
+      { pageKey: 'feriados', rotulo: 'Feriados', abas: [] },
       { pageKey: 'jornadas', rotulo: 'Jornadas', abas: [] },
     ],
   },
