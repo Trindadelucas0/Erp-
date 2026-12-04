@@ -30,6 +30,7 @@ function paraResposta(
     aliquotaCbs: unknown
     aliquotaIbs: unknown
     validadeOrcamentoDias?: number
+    permitirClienteSemCadastro?: boolean
     chavePix?: string | null
   } | null
 ) {
@@ -48,6 +49,7 @@ function paraResposta(
     id: registro?.id ?? null,
     ...campos,
     validadeOrcamentoDias: registro?.validadeOrcamentoDias ?? 14,
+    permitirClienteSemCadastro: registro?.permitirClienteSemCadastro ?? true,
     chavePix: registro?.chavePix?.trim() || null,
     totalVenda: somarTotalVenda(campos),
   }
@@ -73,12 +75,14 @@ async function gravar(companyId: string, dados: DadosParametrizacaoCustos, usuar
           pis: decimalNum(antes.pis),
           cofins: decimalNum(antes.cofins),
           custoFixo: decimalNum(antes.custoFixo),
+          permitirClienteSemCadastro: antes.permitirClienteSemCadastro,
         }
       : null,
     valoresDepois: {
       pis: decimalNum(registro.pis),
       cofins: decimalNum(registro.cofins),
       custoFixo: decimalNum(registro.custoFixo),
+      permitirClienteSemCadastro: registro.permitirClienteSemCadastro,
     },
   })
   return paraResposta(registro)

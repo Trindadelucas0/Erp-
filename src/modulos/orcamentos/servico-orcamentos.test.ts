@@ -8,6 +8,7 @@ vi.mock('../../compartilhado/auditoria/registrar-auditoria.js', () => ({
 
 vi.mock('./repositorio-orcamentos.js', () => ({
   ehUnicidadeNumero: vi.fn(() => false),
+  totalDoOrcamento: vi.fn(() => 0),
   repositorioDeOrcamentos: {
     listar: vi.fn(),
     buscarPorId: vi.fn(),
@@ -24,6 +25,23 @@ vi.mock('./repositorio-orcamentos.js', () => ({
   },
 }))
 
+vi.mock('./pagamento-orcamento.js', () => ({
+  opcoesPagamentoOrcamento: vi.fn().mockResolvedValue({ boletos: [], parcelasCredito: [] }),
+  validarPagamentoOrcamento: vi.fn(),
+}))
+
+vi.mock('../configuracoes/repositorio-parametrizacao-custos.js', () => ({
+  repositorioParametrizacaoCustos: {
+    buscarDaEmpresa: vi.fn(),
+  },
+}))
+
+vi.mock('../clientes/repositorio-clientes.js', () => ({
+  repositorioDeClientes: {
+    buscarPessoaPorDocumentoNaEmpresa: vi.fn(),
+  },
+}))
+
 vi.mock('../notificacoes-email/config-notificacoes-email.js', () => ({
   obterConfigNotificacoesEmail: vi.fn(),
 }))
@@ -34,6 +52,8 @@ vi.mock('../notificacoes-email/cliente-resend.js', () => ({
 
 import { enviarEmailResend } from '../notificacoes-email/cliente-resend.js'
 import { obterConfigNotificacoesEmail } from '../notificacoes-email/config-notificacoes-email.js'
+import { repositorioParametrizacaoCustos } from '../configuracoes/repositorio-parametrizacao-custos.js'
+import { repositorioDeClientes } from '../clientes/repositorio-clientes.js'
 import { repositorioDeOrcamentos } from './repositorio-orcamentos.js'
 import { servicoDeOrcamentos } from './servico-orcamentos.js'
 
@@ -104,7 +124,76 @@ describe('esquema de orçamento', () => {
 describe('servico de orçamentos', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(repositorioParametrizacaoCustos.buscarDaEmpresa).mockResolvedValue({
+      permitirClienteSemCadastro: true,
+    } as never)
+    vi.mocked(repositorioDeOrcamentos.buscarPorId).mockResolvedValue(orcamentoBase() as never)
+    vi.mocked(repositorioDeClientes.buscarPessoaPorDocumentoNaEmpresa).mockResolvedValue({
+      encontrado: true,
+      temPapelCliente: true,
+    } as never)
   })
+
+  it('impede cliente digitado quando a empresa exige cadastro', async () => {
+    vi.mocked(repositorioParametrizacaoCustos.buscarDaEmpresa).mockResolvedValue({
+      permitirClienteSemCadastro: false,
+    } as never)
+    const dados = esquemaOrcamento.parse({
+      data: '2026-09-28',
+      clienteNome: 'Cliente digitado',
+      clienteCodigo: '',
+    })
+
+    await expect(servicoDeOrcamentos.criar(EMPRESA, dados)).rejects.toMatchObject({
+      codigoHttp: 400,
+      message: expect.stringContaining('Buscar cliente'),
+    })
+    expect(repositorioDeOrcamentos.criar).not.toHaveBeenCalled()
+  })
+
+  it('aceita cliente cadastrado na mesma empresa quando o cadastro é obrigatório', async () => {
+    vi.mocked(repositorioParametrizacaoCustos.buscarDaEmpresa).mockResolvedValue({
+      permitirClienteSemCadastro: false,
+    } as never)
+    vi.mocked(repositorioDeOrcamentos.proximoNumero).mockResolvedValue('ORC-000002')
+    vi.mocked(repositorioDeOrcamentos.criar).mockResolvedValue(orcamentoBase({
+      clienteCodigo: '12.345.678/0001-90',
+    }) as never)
+    const dados = esquemaOrcamento.parse({
+      data: '2026-09-28',
+      clienteNome: 'Cliente cadastrado',
+      clienteCodigo: '12.345.678/0001-90',
+    })
+
+    await expect(servicoDeOrcamentos.criar(EMPRESA, dados)).resolves.toMatchObject({
+      clienteCodigo: '12.345.678/0001-90',
+    })
+    expect(repositorioDeClientes.buscarPessoaPorDocumentoNaEmpresa).toHaveBeenCalledWith(
+      '12.345.678/0001-90',
+      EMPRESA,
+      undefined
+    )
+  })
+
+  it('recusa documento que não pertence a cliente da empresa ativa', async () => {
+    vi.mocked(repositorioParametrizacaoCustos.buscarDaEmpresa).mockResolvedValue({
+      permitirClienteSemCadastro: false,
+    } as never)
+    vi.mocked(repositorioDeClientes.buscarPessoaPorDocumentoNaEmpresa).mockResolvedValue({
+      encontrado: false,
+      temPapelCliente: false,
+    } as never)
+    const dados = esquemaOrcamento.parse({
+      data: '2026-09-28',
+      clienteNome: 'Outra empresa',
+      clienteCodigo: '12.345.678/0001-90',
+    })
+
+    await expect(servicoDeOrcamentos.criar(EMPRESA, dados)).rejects.toMatchObject({
+      codigoHttp: 400,
+    })
+  })
+
 
   it('fechar pedido devolve orçamento convertido mesmo sem checkbox', async () => {
     vi.mocked(repositorioDeOrcamentos.finalizar).mockResolvedValue(

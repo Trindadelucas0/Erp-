@@ -71,6 +71,8 @@ import { usePermissao } from '@/hooks/use-permissao'
 const LIMITE_MENSAGEM = 1000
 const LIMITE_CLIENTES = 80
 const CHAVE_MODAL_FINALIZADO = 'erp.orcamento.finalizado'
+const MENSAGEM_CLIENTE_SEM_CADASTRO =
+  'Venda só para cliente cadastrado: escolha o cliente em “Buscar cliente”.'
 
 type ClienteLista = {
   id: string
@@ -153,6 +155,7 @@ export function FormularioOrcamentoLayout({ orcamentoId, iniciais }: Props) {
   const [modoCliente, setModoCliente] = useState<ModoClienteOrcamento>(() =>
     modoClienteDoOrcamento((iniciais?.orcamento ?? orcamentoEmBranco()).clienteCodigo)
   )
+  const [permitirClienteSemCadastro, setPermitirClienteSemCadastro] = useState<boolean | null>(null)
   const [clientes, setClientes] = useState<ClienteLista[]>([])
   const [clientesConsultados, setClientesConsultados] = useState(false)
   const [buscaCliente, setBuscaCliente] = useState('')
@@ -178,6 +181,23 @@ export function FormularioOrcamentoLayout({ orcamentoId, iniciais }: Props) {
       .then(({ data }) => { setOpcoesPagamento(data); setErroPagamento('') })
       .catch(() => { if (!controller.signal.aborted) setErroPagamento('Não foi possível carregar as opções de pagamento. Recarregue a página.') })
       .finally(() => { if (!controller.signal.aborted) setCarregandoPagamento(false) })
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    clienteHttp
+      .get<{ permitirClienteSemCadastro: boolean }>('/orcamentos/parametros-vendas', {
+        signal: controller.signal,
+      })
+      .then(({ data }) => {
+        const permitir = data.permitirClienteSemCadastro !== false
+        setPermitirClienteSemCadastro(permitir)
+        if (!permitir) setModoCliente('buscar')
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setPermitirClienteSemCadastro(null)
+      })
     return () => controller.abort()
   }, [])
   const [erroClientes, setErroClientes] = useState('')
@@ -378,10 +398,19 @@ export function FormularioOrcamentoLayout({ orcamentoId, iniciais }: Props) {
     setObservacoes(dados.observacoes)
     const digitos = dados.endereco.cep.replace(/\D/g, '')
     cepConsultado.current = digitos.length === 8 ? digitos : null
-    setModoCliente(modoClienteDoOrcamento(dados.orcamento.clienteCodigo))
+    setModoCliente(permitirClienteSemCadastro === false ? 'buscar' : modoClienteDoOrcamento(dados.orcamento.clienteCodigo))
   }
 
   function trocarModoCliente(proximo: ModoClienteOrcamento) {
+    if (proximo === 'digitar' && permitirClienteSemCadastro !== true) {
+      mostrarAviso(
+        permitirClienteSemCadastro === false
+          ? MENSAGEM_CLIENTE_SEM_CADASTRO
+          : 'Não foi possível consultar os parâmetros de vendas. Recarregue a página.',
+        true
+      )
+      return
+    }
     if (proximo === modoCliente) return
     setModoCliente(proximo)
     setBuscaCliente('')
@@ -720,6 +749,14 @@ export function FormularioOrcamentoLayout({ orcamentoId, iniciais }: Props) {
             size="sm"
             variant={modoCliente === 'digitar' ? 'default' : 'outline'}
             onClick={() => trocarModoCliente('digitar')}
+            disabled={bloqueado || permitirClienteSemCadastro !== true}
+            title={
+              permitirClienteSemCadastro === true
+                ? undefined
+                : permitirClienteSemCadastro === false
+                  ? 'Desabilitado em Configurações › Vendas › Parâmetros de vendas'
+                  : 'Carregando parâmetros de vendas'
+            }
           >
             Digitar
           </Button>
@@ -732,6 +769,11 @@ export function FormularioOrcamentoLayout({ orcamentoId, iniciais }: Props) {
             Buscar cliente
           </Button>
         </div>
+        {permitirClienteSemCadastro === false ? (
+          <p className="mb-3 text-sm text-muted-foreground">
+            Esta empresa permite vendas somente para clientes cadastrados. Use Buscar cliente.
+          </p>
+        ) : null}
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
           <div className="relative xl:col-span-2" ref={zonaClienteRef} {...zonaCliente}>
             {modoCliente === 'buscar' ? (

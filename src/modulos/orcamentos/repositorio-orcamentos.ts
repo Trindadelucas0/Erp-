@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { clientePrisma } from '../../compartilhado/banco-dados/cliente-prisma.js'
+import { validarClienteDoOrcamento } from './cliente-orcamento.js'
 import { opcoesPagamentoOrcamento, validarPagamentoOrcamento, parcelasBoletoNoFechamento, dataCivilFechamento } from './pagamento-orcamento.js'
 import {
   enderecoPersistido,
@@ -585,6 +586,7 @@ async function finalizar(
       return { incompleto: true as const }
     }
     if (orcamento.pedidoVenda) return { duplicado: true as const }
+    await validarClienteDoOrcamento(companyId, orcamento, tx)
     const totalSt = orcamento.itens.reduce((soma, item) => soma + decimalNum(item.valorSt), 0)
     const itensParaTotal = orcamento.itens.map((item) => ({
       codigo: item.codigo,

@@ -25,6 +25,7 @@ async function upsert(companyId: string, dados: DadosParametrizacaoCustos) {
     aliquotaCbs: decimalOuNull(dados.aliquotaCbs),
     aliquotaIbs: decimalOuNull(dados.aliquotaIbs),
     validadeOrcamentoDias: dados.validadeOrcamentoDias,
+    permitirClienteSemCadastro: dados.permitirClienteSemCadastro,
     chavePix: dados.chavePix?.trim() || null,
   }
 
