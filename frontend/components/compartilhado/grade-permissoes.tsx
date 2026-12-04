@@ -23,6 +23,8 @@ const ROTULOS_MODULOS: Record<string, string> = {
   cadastros: 'Cadastros',
   clientes: 'Clientes',
   estoque: 'Estoque',
+  expedicao: 'Entregas e balcão',
+  retirada: 'Totem de retirada',
   financeiro: 'Financeiro',
   relatorios: 'Relatórios',
   configuracoes: 'Configurações',

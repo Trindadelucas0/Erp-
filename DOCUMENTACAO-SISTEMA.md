@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.41.0 — Saldo por endereço
-**Última atualização:** 04/12/2026 (Logística → Saldo por endereço)
+**Versão do sistema:** 1.42.0 — Entregas
+**Última atualização:** 04/12/2026 (Logística → Entregas e Totem de retirada)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.42.0 — Entregas (04/12/2026):** Logística registra agendamento, saída, entrega e retirada de pedidos pagos e separados. O Totem de retirada confirma com um código de uso único.
 - **1.41.0 — Saldo por endereço (04/12/2026):** Logística → Saldo por endereço registra contagens por produto, endereço WMS e lote, com histórico de ajustes e controle da soma contra o estoque físico.
 - **1.40.0 — DRE (04/12/2026):** Relatórios → DRE mostra receitas, despesas e resultado com base nas contas e baixas da empresa ativa. O relatório permite alternar entre competência e caixa e exportar CSV.
 - **1.39.0 — Link do cliente (04/12/2026):** o operador pode compartilhar uma proposta salva por link ou WhatsApp. O cliente consulta e imprime a proposta sem login. O link pode ser revogado e expira em até sete dias.
@@ -357,8 +358,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.41.0 — Saldo por endereço |
-| Última atualização | 04/12/2026 (Logística → Saldo por endereço) |
+| Versão do sistema  | 1.42.0 — Entregas |
+| Última atualização | 04/12/2026 (Logística → Entregas e Totem de retirada) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -634,8 +635,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.39.0 | Link do cliente | Consulta pública por link revogável para uma proposta salva. | `/orcamentos/[id]`, `/orcamento-cliente/[token]` |
 | 1.40.0 | DRE | Demonstrativo por competência ou caixa e exportação em CSV. | `/relatorios/dre` |
 | 1.41.0 | Saldo por endereço | Posição por produto e lote, quantidade sem endereço e histórico de ajustes. | `/saldos-endereco` |
+| 1.42.0 | Entregas | Agendamento, saída, confirmação de entrega e retirada no balcão ou totem. | `/entregas`, `/totem-retirada` |
 
-**Versão vigente:** 1.41.0 — Saldo por endereço.
+**Versão vigente:** 1.42.0 — Entregas.
 
 ### Endereços em desenvolvimento local
 
@@ -2197,6 +2199,17 @@ flowchart LR
   B --> C["Conferir físico, endereçado e sem endereço"]
   C --> D["Ajustar endereço com quantidade e motivo"]
   D --> E["Consultar antes e depois no histórico"]
+```
+
+##### 12.13 Entregas e retirada
+
+```mermaid
+flowchart LR
+  P["Caixa confirma pagamento"] --> S["Logística conclui a separação"]
+  S --> E["Entregas — selecionar entregador e confirmar saída"]
+  E --> R["Confirmar entrega"]
+  S --> B["Balcão — confirmar retirada ou gerar código"]
+  B --> T["Totem — consultar pedido e confirmar retirada"]
 ```
 
 #### 3.8.13 Diferenciais de valor (falar com o cliente)
@@ -5168,6 +5181,21 @@ Legado API
 **Conexões e limites:** o ajuste realoca a quantidade confirmada no estoque físico existente. A baixa física recusa resultados abaixo da soma endereçada. A separação, a guarda e a expedição ainda dependem da integração das confirmações de posição para movimentar os lotes automaticamente. Até lá, registre a contagem atual se a localização mudar. O cadastro de endereço por produto continua como referência operacional.
 
 **Onde olhar no código:** `frontend/app/saldos-endereco/page.tsx`, `src/modulos/estoque-enderecos/`, `src/modulos/estoque/repositorio-estoque.ts` e os modelos `EstoquePosicao` e `EstoquePosicaoMovimento`.
+
+### 6.32 Logística → Entregas e Totem de retirada
+
+**Como usar:** confirme o pagamento de um pedido convertido e conclua a separação. Em **Entregas**, é possível **Agendar**, selecionar um entregador no momento de **Confirmar saída** e depois **Confirmar entrega**. Para retirada, use **Confirmar retirada** no balcão ou **Gerar código** para o cliente informar no **Totem de retirada**.
+
+| Seção | Campo | Origem | Regra |
+| --- | --- | --- | --- |
+| Entregas | Data e hora | Gestor da expedição | Hoje até 30 dias. Hora opcional. A saída não antecipa a data registrada |
+| Entregas | Entregador | Funcionário ativo com função Entrega no Cargo | Obrigatório para confirmar a saída |
+| Entregas | Recebido por | Operador | Opcional. Grava após saída |
+| Balcão e Totem | Código de retirada | Gerado em Entregas | 24 horas, uma confirmação. Regerar troca o código anterior. O totem exibe só o número do pedido |
+
+**Permissões e estoque:** leitura da fila exige `expedicao:view`, registro exige `expedicao:edit`; consultar ou confirmar pelo totem exige sessão dedicada com `retirada:view`, a página vinculada e o código. A baixa física permanece na separação atual. As ações da expedição gravam estado e histórico por empresa sem baixar o estoque novamente. Missões, saída fiscal, prazos de devolução automática e replanejamento automático de separações ainda dependem dos módulos pendentes.
+
+**Onde olhar:** `frontend/app/entregas/page.tsx`, `frontend/app/totem-retirada/page.tsx`, `src/modulos/expedicao-vendas/`.
 
 ## 7. Regras de negócio consolidadas
 

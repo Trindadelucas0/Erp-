@@ -1,11 +1,11 @@
 # Inventário comparativo atual de rotas
 
-Referência atual: `cliente/design` (`519979d`) da origem contra `main2` após MIG-005C. A comparação por caminho encontrou 89 rotas na origem e 67 na `main2`. Das rotas presentes na origem, 23 ainda não existem na `main2`. A `main2` mantém `/relatorios-financeiros`, ausente na origem. Toda rota compartilhada ainda precisa ser reconciliada por tela, API, PostgreSQL, permissões e fluxo.
+Referência atual: `cliente/design` (`519979d`) da origem contra `main2` após MIG-005D. A comparação por caminho encontrou 89 rotas na origem e 69 na `main2`. Das rotas presentes na origem, 21 ainda não existem na `main2`. A `main2` mantém `/relatorios-financeiros`, ausente na origem. Toda rota compartilhada ainda precisa ser reconciliada por tela, API, PostgreSQL, permissões e fluxo.
 
 | Grupo | Rotas ausentes no destino | Estado |
 |---|---|---|
 | Pessoas/RH | `/admissao/[token]`, `/aprovacoes-pendentes`, `/comprovante-ponto`, `/pessoas/contra-cheques`, `/pessoas/contratacao`, `/pessoas/controle-ponto`, `/pessoas/ferias`, `/pessoas/salarios`, `/pessoas/vale-transporte`, `/terminal-ponto` | `/pessoas/jornadas`, `/pessoas/cargos`, `/funcionarios`, `/pessoas/desempenho` manual e `/pessoas/feriados` estão em etapas base; ponto, folha, benefícios e complementos permanecem pendentes |
-| Vendas e logística | `/confirmar-devolucao`, `/devolucoes-venda`, `/entregas`, `/separacao/conferencia`, `/separacao/indicadores`, `/separacao/missao`, `/totem-retirada` | PENDENTE: dependem de venda, caixa, estoque por endereço/lote, financeiro e permissões. Link do cliente e Saldo por endereço entraram nas MIG-005B/C. A alocação automática ainda depende de Missões e Expedição. |
+| Vendas e logística | `/confirmar-devolucao`, `/devolucoes-venda`, `/separacao/conferencia`, `/separacao/indicadores`, `/separacao/missao` | PENDENTE: dependem de venda, caixa, estoque por endereço/lote, financeiro e permissões. Link do cliente, Saldo por endereço, Entregas e Totem de retirada entraram nas MIG-005B/C/D. A alocação e a expedição fiscal automáticas continuam pendentes. |
 | Fiscal | `/notas-fiscais/apuracao`, `/notas-fiscais/emissao`, `/notas-fiscais/manual` | PENDENTE: comparar com Entrada de Notas e Focus NFe existentes |
 | Relatórios | `/dashboard`, `/relatorios/comissao`, `/relatorios/vendas` | PENDENTE: métricas dependem de dados operacionais persistidos. Estoque e DRE já estão integrados. |
 

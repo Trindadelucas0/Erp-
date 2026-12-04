@@ -13,6 +13,8 @@ export const MODULOS_DO_SISTEMA = {
   compras: 'Compras',
   vendas: 'Vendas',
   estoque: 'Estoque',
+  expedicao: 'Entregas e balcão',
+  retirada: 'Totem de retirada',
   financeiro: 'Financeiro',
   relatorios: 'Relatórios',
   pessoas: 'Pessoas',
