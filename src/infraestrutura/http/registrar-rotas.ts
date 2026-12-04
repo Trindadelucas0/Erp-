@@ -45,6 +45,7 @@ import { rotasDeUploads } from './rotas-uploads.js'
 import { rotasDoPortalFornecedor } from '../../modulos/portal-fornecedor/rotas-portal-fornecedor.js'
 import { rotasConciliacaoBancaria } from '../../modulos/conciliacao-bancaria/rotas-conciliacao-bancaria.js'
 import { rotasRelatorioEstoque } from '../../modulos/relatorios-estoque/rotas-relatorio-estoque.js'
+import { rotasRelatorioDre } from '../../modulos/relatorio-dre/rotas-relatorio-dre.js'
 import { rotasJornadas } from '../../modulos/jornadas/rotas-jornadas.js'
 import { rotasSugestaoCompras } from '../../modulos/sugestao-compras/rotas-sugestao-compras.js'
 import { rotasCargos } from '../../modulos/cargos/rotas-cargos.js'
@@ -75,6 +76,7 @@ export async function registrarRotas(aplicacao: FastifyInstance): Promise<void> 
   await aplicacao.register(rotasDeContas, { prefix: '/contas' })
   await aplicacao.register(rotasConciliacaoBancaria)
   await aplicacao.register(rotasRelatorioEstoque, { prefix: '/relatorios' })
+  await aplicacao.register(rotasRelatorioDre, { prefix: '/relatorios' })
   await aplicacao.register(rotasJornadas, { prefix: '/jornadas' })
   await aplicacao.register(rotasCargos, { prefix: '/cargos' })
   await aplicacao.register(rotasFuncionarios, { prefix: '/funcionarios' })
