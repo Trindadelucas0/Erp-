@@ -74,4 +74,4 @@ it.skipIf(!executar)('reconcilia alocações, protege concorrência, histórico 
     await db.company.deleteMany({ where: { id: { in: empresas } } })
     await db.$disconnect()
   }
-})
+}, 15_000)
