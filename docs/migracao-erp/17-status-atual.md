@@ -2,7 +2,7 @@
 
 Atualizado em 04/12/2026.
 
-- Em desenvolvimento na branch `feature/mig-011a-jornadas`: tela Pessoas → Jornadas, API Fastify protegida por permissão, cadastro multiempresa no PostgreSQL e migration 115 aplicada em `erp_main2`. Permissões `pessoas:*` sincronizadas no banco da main2; 3 testes de regras, verificação de tipos e build do frontend aprovados. O vínculo com funcionários, ponto e folha continua pendente. A unidade ainda não foi integrada à `main2`.
+- MIG-011A integrada à `main2`: tela Pessoas → Jornadas, API Fastify protegida por permissão, cadastro multiempresa no PostgreSQL e migration 115 aplicada em `erp_main2`. Permissões `pessoas:*` sincronizadas no banco da main2; 3 testes de regras, verificação de tipos e build do frontend aprovados. O vínculo com funcionários, ponto e folha continua pendente.
 
 - Branch de integração: `main2`, criada de `main` (`b99a08b`) em worktree isolado.
 - Origem fixada para inventário: `origin/cliente/design` (`d9c48cb`).
