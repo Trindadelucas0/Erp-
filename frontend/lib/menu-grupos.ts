@@ -45,6 +45,7 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
       'fornecedores',
       'transportadoras',
       'produtos',
+      'funcionarios',
       'cadastros',
     ],
   },
@@ -136,6 +137,7 @@ const ICONES_POR_CHAVE: Record<string, LucideIcon> = {
   auditoria: ScrollText,
   jornadas: CalendarDays,
   cargos: UserCog,
+  funcionarios: Users,
   'clientes-aprovacao': UserCheck,
 }
 

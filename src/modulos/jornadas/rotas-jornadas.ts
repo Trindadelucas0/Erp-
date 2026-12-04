@@ -107,7 +107,14 @@ export async function rotasJornadas(aplicacao: FastifyInstance) {
     const companyId = empresa(requisicao)
     const id = idDaRota(requisicao)
     await obter(companyId, id)
-    await clientePrisma.jornada.delete({ where: { id } })
+    try {
+      await clientePrisma.jornada.delete({ where: { id } })
+    } catch (erro) {
+      if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2003') {
+        throw new ErroDaAplicacao('Jornada vinculada a funcionário. Inative a jornada em vez de excluir.', 409)
+      }
+      throw erro
+    }
     return { ok: true }
   })
 }

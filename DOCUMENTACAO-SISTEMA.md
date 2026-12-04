@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.35.0 — Cargos
-**Última atualização:** 04/12/2026 (Pessoas → Cargos cadastra funções e metas por empresa no PostgreSQL)
+**Versão do sistema:** 1.36.0 — Funcionários
+**Última atualização:** 04/12/2026 (Cadastros → Funcionários vincula pessoa, cargo e jornada por empresa)
 
 ## 1. Modo correção de bug
 
@@ -11,7 +11,8 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
-- **1.35.0 — Cargos (04/12/2026):** Pessoas → Cargos permite cadastrar nome, CBO, funções logísticas, métricas de desempenho e parâmetros de remuneração por empresa. O cadastro fica no PostgreSQL e exige permissão de Pessoas. Cargos ainda não são vinculados a funcionários nem calculam remuneração; o acesso ao ERP continua sendo definido em Configurações → Geral → Papéis.
+- **1.36.0 — Funcionários (04/12/2026):** Cadastros → Funcionários cadastra pessoas por CPF na empresa ativa, reutiliza a pessoa já existente, vincula Cargo e Jornada, registra admissão, experiência, desligamento e situação. O cadastro base não cria login, nem calcula ponto, salário ou folha; esses fluxos permanecem em integração.
+- **1.35.0 — Cargos (04/12/2026):** Pessoas → Cargos permite cadastrar nome, CBO, funções logísticas, métricas de desempenho e parâmetros de remuneração por empresa. O cadastro fica no PostgreSQL e exige permissão de Pessoas. O vínculo com funcionários entrou na 1.36.0; o cargo não calcula remuneração nem concede acesso ao ERP.
 - **1.34.0 — Sugestão de compras (04/12/2026):** nova tela em Compras calcula reposição com histórico de pedidos de venda, saldo disponível, pedidos de compra a receber e parâmetros do produto. Permite filtrar, revisar quantidades, exportar CSV e gerar rascunho no fluxo de pedido de compra existente. A base ainda não tem devoluções de vendas; quando esse fluxo for integrado, suas quantidades deverão ser abatidas das vendas na sugestão.
 - **1.33.0 — Jornadas (04/12/2026):** Pessoas → Jornadas permite cadastrar, editar e excluir escalas por empresa, com dias, períodos, tolerância e escolha entre hora extra e banco de horas. O cadastro fica no PostgreSQL e exige permissão do módulo Pessoas. A ligação com funcionários, ponto e folha será entregue nas respectivas telas; esta versão não calcula pagamentos.
 - **1.32.1 — Compras (03/12/2026):** Produtos → Compras ganhou Estoque mínimo, Estoque máximo e Prazo de reposição (dias), opcionais por produto e gravados no PostgreSQL. O máximo não pode ficar abaixo do mínimo; a duplicação preserva esses valores.
@@ -85,6 +86,17 @@ flowchart LR
 
 ### 3.8 Mapa comercial
 
+**Cadastros → Funcionários:** o responsável informa o CPF. Se a pessoa já estiver cadastrada na empresa, o ERP reaproveita seu nome e evita duplicidade. Depois escolhe Cargo e, se desejar, Jornada, informa admissão e salva. A lista permite consultar, alterar situação e desligamento. O acesso ao sistema continua em **Configurações → Geral → Usuários**.
+
+```mermaid
+flowchart LR
+  AbrirFuncionarios[Abrir Cadastros e Funcionários] --> NovoFuncionario[Clicar Novo funcionário]
+  NovoFuncionario --> CPF[Informar CPF e consultar pessoa]
+  CPF --> Vinculos[Escolher Cargo e Jornada]
+  Vinculos --> Admissao[Informar admissão e experiência]
+  Admissao --> SalvarFuncionario[Salvar funcionário]
+  SalvarFuncionario --> ListaFuncionarios[Consultar e editar na lista]
+```
 **Pessoas → Cargos:** o responsável cadastra nome, CBO, funções logísticas, métricas, desconto máximo, insalubridade e periculosidade para a empresa ativa. O cadastro poderá ser vinculado a funcionários em uma próxima etapa. A concessão de acesso ao ERP continua em **Configurações → Geral → Papéis**.
 
 ```mermaid
@@ -108,7 +120,7 @@ flowchart LR
   Fornecedor --> Rascunho[Gerar pedido de compra em rascunho]
 ```
 
-**Pessoas → Jornadas:** o responsável define os dias e horários de trabalho, vê a carga semanal antes de salvar e escolhe o tratamento das horas a mais. O cadastro fica separado por empresa. A associação a funcionários e os cálculos de ponto/folha entram nas próximas telas.
+**Pessoas → Jornadas:** o responsável define os dias e horários de trabalho, vê a carga semanal antes de salvar e escolhe o tratamento das horas a mais. O cadastro fica separado por empresa e pode ser escolhido em **Cadastros → Funcionários**. Os cálculos de ponto e folha entram nas próximas telas.
 
 ```mermaid
 flowchart LR
@@ -285,11 +297,13 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
-**Pessoas → Cargos:** escolha a empresa ativa, abra **Pessoas → Cargos** e clique em **+ Novo cargo**. Informe **Nome**, **CBO** se houver, funções e métricas, e clique em **Salvar cargo**. Clique na linha para editar ou excluir. Para conceder acesso ao ERP, use **Configurações → Geral → Papéis**; o cargo de RH não concede acesso. A associação a funcionários, cálculo de desempenho e remuneração ainda não estão disponíveis nesta unidade.
+**Cadastros → Funcionários:** escolha a empresa ativa, abra **Cadastros → Funcionários** e clique em **+ Novo funcionário**. Informe o **CPF**; ao sair do campo, o sistema avisa se a pessoa já existe. Escolha um **Cargo** ativo e, se aplicável, uma **Jornada** ativa; preencha **Data de admissão** e opcionalmente **Contrato de experiência**. Clique em **Salvar funcionário**. Abra uma linha para alterar vínculo, situação ou desligamento. O nome de uma pessoa já compartilhada é mantido pelo cadastro original. Login e permissões são administrados em **Configurações → Geral → Usuários**.
+
+**Pessoas → Cargos:** escolha a empresa ativa, abra **Pessoas → Cargos** e clique em **+ Novo cargo**. Informe **Nome**, **CBO** se houver, funções e métricas, e clique em **Salvar cargo**. Clique na linha para editar ou excluir. O cargo pode ser escolhido em **Cadastros → Funcionários**. Para conceder acesso ao ERP, use **Configurações → Geral → Papéis**; o cargo de RH não concede acesso. Cálculo de desempenho e remuneração ainda não estão disponíveis.
 
 **Compras → Sugestão de compras:** escolha a empresa ativa, abra **Compras → Sugestão de compras**, selecione o período e os filtros e clique em **Calcular sugestão**. Confira a aba **Resultado**, ajuste as quantidades e escolha o fornecedor do pedido. **Gerar pedido de compra** cria um rascunho; abra o número exibido para completar as condições e aprovar pelo fluxo normal. **Exportar planilha (CSV)** baixa o resultado. É necessário acesso à página e permissão de Compras; a criação do pedido exige `compras:create`. Enquanto Devoluções de vendas não estiver integrado, o histórico usado no cálculo contém apenas pedidos de venda.
 
-**Pessoas → Jornadas:** abra **Pessoas → Jornadas** e clique em **+ Nova jornada**. Escolha os dias, informe cada período de trabalho e intervalo, confira a carga calculada e escolha **Hora extra** ou **Banco de horas**. Clique em **Cadastrar jornada**. Para alterar ou excluir, clique na linha da jornada. O cadastro exige permissão de Pessoas; vínculo com funcionários e cálculo de ponto/contracheque ainda não estão nesta unidade.
+**Pessoas → Jornadas:** abra **Pessoas → Jornadas** e clique em **+ Nova jornada**. Escolha os dias, informe cada período de trabalho e intervalo, confira a carga calculada e escolha **Hora extra** ou **Banco de horas**. Clique em **Cadastrar jornada**. Para alterar, clique na linha da jornada. A jornada pode ser escolhida em **Cadastros → Funcionários**; cálculo de ponto e contracheque ainda não está disponível.
 
 **Produtos → Compras → Reposição:** abra o cadastro do produto, entre na aba **Compras** e preencha **Estoque mínimo**, **Estoque máximo** e **Prazo de reposição (dias)** conforme necessário. Deixe em branco quando não houver regra específica. O máximo deve ser maior ou igual ao mínimo. Salve o produto; ao duplicá-lo, confira os valores copiados antes de salvar a cópia.
 
@@ -315,8 +329,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.35.0 — Cargos |
-| Última atualização | 04/12/2026 (Pessoas → Cargos) |
+| Versão do sistema  | 1.36.0 — Funcionários |
+| Última atualização | 04/12/2026 (Cadastros → Funcionários) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -585,8 +599,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.33.0 | Jornadas | Cadastro de dias, períodos, tolerância e compensação por empresa ativa. | `/pessoas/jornadas` |
 | 1.34.0 | Sugestão de compras | Sugere reposição por histórico, estoque e compras a receber; gera rascunho de pedido. | `/sugestao-compras` |
 | 1.35.0 | Cargos | Cadastro de funções, CBO, métricas e parâmetros de RH por empresa ativa, sem alterar Papéis de acesso. | `/pessoas/cargos` |
+| 1.36.0 | Funcionários | Cadastro base por CPF, Cargo, Jornada, admissão e desligamento; sem criar acesso ao ERP. | `/funcionarios` |
 
-**Versão vigente:** 1.35.0 — Cargos.
+**Versão vigente:** 1.36.0 — Funcionários.
 
 ### Endereços em desenvolvimento local
 
@@ -2193,6 +2208,7 @@ Sem as etapas 1–4, o pedido pode falhar ou ficar incompleto (código/unidade v
 | Transportadoras                         | `/transportadoras`                                                                                   | `frontend/app/transportadoras/page.tsx`                                                                                 |
 | Produtos                                | `/produtos`                                                                                          | `frontend/app/produtos/page.tsx`                                                                                        |
 | Cargos (Pessoas)                        | `/pessoas/cargos`                                                                                     | `frontend/app/pessoas/cargos/page.tsx`                                                                                   |
+| Funcionários                            | `/funcionarios`                                                                                        | `frontend/app/funcionarios/page.tsx`                                                                                      |
 | Orçamentos (lista)                      | `/orcamentos` (menu **Vendas**)                                                                      | `frontend/app/orcamentos/page.tsx`                                                                                      |
 | Novo orçamento                          | `/orcamentos/novo`                                                                                   | `frontend/app/orcamentos/novo/page.tsx` + `formulario-orcamento-layout.tsx`                                             |
 | Orçamento (ficha)                       | `/orcamentos/[id]`                                                                                   | `frontend/app/orcamentos/[id]/page.tsx` + `formulario-orcamento-layout.tsx`                                             |
@@ -4934,7 +4950,7 @@ Legado API
 
 ### 6.24 Pessoas → Jornadas — `/pessoas/jornadas`
 
-**Objetivo:** cadastrar escalas de trabalho da empresa ativa para uso posterior no cadastro de funcionários, ponto e folha. Nesta unidade, apenas o cadastro da jornada está conectado; ainda não há vínculo com funcionário nem cálculo de pagamento.
+**Objetivo:** cadastrar escalas de trabalho da empresa ativa para uso no cadastro de funcionários e, futuramente, ponto e folha. O vínculo com Funcionários foi integrado na versão 1.36.0; ainda não há cálculo de pagamento.
 
 **Resumo visual:** Pessoas → Jornadas → **+ Nova jornada** → dias e períodos → carga calculada → compensação → **Cadastrar jornada**. Clique numa linha para editar ou excluir. A tela consulta `GET /jornadas`; as ações usam `POST`, `PUT /:id` e `DELETE /:id`.
 
@@ -4950,7 +4966,7 @@ Legado API
 
 **Regra / bloqueio:** a API exige sessão, empresa ativa e permissão `pessoas:view/create/edit/delete` conforme a ação. Todas as consultas e alterações usam `companyId` da sessão. Carga acima de 44 horas por semana ou 10 horas por dia é recusada; intervalo mínimo de 1 hora acima de 6 horas trabalhadas e de 15 minutos acima de 4 até 6 horas. A exclusão apaga apenas uma jornada ainda sem vínculo de funcionário.
 
-**Como validar:** cadastrar uma jornada, recarregar, editar e excluir; trocar de empresa e confirmar que não aparece; testar acesso sem permissão e período inválido. A página nova não indica quantidade de funcionários até esse cadastro ser integrado.
+**Como validar:** cadastrar uma jornada, recarregar, editar e vincular a um funcionário; trocar de empresa e confirmar que não aparece; testar acesso sem permissão e período inválido. A página de Jornadas ainda não indica quantidade de funcionários vinculados.
 
 ### 6.25 Compras → Sugestão de compras — `/sugestao-compras`
 
@@ -4976,7 +4992,7 @@ Legado API
 
 ### 6.26 Pessoas → Cargos — `/pessoas/cargos`
 
-**Objetivo:** cadastrar cargos de RH por empresa para associação futura aos funcionários. O cadastro não altera os Papéis que autorizam o acesso ao ERP.
+**Objetivo:** cadastrar cargos de RH por empresa para associação aos funcionários. O cadastro não altera os Papéis que autorizam o acesso ao ERP.
 
 **Resumo visual:** Pessoas → Cargos → **+ Novo cargo** → dados, funções e métricas → **Salvar cargo**. Clique numa linha para editar ou excluir. A página usa `GET /cargos`; escrita usa `POST /cargos`, `PUT /cargos/:id` e `DELETE /cargos/:id`.
 
@@ -4993,9 +5009,32 @@ Legado API
 | Cargo | Insalubridade e Periculosidade | Parâmetros do cargo | Não | Gestor | Seleção | `Cargo.insalubridade`, `Cargo.periculosidade` | Cadastro de RH | Não gera folha nesta unidade |
 | Cargo | Ativo | Situação do cadastro | Sim | Gestor | Marcação | `Cargo.ativo` | Aparece na lista | Inativo permanece armazenado |
 
-**Regra / bloqueio:** a API exige sessão, empresa ativa e permissão `pessoas:view/create/edit/delete` conforme a ação; consulta e alteração são filtradas pelo `companyId` da sessão. O acesso à página também depende da liberação por Papel. O cargo de RH não substitui `Role` nem altera permissões do ERP. Ainda não há vínculo com funcionário, ponto, desempenho ou folha.
+**Regra / bloqueio:** a API exige sessão, empresa ativa e permissão `pessoas:view/create/edit/delete` conforme a ação; consulta e alteração são filtradas pelo `companyId` da sessão. O acesso à página também depende da liberação por Papel. O cargo de RH não substitui `Role` nem altera permissões do ERP. O vínculo com Funcionários foi integrado; ponto, desempenho e folha ainda não usam este cadastro.
 
 **Como validar:** criar, recarregar, editar, inativar e excluir um cargo; trocar de empresa e conferir isolamento; tentar nome duplicado, CBO inválido e acesso sem permissão.
+
+### 6.27 Cadastros → Funcionários — `/funcionarios`
+
+**Objetivo:** registrar funcionário como pessoa física da empresa ativa, sem duplicar a pessoa caso o CPF já exista em outro cadastro. Cargo e Jornada são referências ao RH da mesma empresa.
+
+**Resumo visual:** Cadastros → Funcionários → **+ Novo funcionário** → CPF → Cargo, Jornada e admissão → **Salvar funcionário**. `GET /funcionarios/por-documento` consulta CPF; `GET /funcionarios` lista; `POST /funcionarios` cria; `PUT /funcionarios/:id` atualiza.
+
+**Onde olhar no código:** `frontend/app/funcionarios/page.tsx`, `src/modulos/funcionarios/rotas-funcionarios.ts`, `prisma/schema.prisma` (`Funcionario`, `Pessoa`, `Cargo`, `Jornada`), `src/compartilhado/paginas/registro-de-paginas.ts`, `frontend/lib/menu-grupos.ts`.
+
+| Aba | Campo | O que é | Obrigatório | Quem preenche | De onde vem | Para onde conecta | Como funciona | Regra / bloqueio |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Funcionário | CPF | Identidade da pessoa | Sim | Gestor | Digitação ou cadastro existente | `Pessoa.cpf` | Consulta pessoa na empresa ativa | CPF válido; já funcionário bloqueia duplicidade |
+| Funcionário | Nome | Nome da pessoa | Sim | Gestor ou cadastro existente | Digitação ou `Pessoa.nome` | `Pessoa.nome` | Pessoa preexistente conserva seu nome | Edição de nome compartilhado não ocorre nesta tela |
+| Funcionário | Cargo | Função de RH | Sim | Gestor | Pessoas → Cargos | `Funcionario.cargoId` | Vincula ao cargo | Cargo ativo da mesma empresa |
+| Funcionário | Jornada | Escala de trabalho | Não | Gestor | Pessoas → Jornadas | `Funcionario.jornadaId` | Vincula à jornada | Se preenchida, ativa e da mesma empresa |
+| Funcionário | Data de admissão | Início do vínculo | Sim | Gestor | Digitação | `Funcionario.dataAdmissao` | Aparece na lista | Data civil válida |
+| Funcionário | Contrato de experiência | Duração inicial e prorrogação | Não | Gestor | Digitação | `Funcionario.contratoExperiencia` | Armazenado no vínculo | Até 90 dias, em um ou dois períodos |
+| Funcionário | Data e tipo de desligamento | Encerramento do vínculo | Não | Gestor | Digitação | `Funcionario.dataDesligamento`, `tipoDesligamento` | Aparece como Desligado na lista | Informar ambos; data não anterior à admissão |
+| Funcionário | Ativo | Situação cadastral | Sim | Gestor | Marcação | `Funcionario.ativo` | Aparece na lista | Inativação preserva o histórico |
+
+**Regra / bloqueio:** sessão, empresa ativa e `pessoas:view/create/edit` na API; página liberada por Papel. CPF já cadastrado como cliente, fornecedor ou transportadora na mesma empresa é reaproveitado; CPF já vinculado a funcionário é recusado. O cadastro base não gera `User`, senha, papel, ponto, salário, contracheque, benefício ou admissão digital. O ERP continua usando Configurações → Geral → Usuários para acesso. Exclusão não é oferecida para preservar o histórico.
+
+**Como validar:** cadastrar um CPF novo, voltar à lista, editar Cargo e Jornada, inativar; testar CPF já existente e duplicidade; trocar de empresa e conferir isolamento; tentar Cargo/Jornada de outra empresa e confirmar recusa.
 
 ## 7. Regras de negócio consolidadas
 

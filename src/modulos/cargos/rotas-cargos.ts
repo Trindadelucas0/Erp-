@@ -110,7 +110,14 @@ export async function rotasCargos(aplicacao: FastifyInstance) {
     const empresa = companyId(requisicao)
     const id = idDaRota(requisicao)
     const antes = await obter(empresa, id)
-    await clientePrisma.cargo.delete({ where: { id } })
+    try {
+      await clientePrisma.cargo.delete({ where: { id } })
+    } catch (erro) {
+      if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2003') {
+        throw new ErroDaAplicacao('Cargo vinculado a funcionário. Inative o cargo em vez de excluir.', 409)
+      }
+      throw erro
+    }
     await registrarAuditoria({ usuarioId: requisicao.idDoUsuario!, acao: 'excluir', entidade: 'Cargo', entidadeId: id, valoresAntes: { nome: antes.nome } })
     return { ok: true }
   })
