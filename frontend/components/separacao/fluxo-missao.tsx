@@ -48,7 +48,7 @@ function FormularioLeitura({ acao, itemId, bloqueado, executar }: {
   }
 
   return <form onSubmit={enviar} className="flex flex-wrap items-end gap-3">
-    <InputPadrao ref={input} rotulo={leEndereco ? 'Código do endereço' : 'SKU ou código de barras'} required
+    <InputPadrao ref={input} rotulo={leEndereco ? 'Código do endereço' : 'SKU, barras do produto ou da embalagem'} required
       autoComplete="off" maxLength={128} value={codigo} onChange={(e) => setCodigo(e.target.value)} />
     {!leEndereco && <InputPadrao rotulo="Quantidade lida" required inputMode="decimal" className="max-w-32"
       pattern="[0-9]+([,.][0-9]{1,4})?" maxLength={14} value={quantidade} onChange={(e) => setQuantidade(e.target.value)} />}

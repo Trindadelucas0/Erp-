@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { clientePrisma } from '../../compartilhado/banco-dados/cliente-prisma.js'
 import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
 import { servicoDeEstoque } from '../estoque/servico-estoque.js'
+import { variantesCodigoBarrasParaBusca } from '../../compartilhado/validacoes/codigo-barras-gtin.js'
 
 type Db = Prisma.TransactionClient
 type Identidade = { companyId: string; vendaId: string; usuarioId: string }
@@ -264,11 +265,6 @@ export async function detalharMissao(identidade: Identidade, contexto: 'missao' 
   })).sort((a, b) => (a.endereco ?? '').localeCompare(b.endereco ?? '') || (a.lote ?? '').localeCompare(b.lote ?? '')) }
 }
 
-function codigoConfere(produto: { sku: string | null; codigoBarras: string | null }, entrada: string) {
-  const normalizado = entrada.toLocaleUpperCase('pt-BR')
-  return [produto.sku, produto.codigoBarras].some((valor) => valor?.trim().toLocaleUpperCase('pt-BR') === normalizado)
-}
-
 export async function executarAcaoMissao(identidade: Identidade, entrada: Acao, supervisor: boolean) {
   const { companyId, vendaId, usuarioId } = identidade
   return clientePrisma.$transaction(async (tx) => {
@@ -329,12 +325,15 @@ export async function executarAcaoMissao(identidade: Identidade, entrada: Acao, 
     } else if (conferindo) {
       exigirStatus('conferindo')
       if (entrada.acao === 'conferir') {
-        const produto = await resolverProdutoConferencia(tx, companyId, entrada.codigo)
+        const produto = await resolverCodigoLeitura(tx, companyId, entrada.codigo)
+        const quantidade = unidadesDaLeitura(entrada.quantidade, produto.multiplicador)
+        const anterior = missao.conferencias.find((i) => i.produtoId === produto.id)?.quantidade ?? zero
+        if (anterior.plus(quantidade).gte('100000000000000')) throw conflito('Quantidade acima do limite da conferência.')
         historico.produtoId = produto.id
         await tx.missaoVendaContagem.upsert({
           where: { companyId_vendaId_produtoId: { companyId, vendaId, produtoId: produto.id } },
-          create: { companyId, vendaId, produtoId: produto.id, quantidade: entrada.quantidade },
-          update: { quantidade: { increment: entrada.quantidade } },
+          create: { companyId, vendaId, produtoId: produto.id, quantidade },
+          update: { quantidade: { increment: quantidade } },
         })
       } else {
         const esperado = somarItens(missao.itens)
@@ -362,12 +361,12 @@ export async function executarAcaoMissao(identidade: Identidade, entrada: Acao, 
           await tx.missaoVendaItem.update({ where: { id: item.id }, data: { enderecoLido: true } })
         }
         if (entrada.acao === 'separar') {
-          const produto = missao.venda.itens.find((linha) => linha.produtoId === item.produtoId)?.produto
-          if (!item.enderecoLido || (item.posicao && (!item.posicao.endereco.ativo || item.posicao.endereco.status !== 'ativo')) ||
-              !produto || produto.companyId !== companyId || !codigoConfere(produto, entrada.codigo)) {
-            throw conflito('Confira o endereço ativo e o código do produto.')
+          if (!item.enderecoLido || (item.posicao && (!item.posicao.endereco.ativo || item.posicao.endereco.status !== 'ativo'))) {
+            throw conflito('Confira o endereço ativo antes de ler o produto.')
           }
-          const total = item.separada.plus(entrada.quantidade)
+          const produto = await resolverCodigoLeitura(tx, companyId, entrada.codigo)
+          if (produto.id !== item.produtoId) throw conflito('O código lido pertence a outro produto.')
+          const total = item.separada.plus(unidadesDaLeitura(entrada.quantidade, produto.multiplicador))
           if (total.gt(item.quantidade)) throw conflito('Quantidade acima do saldo a separar neste item.')
           await tx.missaoVendaItem.update({ where: { id: item.id }, data: { separada: total } })
         }
@@ -377,14 +376,31 @@ export async function executarAcaoMissao(identidade: Identidade, entrada: Acao, 
   }, { timeout: 15000 })
 }
 
-async function resolverProdutoConferencia(tx: Db, companyId: string, leitura: string) {
-  const produtos = await tx.produto.findMany({
-    where: { companyId, OR: [
-      { sku: { equals: leitura, mode: 'insensitive' } }, { codigoBarras: { equals: leitura, mode: 'insensitive' } },
-    ] }, take: 2, select: { id: true },
-  })
-  if (produtos.length !== 1) throw conflito('Código de produto desconhecido ou ambíguo nesta empresa.')
-  return produtos[0]
+function unidadesDaLeitura(quantidade: Prisma.Decimal, multiplicador: Prisma.Decimal) {
+  const unidades = quantidade.mul(multiplicador)
+  if (!unidades.gt(0) || unidades.decimalPlaces() > 4) throw conflito('Quantidade lida incompatível com a embalagem.')
+  return unidades
+}
+
+async function resolverCodigoLeitura(tx: Db, companyId: string, leitura: string) {
+  const barras = { in: [...new Set([leitura, ...variantesCodigoBarrasParaBusca(leitura)])], mode: 'insensitive' as const }
+  const [unidades, embalagens] = await Promise.all([
+    tx.produto.findMany({ where: { companyId, OR: [
+      { sku: { equals: leitura, mode: 'insensitive' } }, { codigoBarras: barras },
+    ] }, take: 2, select: { id: true } }),
+    tx.produtoEmbalagemMaster.findMany({ where: { produto: { companyId }, codigoBarras: barras },
+      take: 2, select: { produtoId: true, quantidade: true },
+    }),
+  ])
+  const resultados = [
+    ...unidades.map((p) => ({ id: p.id, multiplicador: new Prisma.Decimal(1) })),
+    ...embalagens.map((p) => ({ id: p.produtoId, multiplicador: p.quantidade })),
+  ]
+  const [resolvido] = resultados
+  if (resultados.length !== 1 || !resolvido.multiplicador.gt(0)) {
+    throw conflito('Código de produto ou embalagem desconhecido, inválido ou ambíguo nesta empresa.')
+  }
+  return resolvido
 }
 
 export async function expedirMissao(tx: Db, identidade: Identidade) {

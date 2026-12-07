@@ -1,6 +1,6 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.50.5 — Contracheques
+**Versão do sistema:** 1.50.6 — Contracheques
 **Última atualização:** 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução)
 
 ## 1. Modo correção de bug
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.50.6 — Contracheques (07/12/2026).** Minha missão e Conferência leem o código de barras da embalagem e calculam a quantidade em unidades.
 - **1.50.5 — Contracheques (07/12/2026).** A NF-e do pedido usa os meios de pagamento do Caixa e registra o troco.
 - **1.50.4 — Contracheques (07/12/2026).** Minha missão apresenta ofertas ao separador disponível e registra aceite, recusa e vencimento.
 - **1.50.3 — Contracheques (07/12/2026).** Comissão aceita percentuais fixos ou faixas progressivas por vendedor e competência.
@@ -111,6 +112,8 @@ flowchart LR
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
 
 ### 3.8 Mapa comercial
+
+**Separação e conferência:** leia o produto ou a embalagem cadastrada. O ERP converte a leitura em unidades antes de atualizar a contagem.
 
 **NF-e de pedido pago:** escolha o pedido em **Emissão**, confira os meios registrados e o tipo do Pix, prepare o rascunho e transmita em homologação.
 
@@ -378,6 +381,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+- Em **Minha missão** ou **Conferência de separação**, leia o código da embalagem cadastrada em **Produtos** e informe a quantidade de embalagens. O ERP a converte em unidades. Uma embalagem de seis unidades lida uma vez registra seis unidades.
+
 - Em **Notas fiscais → Emissão**, escolha o pedido pago e confira **Pagamentos registrados no Caixa**. Se houver Pix, informe se foi estático ou dinâmico. Ao preparar o rascunho, o ERP confere o total fiscal, os pagamentos e o troco.
 
 - Em **Vendas → Receber pagamento**, abra o turno para receber dinheiro. Escolha a carteira da empresa e informe o valor inicial de troco.
@@ -443,7 +448,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.50.5 — Contracheques |
+| Versão do sistema  | 1.50.6 — Contracheques |
 | Última atualização | 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -734,8 +739,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.50.3 | Contracheques | Faixas progressivas de comissão aplicadas à base líquida. | `/relatorios/comissao` |
 | 1.50.4 | Contracheques | Convocação no coletor com resposta e histórico no PostgreSQL. | `/separacao/missao` |
 | 1.50.5 | Contracheques | NF-e de pedido com pagamento dividido e troco. | `/notas-fiscais/emissao` |
+| 1.50.6 | Contracheques | Leitura de embalagens na separação e na conferência. | `/separacao/missao`, `/separacao/conferencia` |
 
-**Versão vigente:** 1.50.5 — Contracheques.
+**Versão vigente:** 1.50.6 — Contracheques.
 
 ### Endereços em desenvolvimento local
 
@@ -5373,12 +5379,14 @@ Legado API
 
 ### 6.33 Logística → Minha missão, Conferência de separação e Indicadores de separação
 
+A leitura usa SKU, barras unitárias ou código da embalagem master do catálogo da empresa. Código ambíguo ou multiplicador inválido bloqueia a leitura. A conferência segue cega e recebe unidades já convertidas de cada leitura. Ver `resolverCodigoLeitura` em `src/modulos/missoes-venda/missoes-venda.ts`.
+
 Um pedido convertido e pago com todas as requisições disponíveis pode ser assumido em **Minha missão**. O botão **Receber convocação** consulta a fila a cada 10 segundos enquanto o coletor está disponível. A oferta é exclusiva por 45 segundos. A prioridade é comparada entre os 30 pedidos mais antigos e a ordem de pagamento desempata. O aceite reserva o estoque na mesma transação da missão. A recusa devolve o pedido à fila, e a próxima consulta libera as ofertas expiradas. O histórico fica no PostgreSQL. As convocações tratam um pedido por vez. O servidor reserva os produtos com controle de estoque em endereços e lotes confirmados. Requisições já iniciadas continuam na fila de separação individual. Uma vez assumido por missão, o pedido sai da fila individual.
 
 | Tela | Campo ou ação | Quem preenche | Regra e destino |
 | --- | --- | --- | --- |
 | Minha missão | Código do endereço | Separador | Obrigatório para itens endereçados. O servidor exige a posição indicada e ativa. |
-| Minha missão | SKU ou código de barras e Quantidade lida | Separador | Obrigatórios por leitura. O total da posição respeita a quantidade reservada. |
+| Minha missão | SKU, barras do produto ou da embalagem e Quantidade lida | Separador | O ERP converte embalagens em unidades pelo cadastro da empresa. O total respeita a quantidade reservada. |
 | Minha missão | Informar falta, Pausar ou Retomar | Separador | Falta e pausa exigem motivo. A reserva permanece ativa durante a revisão. |
 | Minha missão | Reabrir ocorrência | Supervisor | Exige motivo e reinicia as leituras. A auditoria da tentativa anterior é preservada. |
 | Minha missão | Volumes e Área de expedição | Separador | Obrigatórios para enviar a missão completa à conferência. |
