@@ -633,6 +633,14 @@ async function baixarPdfBinario(
 }
 
 export const clienteFocusNfe = {
+  emitirNfeHomologacao(apiToken: string, referencia: string, corpo: unknown) {
+    return chamar<Record<string, unknown>>('POST', '/nfe', apiToken, true, { corpo, query: { ref: referencia } })
+  },
+
+  consultarNfeHomologacao(apiToken: string, referencia: string) {
+    return chamar<Record<string, unknown>>('GET', '/nfe/' + encodeURIComponent(referencia), apiToken, true)
+  },
+
   /**
    * Valida token + CNPJ com o endpoint real de NFe recebidas.
    * Lista vazia (200) = OK. Não usa /empresas (404 em token de empresa).

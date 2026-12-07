@@ -71,7 +71,7 @@ it.skipIf(!executar)('mantém o trajeto aprovado e impede duplicidade e sobrepos
     const periodo = (await request(ferias, rh.auth)).json().periodos.find((p: { inicio: string }) => p.inicio === basePeriodo.inicio)
     expect(periodo.saldo).toBe(30)
     const data = new Date(Date.now() + 3 * 86400000)
-    const folga = (d: Date) => datasDeFolga(feriadosDoAno(d.getUTCFullYear())).includes(d.toISOString().slice(0, 10))
+    const folga = (d: Date) => datasDeFolga(feriadosDoAno(d.getUTCFullYear(), null)).includes(d.toISOString().slice(0, 10))
     while (data.getUTCDay() !== 1 || [0, 1, 2].some((n) => folga(new Date(data.getTime() + n * 86400000)))) data.setUTCDate(data.getUTCDate() + 1)
     const programa = {
       periodoId: periodo.id, inicio: data.toISOString().slice(0, 10), dias: 15, abonoDias: 0, descansoSemanal: 0,
