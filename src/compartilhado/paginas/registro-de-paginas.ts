@@ -18,6 +18,9 @@ export type PaginaDoSistema = {
 
 /** Páginas que o admin pode vincular a usuários comuns. */
 export const PAGINAS_VINCULAVEIS: readonly PaginaDoSistema[] = [
+  { chave: 'dashboard', caminho: '/dashboard', rotulo: 'Dashboard', modulo: 'dashboard-erp' },
+  { chave: 'relatorio-vendas', caminho: '/relatorios/vendas', rotulo: 'Relatório de vendas', modulo: 'relatorio-vendas' },
+  { chave: 'comissao-vendas', caminho: '/relatorios/comissao', rotulo: 'Comissão de vendas', modulo: 'comissao-vendas' },
   { chave: 'devolucoes-venda', caminho: '/devolucoes-venda', rotulo: 'Devoluções de venda', modulo: 'devolucao-venda' },
   { chave: 'confirmar-devolucao', caminho: '/confirmar-devolucao', rotulo: 'Confirmar devolução', modulo: 'conferir-devolucao' },
   { chave: 'contratacao', caminho: '/pessoas/contratacao', rotulo: 'Contratação', modulo: 'admissao-rh' },

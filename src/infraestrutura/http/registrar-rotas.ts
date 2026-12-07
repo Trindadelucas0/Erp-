@@ -41,6 +41,7 @@ import { rotasPonto } from '../../modulos/ponto/rotas-ponto.js'
 import { rotasBeneficiosRh } from '../../modulos/beneficios-rh/rotas-beneficios-rh.js'
 import { rotasNotasFiscais } from '../../modulos/notas-fiscais/rotas-notas-fiscais.js'
 import { rotasDevolucoesVenda } from '../../modulos/devolucoes-venda/rotas-devolucoes-venda.js'
+import { rotasRelatoriosVendas } from '../../modulos/relatorios-vendas/rotas-relatorios-vendas.js'
 import { rotasDeContasAPagar } from '../../modulos/contas-a-pagar/rotas-contas-a-pagar.js'
 import { rotasDeContasAReceber } from '../../modulos/contas-a-receber/rotas-contas-a-receber.js'
 import { rotasDeContas } from '../../modulos/contas/rotas-contas.js'
@@ -87,6 +88,7 @@ export async function registrarRotas(aplicacao: FastifyInstance): Promise<void> 
   await aplicacao.register(rotasBeneficiosRh, { prefix: '/beneficios-rh' })
   await aplicacao.register(rotasNotasFiscais, { prefix: '/notas-fiscais' })
   await aplicacao.register(rotasDevolucoesVenda, { prefix: '/devolucoes-venda' })
+  await aplicacao.register(rotasRelatoriosVendas, { prefix: '/relatorios' })
   await aplicacao.register(rotasDeContasAPagar, { prefix: '/contas-a-pagar' })
   await aplicacao.register(rotasDeContasAReceber, { prefix: '/contas-a-receber' })
   await aplicacao.register(rotasDeContas, { prefix: '/contas' })
