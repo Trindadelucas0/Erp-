@@ -180,6 +180,9 @@ export const PAGINAS_VINCULAVEIS: readonly PaginaDoSistema[] = [
     rotulo: 'Separação de pedidos',
     modulo: 'estoque',
   },
+  { chave: 'separacao-missao', caminho: '/separacao/missao', rotulo: 'Minha missão', modulo: 'missoes' },
+  { chave: 'separacao-conferencia', caminho: '/separacao/conferencia', rotulo: 'Conferência de separação', modulo: 'conferencia-wms' },
+  { chave: 'separacao-indicadores', caminho: '/separacao/indicadores', rotulo: 'Indicadores de separação', modulo: 'indicadores-wms' },
   {
     chave: 'estrutura-wms',
     caminho: '/configuracoes?aba=logistica&secao=estrutura',

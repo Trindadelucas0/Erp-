@@ -1,6 +1,8 @@
 # Status atual da migração
 
-Atualizado em 04/12/2026.
+Atualizado em 07/12/2026.
+
+- MIG-005E: Minha missão, Conferência de separação e Indicadores consultam e gravam no PostgreSQL, com baixa única na expedição. A unidade cobre a fila manual e a revisão de faltas e divergências. A convocação automática e a produtividade detalhada da origem continuam como diferenças funcionais.
 
 - MIG-005D: Entregas e Totem de retirada foram integrados no fluxo existente de vendas pagas e separadas. O totem exige sessão com permissão específica e código de uso único. A saída física permanece na separação atual. Missões e emissão da nota na saída seguem pendentes.
 - MIG-005C: Saldo por endereço permite confirmar a posição e o lote de unidades do estoque físico, consultar a quantidade sem endereço e revisar os ajustes. A migration 123 protege a soma das posições e a baixa física. Missões, reposição e expedição automáticas seguem pendentes.
@@ -16,7 +18,7 @@ Atualizado em 04/12/2026.
 
 - Branch de integração: `main2`, criada de `main` (`b99a08b`) em worktree isolado.
 - Origem fixada para o recorte atual: `cliente/design` (`519979d`), igual a `origin/cliente/design` e com worktree limpo em `D:\Area de Trabalho\erp-frontend-`.
-- O recorte inclui todos os commits anteriores e os 27 commits de `d9c48cb..519979d`. Após MIG-005D, a origem tem 89 rotas de tela e a `main2` tem 69, com 21 rotas ausentes. `/relatorios-financeiros` permanece exclusiva da `main2`.
+- O recorte inclui todos os commits anteriores e os 27 commits de `d9c48cb..519979d`. Com as rotas da MIG-005E, o destino tem 72 rotas ante 89 da origem e 18 ausentes. `/relatorios-financeiros` permanece exclusiva do destino.
 - A origem segue sem `frontend/dados/db.json` ou `seed.json`; nenhum dado desse repositório será importado. A migração preserva e evolui o PostgreSQL isolado da `main2`.
 - Última unidade concluída: MIG-008D (Pessoas → Feriados). MIG-008A/B/C, MIG-011A, MIG-004A, MIG-003A/B/C e MIG-010A também estão integradas em seus escopos documentados. A comparação completa das 18 telas novas e 17 alteradas ainda tem pendências detalhadas em `19-cobertura-telas-cliente.md`.
 - MIG-003B aplicou a migration 113 nos bancos da main2; a automação de proposta de limites da origem continua pendente.

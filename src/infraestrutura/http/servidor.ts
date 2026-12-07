@@ -68,6 +68,11 @@ export async function criarServidor() {
 
     const mensagem =
       erro instanceof Error ? erro.message : 'Erro interno do servidor'
+    if (mensagem.includes('REQUISICAO_GERENCIADA_POR_MISSAO')) {
+      const aviso = 'Continue a separação pela tela Minha missão.'
+      marcarMensagemDeErro(requisicao, aviso)
+      return resposta.status(409).send({ mensagem: aviso })
+    }
     marcarMensagemDeErro(requisicao, mensagem)
 
     // Resumo fica no onResponse; aqui só stack / JSON de produção

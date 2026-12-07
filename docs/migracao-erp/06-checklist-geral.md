@@ -22,6 +22,7 @@ Uma unidade só será marcada **INTEGRADO NA MAIN2** após implementação compl
 | MIG-005B | Link do cliente | Orçamento salvo, permissão de edição e empresa ativa | INTEGRADO | INTEGRADO | MIGRATION 122 ADITIVA | BUILD E TESTE DE CONSULTA, EXPIRAÇÃO, REVOGAÇÃO E ISOLAMENTO NO POSTGRES DE TESTE | ATUALIZADA | INTEGRADO NA MAIN2 |
 | MIG-005C | Saldo por endereço e lote com ajuste manual | Estoque físico, produtos e cadastro WMS | INTEGRADO | INTEGRADO | MIGRATION 123 ADITIVA | BUILD E TESTES DE CONCORRÊNCIA, ISOLAMENTO E RECONCILIAÇÃO | ATUALIZADA | INTEGRADO NA MAIN2 |
 | MIG-005D | Entregas e Totem de retirada | Pagamento, separação atual e permissões específicas | INTEGRADO | INTEGRADO | MIGRATIONS 124 E 125 ADITIVAS | BUILD E TESTES DE EXPEDIÇÃO, PERMISSÕES E CONSUMO ÚNICO | ATUALIZADA | INTEGRADO NA MAIN2 |
+| MIG-005E | Minha missão, Conferência de separação e Indicadores | Venda paga, saldo endereçado, expedição | FLUXO BASE | FASTIFY COM PERMISSÕES | MIGRATION 126 ADITIVA | API E POSTGRES DE TESTE | ATUALIZADA | PARIDADE PENDENTE |
 | MIG-006 | Devoluções | MIG-005, fiscal e financeiro | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-007 | Fiscal e NCM | Regras fiscais, notas e integração Focus existentes | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-008 | RH, contratação, ponto e benefícios | MIG-002, integrações externas e regras trabalhistas | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |

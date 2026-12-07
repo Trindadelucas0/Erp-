@@ -167,6 +167,9 @@ export async function ajustarEstoqueEndereco(companyId: string, usuarioId: strin
       return { movimentoId: movimento.id, quantidade: contada.toNumber() }
     })
   } catch (erro) {
+    if (erro instanceof Error && erro.message.includes('ESTOQUE_POSICAO_RESERVADA_MISSAO')) {
+      throw new ErroDaAplicacao('O ajuste reduziria o estoque reservado para missões.', 409)
+    }
     if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2002') {
       throw new ErroDaAplicacao('Esta operação já foi usada em outro ajuste.', 409)
     }

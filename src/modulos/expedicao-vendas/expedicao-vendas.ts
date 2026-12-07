@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { clientePrisma } from '../../compartilhado/banco-dados/cliente-prisma.js'
 import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
+import { expedirMissao, travarVendaMissao } from '../missoes-venda/missoes-venda.js'
 
 const diaMs = 86_400_000
 const diaCivil = (data: Date) => data.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
@@ -15,6 +16,7 @@ const selectVenda = {
     pedidoVenda: { select: { numero: true } },
   } },
   itens: { select: { produtoId: true, quantidade: true } },
+  missao: { select: { status: true } },
   requisicoes: {
     where: { tipoOperacao: 'separacao' },
     select: { companyId: true, produtoId: true, quantidade: true, status: true },
@@ -40,7 +42,8 @@ function resumo(venda: Venda, companyId: string) {
   for (const i of venda.itens) {
     esperado.set(i.produtoId, (esperado.get(i.produtoId) ?? i.quantidade.mul(0)).plus(i.quantidade))
   }
-  const pronta = esperado.size > 0 && separados.size === esperado.size &&
+  const pronta = venda.missao ? ['liberada', 'expedida'].includes(venda.missao.status) :
+    esperado.size > 0 && separados.size === esperado.size &&
     [...esperado].every(([id, qtd]) => separados.get(id)?.equals(qtd))
   return {
     id: venda.id, numero: venda.orcamento?.pedidoVenda?.numero ?? String(venda.numero),
@@ -92,10 +95,6 @@ async function lerVenda(db: Db, companyId: string, vendaId: string) {
   return resumo(venda, companyId)
 }
 
-async function travarVenda(tx: Db, companyId: string, vendaId: string) {
-  await tx.$queryRaw`SELECT id FROM "VendaCaixa" WHERE id = ${vendaId} AND "companyId" = ${companyId} FOR UPDATE`
-}
-
 async function registrar(tx: Db, companyId: string, vendaId: string, usuarioId: string, acao: string, dados: Prisma.ExpedicaoVendaUncheckedUpdateInput) {
   await tx.expedicaoVenda.upsert({
     where: { companyId_vendaId: { companyId, vendaId } },
@@ -115,7 +114,7 @@ type Acao = 'agendar' | 'sair' | 'entregar' | 'codigo-retirada' | 'retirar-balca
 
 export async function executarExpedicao(companyId: string, vendaId: string, usuarioId: string, acao: Acao, corpo: unknown) {
   return clientePrisma.$transaction(async (tx) => {
-    await travarVenda(tx, companyId, vendaId)
+    await travarVendaMissao(tx, companyId, vendaId)
     const p = await lerVenda(tx, companyId, vendaId)
     const agora = new Date()
     if (acao === 'agendar') {
@@ -153,6 +152,7 @@ export async function executarExpedicao(companyId: string, vendaId: string, usua
         select: { id: true },
       })
       if (!entregador) throw new ErroDaAplicacao('Entregador ativo não encontrado.', 404)
+      await expedirMissao(tx, { companyId, vendaId, usuarioId })
       await registrar(tx, companyId, vendaId, usuarioId, acao, { saiuEm: agora, saiuPorId: usuarioId, entregadorId: entregador.id })
       return { mensagem: 'Saída confirmada.' }
     }
@@ -164,6 +164,7 @@ export async function executarExpedicao(companyId: string, vendaId: string, usua
       return { mensagem: 'Código válido por 24 horas. Envie ao cliente.', chave }
     }
     if (p.modalidade === 'retirada' && acao === 'retirar-balcao') {
+      await expedirMissao(tx, { companyId, vendaId, usuarioId })
       await registrar(tx, companyId, vendaId, usuarioId, acao, {
         saiuEm: agora, entregueEm: agora, saiuPorId: usuarioId, entreguePorId: usuarioId,
         retiradaHash: null, retiradaExpiraEm: null,
@@ -171,7 +172,7 @@ export async function executarExpedicao(companyId: string, vendaId: string, usua
       return { mensagem: 'Retirada confirmada.' }
     }
     throw new ErroDaAplicacao('Esta ação não é permitida para a venda.', 409)
-  })
+  }, { timeout: 15000 })
 }
 
 export async function usarCodigoRetirada(companyId: string, usuarioId: string, corpo: unknown, confirmar: boolean) {
@@ -186,17 +187,18 @@ export async function usarCodigoRetirada(companyId: string, usuarioId: string, c
     const operacao = await procurar()
     if (!operacao) throw erroIndisponivel()
     if (confirmar) {
-      await travarVenda(tx, companyId, operacao.vendaId)
+      await travarVendaMissao(tx, companyId, operacao.vendaId)
       if (!(await procurar())) throw erroIndisponivel()
     }
     const p = await lerVenda(tx, companyId, operacao.vendaId)
     if (p.modalidade !== 'retirada' || !p.pronta || p.saiuEm) throw erroIndisponivel()
     if (!confirmar) return { numero: p.numero, mensagem: 'Pedido separado para retirada.' }
     const agora = new Date()
+    await expedirMissao(tx, { companyId, vendaId: p.id, usuarioId })
     await registrar(tx, companyId, p.id, usuarioId, 'retirar-totem', {
       saiuEm: agora, entregueEm: agora, saiuPorId: usuarioId, entreguePorId: usuarioId,
       retiradaHash: null, retiradaExpiraEm: null,
     })
     return { numero: p.numero, mensagem: 'Retirada confirmada.' }
-  })
+  }, { timeout: 15000 })
 }
