@@ -2,6 +2,8 @@
 
 Atualizado em 07/12/2026.
 
+- MIG-010D: faixas progressivas por vendedor e competência no PostgreSQL, preservando regras de percentual fixo existentes. Condições por produto e vínculo com folha seguem pendentes.
+
 - MIG-005F: turno, dinheiro, Pix e cartão no Caixa. O recebimento usa PostgreSQL para venda, partes, financeiro e separação, com reenvio idempotente. Crédito do cliente, emissão de boleto e formas múltiplas no documento fiscal seguem pendentes.
 
 - O cadastro de fornecedor por nota consulta o emitente da empresa na API. A confirmação de orçamento foi desvinculada do armazenamento de sessão. O verificador de persistência bloqueia as duas gravações antigas.

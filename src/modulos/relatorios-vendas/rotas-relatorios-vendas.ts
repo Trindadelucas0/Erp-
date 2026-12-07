@@ -26,9 +26,9 @@ export async function rotasRelatoriosVendas(app: FastifyInstance) {
     return vendasDoPeriodo(empresa(req), r.data)
   })
   app.get('/comissao', acesso('comissao-vendas:view'), (req) => calcularComissaoVendas(empresa(req), competencia(req.query)))
-  app.put('/comissao/:competencia', { ...acesso('comissao-vendas:edit'), bodyLimit: 1024 }, async (req, reply) => {
+  app.put('/comissao/:competencia', { ...acesso('comissao-vendas:edit'), bodyLimit: 4096 }, async (req, reply) => {
     const r = regraComissao.safeParse(req.body)
-    if (!r.success) throw new ErroDaAplicacao('Confira o vendedor e o percentual.', 400)
+    if (!r.success) throw new ErroDaAplicacao('Confira o vendedor, os percentuais e os limites crescentes das faixas.', 400)
     await gravarComissaoVendas(empresa(req), req.idDoUsuario!, competencia(req.params), r.data)
     return reply.code(204).send()
   })

@@ -15,11 +15,19 @@ const data = z.string().regex(/^20\d\d-\d\d-\d\d$/).refine((v) =>
 export const periodoVendas = z.object({ inicio: data, fim: data }).refine((v) =>
   v.inicio <= v.fim && dia(v.fim).getTime() - dia(v.inicio).getTime() <= 366 * diaMs)
 export const competenciaComissao = z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/)
-export const regraComissao = z.object({
-  vendedorId: z.string().trim().min(1).max(40),
-  percentual: z.string().regex(/^\d{1,3}([.,]\d{1,4})?$/)
-    .transform((v) => new Prisma.Decimal(v.replace(',', '.'))).refine((v) => v.lte(100)),
-}).strict()
+const vendedorId = z.string().trim().min(1).max(40)
+const percentualComissao = z.string().regex(/^\d{1,3}([.,]\d{1,4})?$/)
+  .transform((v) => new Prisma.Decimal(v.replace(',', '.'))).refine((v) => v.lte(100))
+const limiteDaFaixa = z.string().regex(/^\d{1,14}([.,]\d{1,2})?$/)
+  .transform((v) => new Prisma.Decimal(v.replace(',', '.'))).refine((v) => v.gt(0))
+const faixasComissao = z.array(z.object({ ate: limiteDaFaixa.nullable(), percentual: percentualComissao }).strict())
+  .min(2).max(12).refine((faixas) => faixas.every((faixa, i) =>
+    i === faixas.length - 1 ? faixa.ate === null : faixa.ate !== null && (i === 0 || faixas[i - 1].ate?.lt(faixa.ate) === true),
+  ))
+export const regraComissao = z.union([
+  z.object({ vendedorId, percentual: percentualComissao }).strict(),
+  z.object({ vendedorId, faixas: faixasComissao }).strict(),
+])
 
 const selectItem = {
   id: true, codigo: true, descricao: true, quantidade: true, total: true, precoUnitario: true, produtoId: true,
@@ -154,7 +162,9 @@ export async function calcularComissaoVendas(companyId: string, competencia: str
       select: { orcamento: { select: { vendedorId: true, pedidoVenda: { select: { descontoTotal: true, itens: { select: selectItem } } } } } },
     })
     const devolucoes = await consultarDevolucoes(tx, companyId, inicio, fim.toISOString().slice(0, 10))
-    const regras = await tx.comissaoVendasRegra.findMany({ where: { companyId, competencia } })
+    const regras = await tx.comissaoVendasRegra.findMany({ where: { companyId, competencia },
+      include: { faixas: { orderBy: { ordem: 'asc' }, select: { ate: true, percentual: true } } },
+    })
     const elegivel = (i: { produto: { companyId: string; flagComissao: boolean } | null }) =>
       i.produto?.companyId === companyId && i.produto.flagComissao
     const valores = new Map<string, { base: Prisma.Decimal; devolvido: Prisma.Decimal }>()
@@ -180,34 +190,64 @@ export async function calcularComissaoVendas(companyId: string, competencia: str
       for (const i of d.itens) if (elegivel(i.pedidoItem)) v.devolvido = v.devolvido.plus(i.valor)
     }
     const nomes = await nomesVendedores(tx, companyId, [...valores.keys()])
-    const percentuais = new Map(regras.map((r) => [r.vendedorId, r.percentual]))
+    const regrasPorVendedor = new Map(regras.map((r) => [r.vendedorId, r]))
     const vendedores = [...valores].map(([id, { base, devolvido }]) => {
-      const percentual = percentuais.get(id) ?? null
+      const regra = regrasPorVendedor.get(id)
+      const percentual = regra?.percentual ?? null
+      const faixas = regra?.faixas ?? []
       const liquido = base.minus(devolvido)
-      return { id, nome: nomes.get(id), base, devolvido, liquido, percentual,
-        comissao: percentual === null ? null : Prisma.Decimal.max(0, liquido).mul(percentual).div(100).toDecimalPlaces(2) }
+      const baseComissao = Prisma.Decimal.max(0, liquido)
+      const comissao = percentual !== null ? baseComissao.mul(percentual).div(100).toDecimalPlaces(2)
+        : faixas.length ? calcularPorFaixas(baseComissao, faixas) : null
+      return { id, nome: nomes.get(id), base, devolvido, liquido, percentual, faixas, comissao }
     }).sort((a, b) => (a.nome ?? '').localeCompare(b.nome ?? ''))
     return { vendedores, semVendedor, outrosDescontos }
   }, { isolationLevel: 'RepeatableRead', timeout: 15000 })
 }
 
+function calcularPorFaixas(base: Prisma.Decimal, faixas: { ate: Prisma.Decimal | null; percentual: Prisma.Decimal }[]) {
+  let inferior = zero
+  let total = zero
+  for (const { ate, percentual } of faixas) {
+    if (base.lte(inferior)) break
+    const superior = ate === null ? base : Prisma.Decimal.min(ate, base)
+    total = total.plus(superior.minus(inferior).mul(percentual).div(100))
+    inferior = superior
+  }
+  return total.toDecimalPlaces(2)
+}
+
 export async function gravarComissaoVendas(companyId: string, usuarioId: string, competencia: string, entrada: z.output<typeof regraComissao>) {
   await clientePrisma.$transaction(async (tx) => {
-    const { vendedorId, percentual } = entrada
+    const { vendedorId } = entrada
+    const percentual = 'percentual' in entrada ? entrada.percentual : null
+    const faixas = 'faixas' in entrada ? entrada.faixas : []
+    const chave = [companyId, vendedorId, competencia].join(':')
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${chave}, 2689029))`
     const vinculo = await tx.orcamento.findFirst({ where: { companyId, vendedorId }, select: { id: true } })
     if (!vinculo) throw new ErroDaAplicacao('Vendedor não encontrado nos orçamentos desta empresa.', 404)
     const where = { companyId_vendedorId_competencia: { companyId, vendedorId, competencia } }
-    const anterior = await tx.comissaoVendasRegra.findUnique({ where })
+    const anterior = await tx.comissaoVendasRegra.findUnique({ where, include: { faixas: { orderBy: { ordem: 'asc' } } } })
     const registro = await tx.comissaoVendasRegra.upsert({
       where, create: { companyId, vendedorId, competencia, percentual, atualizadoPor: usuarioId },
       update: { percentual, atualizadoPor: usuarioId },
     })
+    await tx.comissaoVendasFaixa.deleteMany({ where: { companyId, regraId: registro.id } })
+    if (faixas.length) await tx.comissaoVendasFaixa.createMany({
+      data: faixas.map((faixa, ordem) => ({ ...faixa, ordem, companyId, regraId: registro.id })),
+    })
     await tx.logDeAuditoria.create({ data: {
-      usuarioId, entidade: 'ComissaoVendasRegra', entidadeId: registro.id, acao: 'salvar_percentual',
-      valoresAntes: anterior ? { percentual: anterior.percentual.toString() } : undefined,
-      valoresDepois: { percentual: percentual.toString(), competencia },
+      usuarioId, entidade: 'ComissaoVendasRegra', entidadeId: registro.id, acao: 'salvar_regra',
+      valoresAntes: anterior ? serializarRegra(anterior.percentual, anterior.faixas) : undefined,
+      valoresDepois: { ...serializarRegra(percentual, faixas), competencia },
     } })
   })
+}
+
+function serializarRegra(percentual: Prisma.Decimal | null, faixas: { ate: Prisma.Decimal | null; percentual: Prisma.Decimal }[]) {
+  return { percentual: percentual?.toString() ?? null,
+    faixas: faixas.map((f) => ({ ate: f.ate?.toString() ?? null, percentual: f.percentual.toString() })),
+  }
 }
 
 function somarVendas(m: Movimento, de: string, ate: string) {

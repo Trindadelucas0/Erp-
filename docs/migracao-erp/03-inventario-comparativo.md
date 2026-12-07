@@ -7,7 +7,7 @@ Referência: `cliente/design` (`519979d`). A comparação exclui `/`, que redire
 | Pessoas/RH | — | Salários de referência, contracheques com lançamentos conferidos, contratação, ponto interno, férias e vale-transporte estão no destino. Biometria, arquivos oficiais e cálculo automático da folha seguem pendentes. |
 | Vendas e logística | — | Devoluções recebe venda expedida, concilia estoque, lote e reembolso. Na separação, convocação automática, lote de pedidos, leitura por embalagem, metas e produtividade detalhada permanecem pendentes. Emissão fiscal na saída e na devolução segue pendente. |
 | Fiscal | — | Existem emissão limitada à homologação, nota avulsa, entrada por XML e registro de apuração por competência. Homologação real, apuração automática, cancelamento fiscal, cenários tributários adicionais e emissão na saída seguem pendentes. |
-| Relatórios | — | ROTAS INTEGRADAS: pedidos, devoluções, contas e missões no PostgreSQL. Paridade de indicadores e faixas de comissão pendente. |
+| Relatórios | — | ROTAS INTEGRADAS: pedidos, devoluções, contas e missões no PostgreSQL. Percentual fixo e faixas progressivas disponíveis. Indicadores adicionais e condições de comissão por produto pendentes. |
 
 Rotas compartilhadas com mudanças relevantes na origem incluem `/clientes`, `/configuracoes`, `/funcionarios`, `/notas-fiscais/emissao`, `/notas-fiscais/manual`, `/orcamentos`, `/pedidos-venda/[id]`, `/pessoas/cargos`, `/pessoas/desempenho`, `/produtos`, `/receber-pagamento`, `/separacao` e `/totem-retirada`, além das 17 telas já registradas no inventário anterior. A origem não possui `/relatorios-financeiros`; a rota permanece preservada na `main2` até substituição funcional explícita.
 

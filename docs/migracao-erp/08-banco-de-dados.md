@@ -65,3 +65,5 @@ O arquivo versionado `.main2-db-guard` permite `erp_main2`, `erp_main2_test` e a
 **MIG-008H (07/12/2026).** A migration 133 acrescenta salário de referência, contracheques e lançamentos relacionais, vinculados ao cargo e ao funcionário da empresa. Preserve as tabelas, histórico de auditoria e documentos liberados numa reversão.
 
 **MIG-005F (07/12/2026).** A migration 134 cria turnos e partes vinculadas a venda e título da mesma empresa. Vendas existentes mantêm o meio histórico. Preservar turnos, pagamentos e títulos em caso de reversão.
+
+**MIG-010D (07/12/2026).** A migration 135 acrescenta faixas relacionais com percentual e limite por vendedor e competência, preservando os percentuais existentes. Manter as faixas e o histórico para reversão.
