@@ -33,6 +33,11 @@ export async function rotasEntradaNotas(aplicacao: FastifyInstance): Promise<voi
   aplicacao.post('/:id/auditar', { preHandler: autenticadoNota }, controladorEntradaNotas.auditar)
   aplicacao.get('/:id', { preHandler: autenticadoNota }, controladorEntradaNotas.detalhe)
   aplicacao.get(
+    '/:id/emitente-para-cadastro',
+    { preHandler: [...autenticado, middlewareDeAutorizacao('fornecedores:create'), middlewareAcessoNotaEntradaPorId] },
+    controladorEntradaNotas.emitenteParaCadastro
+  )
+  aplicacao.get(
     '/:id/precificacao',
     { preHandler: autenticadoNota },
     controladorEntradaNotas.obterPrecificacao

@@ -67,7 +67,7 @@ import {
 import { ComboboxPlanoFinanceiro } from '@/components/contas-a-pagar/combobox-plano-financeiro'
 import { mapearPlanoFinanceiroOpcao, type PlanoFinanceiroOpcao } from '@/lib/contas-a-pagar'
 import { extrairSerieNumeroChave, tituloAnaliseEntrada } from '@/lib/chave-acesso-nfe'
-import { gravarDeepLinkFornecedor } from '@/lib/fornecedor-deep-link'
+import { caminhoNovoFornecedorDaNota } from '@/lib/fornecedor-deep-link'
 import { prepararImagemAteBytes } from '@/lib/comprimir-imagem-ate-bytes'
 import type { StatusDaAba } from '@/hooks/use-validacao-de-abas'
 
@@ -1979,12 +1979,7 @@ function ConteudoDetalheEntrada() {
                   type="button"
                   size="sm"
                   onClick={() => {
-                    gravarDeepLinkFornecedor({
-                      documento: nota.documentoEmitente!,
-                      nome: nota.nomeEmitente ?? undefined,
-                      retorno: `/entrada-notas/${nota.id}`,
-                    })
-                    router.push('/fornecedores')
+                    router.push(caminhoNovoFornecedorDaNota(nota.id))
                   }}
                 >
                   Cadastrar fornecedor
@@ -2261,12 +2256,7 @@ function ConteudoDetalheEntrada() {
                       size="sm"
                       variant="outline"
                       onClick={() => {
-                        gravarDeepLinkFornecedor({
-                          documento: nota.documentoEmitente!,
-                          nome: nota.nomeEmitente ?? undefined,
-                          retorno: `/entrada-notas/${nota.id}`,
-                        })
-                        router.push('/fornecedores')
+                        router.push(caminhoNovoFornecedorDaNota(nota.id))
                       }}
                     >
                       Cadastrar como fornecedor
@@ -2277,12 +2267,7 @@ function ConteudoDetalheEntrada() {
                     type="button"
                     size="sm"
                     onClick={() => {
-                      gravarDeepLinkFornecedor({
-                        documento: nota.documentoEmitente!,
-                        nome: nota.nomeEmitente ?? undefined,
-                        retorno: `/entrada-notas/${nota.id}`,
-                      })
-                      router.push('/fornecedores')
+                      router.push(caminhoNovoFornecedorDaNota(nota.id))
                     }}
                   >
                     Cadastrar fornecedor

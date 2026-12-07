@@ -57,12 +57,7 @@ import {
   validarCnpj,
 } from '@/lib/documentos'
 import { useConsultaDocumento } from '@/hooks/use-consulta-documento'
-import {
-  gravarDeepLinkFornecedor,
-  lerDeepLinkFornecedor,
-  limparDeepLinkFornecedor,
-  retornoEntradaNotasValido,
-} from '@/lib/fornecedor-deep-link'
+import { RETORNO_RECORRENCIA_FINANCEIRA } from '@/lib/fornecedor-deep-link'
 import { ListaContatos, type ContatoForm } from '@/components/clientes/lista-contatos'
 import { ListaEnderecos, ENDERECO_VAZIO, type EnderecoForm } from '@/components/clientes/lista-enderecos'
 import {
@@ -645,7 +640,7 @@ function ConteudoDaPaginaDeFornecedores() {
   const podeCriar = usePermissao('fornecedores:create')
   const podeEditar = usePermissao('fornecedores:edit')
   const podeDesativar = usePermissao('fornecedores:delete')
-  const deepLinkProcessado = useRef(false)
+  const deepLinkProcessado = useRef<string | null>(null)
   const consultarDocumentoAoAbrir = useRef(false)
   const retornoAposCadastroRef = useRef<string | null>(null)
 
@@ -1061,37 +1056,47 @@ function ConteudoDaPaginaDeFornecedores() {
   }, [modalAberto, modoEdicao, modoVisualizacao, form.documento, aoSairDocumento])
 
   useEffect(() => {
-    if (deepLinkProcessado.current) return
-    if (carregandoSessao || !estaAutenticado) return
-    if (modalAberto) return
-
-    // Fallback legado: links antigos ?novo=1&documento= → grava no storage (sem replaceState)
-    if (searchParams.get('novo') === '1') {
-      gravarDeepLinkFornecedor({
-        documento: searchParams.get('documento') ?? '',
-        nome: searchParams.get('nome') ?? undefined,
-        retorno: searchParams.get('retorno'),
-      })
+    if (searchParams.get('novo') !== '1') {
+      deepLinkProcessado.current = null
+      return
     }
-
-    const intent = lerDeepLinkFornecedor()
-    if (!intent) return
-
+    const chave = searchParams.toString()
+    if (deepLinkProcessado.current === chave || carregandoSessao || !estaAutenticado || modalAberto) return
     if (!podeCriar) {
-      deepLinkProcessado.current = true
-      limparDeepLinkFornecedor()
-      setMensagemDeErro(
-        'Você não tem permissão para cadastrar fornecedores (fornecedores:create).'
-      )
+      deepLinkProcessado.current = chave
+      setMensagemDeErro('Você não tem permissão para cadastrar fornecedores (fornecedores:create).')
       return
     }
 
-    deepLinkProcessado.current = true
-    const retorno = retornoEntradaNotasValido(intent.retorno)
-    if (retorno) retornoAposCadastroRef.current = retorno
-    // Mantém storage até fechar o modal — remount reabre o cadastro
-    abrirModalNovo({ documento: intent.documento, nome: intent.nome })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- deep-link one-shot
+    const notaId = searchParams.get('notaId')
+    if (!notaId) {
+      deepLinkProcessado.current = chave
+      retornoAposCadastroRef.current = searchParams.get('origem') === 'recorrencia' ? RETORNO_RECORRENCIA_FINANCEIRA : null
+      abrirModalNovo()
+      return
+    }
+    if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(notaId)) {
+      deepLinkProcessado.current = chave
+      setMensagemDeErro('Identificação da nota inválida.')
+      return
+    }
+
+    const controle = new AbortController()
+    const caminho = '/entrada-notas/' + encodeURIComponent(notaId)
+    clienteHttp.get<{ documento: string; nome: string | null }>(caminho + '/emitente-para-cadastro', { signal: controle.signal })
+      .then(({ data }) => {
+        if (controle.signal.aborted) return
+        deepLinkProcessado.current = chave
+        retornoAposCadastroRef.current = caminho
+        abrirModalNovo({ documento: data.documento, nome: data.nome ?? undefined })
+      })
+      .catch((erro: unknown) => {
+        if (controle.signal.aborted) return
+        deepLinkProcessado.current = chave
+        setMensagemDeErro(extrairErro(erro, 'Não foi possível consultar o emitente da nota.'))
+      })
+    return () => controle.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- atalho executado uma vez por origem
   }, [carregandoSessao, estaAutenticado, podeCriar, searchParams, modalAberto])
 
   function abrirModalEdicao(f: Fornecedor) {
@@ -1149,12 +1154,11 @@ function ConteudoDaPaginaDeFornecedores() {
     setErrosDaAbaAtual([])
     resetarStatus()
     resetarConsulta()
-    limparDeepLinkFornecedor()
-    // Limpa query legado (?novo=1) só depois que o modal já estável / fechou
-    if (typeof window !== 'undefined' && window.location.search.includes('novo=1')) {
+    retornoAposCadastroRef.current = null
+    if (searchParams.get('novo') === '1') {
       window.history.replaceState(null, '', '/fornecedores')
     }
-  }, [resetarStatus, resetarConsulta])
+  }, [resetarStatus, resetarConsulta, searchParams])
 
   const { solicitarFechar, dialogoConfirmacao } = useConfirmarSaida(
     form,
@@ -1351,9 +1355,8 @@ function ConteudoDaPaginaDeFornecedores() {
             ? `Fornecedor cadastrado! ${n} nota(s) reanalisada(s) automaticamente.`
             : 'Fornecedor cadastrado!'
         )
-        fecharModal()
         const retorno = retornoAposCadastroRef.current
-        retornoAposCadastroRef.current = null
+        fecharModal()
         if (retorno) {
           router.push(retorno)
           return

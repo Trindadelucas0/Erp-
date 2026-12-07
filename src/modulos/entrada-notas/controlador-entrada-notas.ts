@@ -5,6 +5,8 @@ import { auditarEntrada } from './servico-auditoria-entrada.js'
 import { readFile } from 'node:fs/promises'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
+import { clientePrisma } from '../../compartilhado/banco-dados/cliente-prisma.js'
+import { decodificarTextoXml } from '../../compartilhado/normalizacao/entidades-xml.js'
 import { servicoEntradaNotas } from './servico-pipeline-entrada.js'
 import {
   esquemaContatoFornecedor,
@@ -62,6 +64,18 @@ async function auditar(requisicao: FastifyRequest, resposta: FastifyReply) {
 async function detalhe(requisicao: FastifyRequest, resposta: FastifyReply) {
   const dados = await servicoEntradaNotas.obterDetalhe(companyIdDe(requisicao), notaIdDe(requisicao))
   return resposta.send(dados)
+}
+
+async function emitenteParaCadastro(requisicao: FastifyRequest, resposta: FastifyReply) {
+  const nota = await clientePrisma.nfeRecebida.findFirst({
+    where: { companyId: companyIdDe(requisicao), id: notaIdDe(requisicao) },
+    select: { documentoEmitente: true, nomeEmitente: true },
+  })
+  if (!nota?.documentoEmitente) throw new ErroDaAplicacao('Nota com documento do emitente não encontrada.', 404)
+  return resposta.header('Cache-Control', 'private, no-store').send({
+    documento: nota.documentoEmitente,
+    nome: decodificarTextoXml(nota.nomeEmitente),
+  })
 }
 
 async function analisar(requisicao: FastifyRequest, resposta: FastifyReply) {
@@ -495,6 +509,7 @@ async function gravarPrecificacao(requisicao: FastifyRequest, resposta: FastifyR
 }
 
 export const controladorEntradaNotas = {
+  emitenteParaCadastro,
   auditar,
   detalhe,
   analisar,

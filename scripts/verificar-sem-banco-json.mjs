@@ -22,8 +22,6 @@ const gravacoesPermitidas = new Map([
   ['frontend/app/portal-fornecedor/login/page.tsx', ['localStorage.setItem(CHAVE_TOKEN_PORTAL_FORNECEDOR, data.token)']],
   ['frontend/components/compartilhado/sessao-do-usuario.tsx', ["localStorage.setItem('empresaAtivaId', empresas[0].company.id)"]],
   ['frontend/components/layout/seletor-de-empresa.tsx', ["localStorage.setItem('empresaAtivaId', empresa.company.id)"]],
-  ['frontend/components/orcamentos/formulario-orcamento-layout.tsx', ['sessionStorage.setItem(CHAVE_MODAL_FINALIZADO, gravado.id)']],
-  ['frontend/lib/fornecedor-deep-link.ts', ['sessionStorage.setItem(FORNECEDOR_DEEP_LINK_KEY, JSON.stringify(dados))']],
   ['frontend/lib/reauth-assinatura.ts', ['sessionStorage.setItem(CHAVE_TOKEN, token)', 'sessionStorage.setItem(CHAVE_EXPIRA_EM, expiraEm)']],
   ['frontend/lib/sessao-local.ts', ["localStorage.setItem('token', token)"]],
 ])
