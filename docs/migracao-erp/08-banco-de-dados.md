@@ -69,3 +69,5 @@ O arquivo versionado `.main2-db-guard` permite `erp_main2`, `erp_main2_test` e a
 **MIG-010D (07/12/2026).** A migration 135 acrescenta faixas relacionais com percentual e limite por vendedor e competência, preservando os percentuais existentes. Manter as faixas e o histórico para reversão.
 
 **MIG-005G (07/12/2026).** A migration 136 registra ofertas de missão no PostgreSQL e exige uma única oferta aberta por operador e por venda. Preserve o histórico e as missões existentes na reversão.
+
+**MIG-007B.** A migration 137 cria linhas de pagamento fiscal e valor de troco por nota. Preserva as notas anteriores e seus meios de pagamento.

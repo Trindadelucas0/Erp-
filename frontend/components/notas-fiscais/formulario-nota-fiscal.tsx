@@ -7,6 +7,7 @@ import { InputPadrao } from '@/components/ui/input-padrao'
 import { SelectPadrao } from '@/components/ui/select-padrao'
 import { extrairMensagemApi } from '@/lib/extrair-mensagem-api'
 import { clienteHttp } from '@/services/api'
+import { rotuloFormaPagamento } from '@/lib/receber-pagamento-desenvolvimento'
 
 export const apiFiscal = '/notas-fiscais'
 export const moedaFiscal = (valor: string | number | null) =>
@@ -16,7 +17,8 @@ const listaUfs = 'AC AL AP AM BA CE DF ES GO MA MT MS PA PB PR PE PI RJ RN RS RO
 const opcoes = (itens: string[]) => itens.map((valor) => ({ label: valor, value: valor }))
 const formas = [
   { value: '90', label: 'Sem pagamento' }, { value: '01', label: 'Dinheiro' }, { value: '03', label: 'Cartão de crédito' },
-  { value: '04', label: 'Cartão de débito' }, { value: '15', label: 'Boleto' }, { value: '17', label: 'Pix' },
+  { value: '04', label: 'Cartão de débito' }, { value: '15', label: 'Boleto' },
+  { value: '17', label: 'Pix dinâmico' }, { value: '20', label: 'Pix estático' },
 ]
 const camposDestinatario = [
   ['destinatario', 'Nome ou razão social', 120], ['documento', 'CPF ou CNPJ', 22], ['ieDestinatario', 'Inscrição estadual', 20],
@@ -33,6 +35,7 @@ const camposAvulsos = [
 export type PedidoFiscal = {
   id: string; numero: string; clienteNome: string; total: string
   orcamento: { cnpj: string; logradouro: string; numeroEndereco: string; bairro: string; cidade: string; uf: string; cep: string }
+  venda?: { formaPagamento: string | null; pagamentos: { forma: string; valor: string; valorEntregue: string | null }[] }
   itens: { codigo: string; descricao: string; quantidade: string; precoUnitario: string; produto: { ncm?: string | null } | null }[]
 }
 type Item = { id: number; fiscal: Fiscal; origem: string }
@@ -42,6 +45,7 @@ export function FormularioNotaFiscal({ pedido, aoCriar, aoCancelar }: {
 }) {
   const [tipo, setTipo] = useState('saida')
   const [pagamento, setPagamento] = useState('90')
+  const [tipoPix, setTipoPix] = useState('')
   const [uf, setUf] = useState(pedido?.orcamento.uf ?? '')
   const [ie, setIe] = useState('')
   const [itens, setItens] = useState<Item[]>(() => Array.from({ length: pedido?.itens.length ?? 1 }, (_, id) => ({
@@ -54,6 +58,8 @@ export function FormularioNotaFiscal({ pedido, aoCriar, aoCancelar }: {
   const contador = useRef(itens.length)
   const operacao = useRef<{ corpo: string; id: string } | null>(null)
   const modelo = pedido?.orcamento
+  const pagamentos = pedido?.venda?.pagamentos ?? []
+  const existePix = pagamentos.some((p) => p.forma === 'pix')
   const padrao: Record<string, string | undefined> = {
     destinatario: pedido?.clienteNome, documento: modelo?.cnpj, logradouro: modelo?.logradouro,
     numeroEndereco: modelo?.numeroEndereco, bairro: modelo?.bairro, municipio: modelo?.cidade, cep: modelo?.cep,
@@ -75,6 +81,10 @@ export function FormularioNotaFiscal({ pedido, aoCriar, aoCancelar }: {
     e.preventDefault()
     if (envio.current) return
     setErro('')
+    if (existePix && !tipoPix) {
+      setErro('Informe se o Pix foi estático ou dinâmico.')
+      return
+    }
     if (!uf || !ie || itens.some(({ fiscal, origem }) => !Object.values(fiscal).every(Boolean) || (!pedido && !origem))) {
       setErro('Confira a UF, o indicador de inscrição estadual, o CFOP, a origem e os CST de cada item.')
       return
@@ -89,7 +99,7 @@ export function FormularioNotaFiscal({ pedido, aoCriar, aoCancelar }: {
       ...fiscal, aliquotaIcms: valor('icms-' + id), aliquotaPis: valor('pis-' + id), aliquotaCofins: valor('cofins-' + id),
     }))
     const corpo = pedido ? {
-      origem: 'pedido', pedidoId: pedido.id, destinatario, fiscais,
+      origem: 'pedido', pedidoId: pedido.id, destinatario, fiscais, ...(existePix ? { tipoPix } : {}),
     } : {
       origem: 'avulsa', tipo, natureza: valor('natureza'), destinatario, frete: valor('frete'),
       formaPagamento: pagamento, chaveReferenciada: valor('chaveReferenciada') || null,
@@ -123,6 +133,13 @@ export function FormularioNotaFiscal({ pedido, aoCriar, aoCancelar }: {
         <SelectPadrao rotulo="Forma de pagamento" valor={pagamento} aoMudar={setPagamento} opcoes={formas} />
         <InputPadrao rotulo="Chave da NF-e referenciada, se houver devolução" name="chaveReferenciada" maxLength={44} inputMode="numeric" />
       </div>
+    </CardPadrao>}
+    {pagamentos.length > 0 && <CardPadrao titulo="Pagamentos registrados no Caixa">
+      <ul className="mb-3 divide-y divide-border">{pagamentos.map((p) => <li key={p.forma} className="flex flex-wrap justify-between gap-2 py-2">
+        <span>{rotuloFormaPagamento(p.forma)}</span><span>{moedaFiscal(p.valor)}</span>
+      </li>)}</ul>
+      {existePix && <SelectPadrao rotulo="Tipo de Pix" valor={tipoPix} aoMudar={setTipoPix} obrigatorio
+        opcoes={formas.filter((f) => f.value === '17' || f.value === '20')} />}
     </CardPadrao>}
     <CardPadrao titulo={pedido ? 'Destinatário · Pedido ' + pedido.numero : 'Destinatário'}>
       <div className="grid gap-3 sm:grid-cols-2">
