@@ -98,7 +98,7 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
   {
     id: 'pessoas',
     rotulo: 'Pessoas',
-    chaves: ['cargos', 'jornadas', 'feriados', 'desempenho'],
+    chaves: ['cargos', 'jornadas', 'feriados', 'desempenho', 'contratacao', 'aprovacoes-pendentes'],
   },
 ]
 

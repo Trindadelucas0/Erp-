@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.43.0 — Minha missão
-**Última atualização:** 07/12/2026 (Logística → Separação e conferência)
+**Versão do sistema:** 1.44.0 — Contratação
+**Última atualização:** 07/12/2026 (Pessoas → Contratação e Aprovações pendentes)
 
 ## 1. Modo correção de bug
 
@@ -10,6 +10,8 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 ## 2. Versões
 
 ### 2.1 Histórico
+
+- **1.44.0 — Contratação (07/12/2026).** O RH gera um convite, confere a ficha e os documentos do contratado e aprova o vínculo. A liberação de acesso ao ERP ocorre em **Aprovações pendentes**.
 
 - **1.43.0 — Minha missão (07/12/2026).** A separação por pedido reserva por endereço e lote. Outro operador faz a conferência cega, e Entregas ou Totem registra a saída física. Indicadores de separação consulta os eventos da empresa.
 
@@ -324,6 +326,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+**Pessoas → Contratação.** Selecione a empresa, clique em **Nova contratação** e informe CPF, cargo, jornada e data de admissão. Use **Gerar link de admissão** e envie o link ao contratado. Na lista, escolha **Conferir**, revise a ficha e os documentos e clique em **Aprovar admissão** ou **Devolver para correção**. Ao devolver, compartilhe o novo link. Um administrador usa **Pessoas → Aprovações pendentes**, seleciona um papel e clica em **Liberar acesso**. O papel define as permissões do ERP e o cargo define o vínculo de trabalho.
+
 **Logística → Minha missão.** Selecione a empresa, registre os saldos por endereço e assuma uma venda paga na fila. Leia o endereço, o código e a quantidade de cada item. Informe os volumes e a área de expedição para enviar à **Conferência de separação**. Outro operador assume a conferência e registra as leituras. Com as quantidades corretas, confirme a saída em **Entregas** ou a retirada no balcão ou no **Totem de retirada**. Consulte o resultado em **Indicadores de separação**.
 
 **Pessoas → Feriados:** escolha a empresa ativa e abra **Pessoas → Feriados**. Navegue para o ano desejado, confira os feriados e pontos facultativos, use **Adicionar feriado estadual ou municipal** para datas locais e escolha **Folga (não trabalha)** ou **Trabalha** em cada linha. Clique em **Salvar calendário** antes de trocar de ano. A tela exige permissão de Pessoas para editar; o calendário ainda não altera ponto, folha ou benefícios automaticamente.
@@ -362,8 +366,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.43.0 — Minha missão |
-| Última atualização | 07/12/2026 (Logística → Separação e conferência) |
+| Versão do sistema  | 1.44.0 — Contratação |
+| Última atualização | 07/12/2026 (Pessoas → Contratação e Aprovações pendentes) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -641,8 +645,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.41.0 | Saldo por endereço | Posição por produto e lote, quantidade sem endereço e histórico de ajustes. | `/saldos-endereco` |
 | 1.42.0 | Entregas | Agendamento, saída, confirmação de entrega e retirada no balcão ou totem. | `/entregas`, `/totem-retirada` |
 | 1.43.0 | Minha missão | Separação por endereço e lote, conferência cega e indicadores. | `/separacao/missao`, `/separacao/conferencia`, `/separacao/indicadores` |
+| 1.44.0 | Contratação | Convite de admissão, conferência de documentos e liberação de acesso pelo administrador. | `/pessoas/contratacao`, `/admissao/[token]`, `/aprovacoes-pendentes` |
 
-**Versão vigente:** 1.43.0 — Minha missão.
+**Versão vigente:** 1.44.0 — Contratação.
 
 ### Endereços em desenvolvimento local
 
@@ -853,6 +858,8 @@ flowchart LR
 
 
 ### 3.6 Roteiro rápido sintoma → onde olhar
+
+Se o link de **Admissão** não abrir, confira em **Contratação** se ele expirou, foi renovado ou a ficha já foi enviada. Se o colaborador ainda não conseguir entrar no ERP após a aprovação, confira a decisão em **Aprovações pendentes**. Ver §6.34 e `src/modulos/admissao-rh/`.
 
 Se um pedido pago não aparecer em **Minha missão**, confira seu vínculo com o pedido de venda e o estado das requisições. Se estiver na fila e não puder ser assumido, confira a posição e o saldo disponível. Se estiver separado e sem saída, confira o resultado em **Conferência de separação**. Ver a ficha §6.33 e o serviço `src/modulos/missoes-venda/missoes-venda.ts`.
 
@@ -1086,6 +1093,17 @@ Pontos fixos:
 **Backlog (fora do escopo atual):** ao aprovar o pedido, gerar previsão financeira e painel de previsão de entrega/reposição para vendedores.
 
 ### 3.8 Mapa comercial (apresentação a cliente)
+
+```mermaid
+flowchart LR
+  AC[RH informa CPF, cargo e data] --> AL[RH compartilha o link]
+  AL --> AF[Contratado preenche a ficha e anexa documentos]
+  AF --> AR[RH confere ficha e documentos]
+  AR --> AD[Devolver para correção com motivo]
+  AD --> AL
+  AR --> AV[Aprovar e cadastrar funcionário]
+  AV --> AP[Administrador escolhe o papel e libera o acesso]
+```
 
 ```mermaid
 flowchart LR
@@ -5238,6 +5256,25 @@ Um pedido convertido e pago com todas as requisições disponíveis pode ser ass
 As permissões são `missoes:view` para separação, `missoes:edit` para supervisão, `conferencia-wms:view` para conferir e `indicadores-wms:view` para indicadores. As permissões são atribuídas em **Configurações → Geral → Papéis**, com acesso às páginas correspondentes. Leituras identificadas e repetidas são aceitas uma única vez. Confirmação da saída, baixa nas posições, lançamento de estoque e registro de saída são feitos na mesma transação.
 
 **Onde olhar no código.** `frontend/app/separacao/`, `frontend/components/separacao/fluxo-missao.tsx`, `src/modulos/missoes-venda/`, `src/modulos/expedicao-vendas/expedicao-vendas.ts`.
+
+### 6.34 Pessoas → Contratação, Admissão e Aprovações pendentes
+
+O vínculo trabalhista nasce ao aprovar a ficha. O acesso ao ERP nasce em uma segunda aprovação. O CPF reutiliza uma pessoa já cadastrada na empresa, preservando o nome existente no cadastro compartilhado.
+
+| Tela | Campo ou ação | Quem preenche | Regra e destino |
+| --- | --- | --- | --- |
+| Contratação | CPF, Cargo, Jornada, Data de admissão | RH | CPF, cargo e data são obrigatórios. Cargo e jornada pertencem à empresa e devem estar ativos. |
+| Contratação | Gerar link de admissão | RH | Convite válido por 15 dias, revogável por renovação ou cancelamento. |
+| Admissão | Dados pessoais e Endereço | Contratado | CPF deve coincidir com o convite. A ficha grava os dados no PostgreSQL ao enviar para conferência. |
+| Admissão | Documentos | Contratado | Até três arquivos por tipo. PDF até 5 MB, JPG ou PNG até 3 MB. A ficha verifica os documentos obrigatórios e os que dependem dos dados preenchidos. |
+| Admissão | Nova senha e Confirmar senha | Contratado | Mínimo de oito caracteres. A senha fica protegida por hash e só é usada ao criar o acesso. |
+| Contratação | Devolver para correção e Cancelar admissão | RH | Exigem motivo. A devolução gera outro link para reenvio. A ficha enviada consome o link anterior. |
+| Contratação | Aprovar admissão | RH autorizado | Cria o funcionário com Cargo, Jornada e data. O acesso fica pendente. |
+| Aprovações pendentes | Papel de acesso, Liberar acesso ou Recusar | Administrador | O papel operacional determina permissões. A conta fica vinculada à empresa e ao funcionário. Recusa exige motivo. |
+
+Permissões de RH em **Configurações → Geral → Papéis** com `admissao-rh:view`, `admissao-rh:create`, `admissao-rh:edit` e `admissao-rh:approve`, além do acesso à página Contratação. A decisão sobre o login exige administrador. O PostgreSQL guarda estado, vínculos, metadados e histórico. Os anexos ficam em armazenamento protegido com acesso autorizado por empresa. A ficha não realiza envio externo ao eSocial. Benefícios, campos bancários, parametrização trabalhista completa e integração com folha continuam como diferenças da origem.
+
+**Onde olhar no código.** `frontend/app/pessoas/contratacao/`, `frontend/app/admissao/[token]/`, `frontend/app/aprovacoes-pendentes/`, `src/modulos/admissao-rh/`, `src/modulos/funcionarios/criar-funcionario-no-banco.ts`.
 
 ## 7. Regras de negócio consolidadas
 

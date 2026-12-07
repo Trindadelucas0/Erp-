@@ -11,6 +11,7 @@ datasource db {
 }
 
 model Company {
+  admissoesRh                AdmissaoRh[]
   calendariosFeriados           CalendarioFeriados[]
   lancamentosDesempenho      DesempenhoLancamento[]
   funcionarios                Funcionario[]
@@ -1141,6 +1142,7 @@ model UserCompany {
   companyId String
   user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  funcionarioAcesso FuncionarioAcesso?
 
   @@id([userId, companyId])
 }
@@ -2177,6 +2179,8 @@ model CalendarioFeriados {
 }
 
 model Funcionario {
+  admissao             AdmissaoRh?
+  acesso               FuncionarioAcesso?
   lancamentosDesempenho DesempenhoLancamento[]
   id                   String   @id @default(uuid())
   companyId            String
@@ -2195,6 +2199,7 @@ model Funcionario {
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
+  @@unique([companyId, id])
   @@index([companyId, ativo])
   @@index([companyId, cargoId])
 }
@@ -2216,6 +2221,7 @@ model DesempenhoLancamento {
 }
 
 model Cargo {
+  admissoes            AdmissaoRh[]
   funcionarios    Funcionario[]
   id              String    @id @default(uuid())
   companyId       String
@@ -2232,11 +2238,13 @@ model Cargo {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
+  @@unique([companyId, id])
   @@unique([companyId, nome])
   @@index([companyId, ativo])
 }
 
 model Jornada {
+  admissoes          AdmissaoRh[]
   funcionarios       Funcionario[]
   id                 String   @id @default(uuid())
   companyId          String
@@ -2250,8 +2258,94 @@ model Jornada {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
+  @@unique([companyId, id])
   @@unique([companyId, nome])
   @@index([companyId, ativo])
+}
+
+model FuncionarioAcesso {
+  funcionarioId String @id
+  companyId     String
+  userId        String
+  membro        UserCompany @relation(fields: [userId, companyId], references: [userId, companyId], onDelete: Cascade)
+  funcionario   Funcionario @relation(fields: [companyId, funcionarioId], references: [companyId, id], onDelete: Cascade)
+
+  @@unique([userId, companyId])
+  @@unique([companyId, funcionarioId])
+}
+
+model AdmissaoRh {
+  id                 String @id @default(uuid())
+  companyId          String
+  company            Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  cargoId            String
+  cargo              Cargo @relation(fields: [companyId, cargoId], references: [companyId, id], onDelete: Restrict)
+  jornadaId          String?
+  jornada            Jornada? @relation(fields: [companyId, jornadaId], references: [companyId, id], onDelete: Restrict)
+  funcionarioId      String?
+  funcionario        Funcionario? @relation(fields: [companyId, funcionarioId], references: [companyId, id], onDelete: Restrict)
+  cpf                String @db.VarChar(11)
+  nome               String? @db.VarChar(200)
+  rg                 String? @db.VarChar(40)
+  email              String? @db.VarChar(254)
+  telefone           String? @db.VarChar(20)
+  dataNascimento     DateTime? @db.Date
+  dataAdmissao       DateTime @db.Date
+  estadoCivil        String? @db.VarChar(24)
+  grauInstrucao      String? @db.VarChar(2)
+  nacionalidade      String? @db.VarChar(80)
+  sexo               String? @db.VarChar(1)
+  pis                String? @db.VarChar(11)
+  cep                String? @db.VarChar(8)
+  logradouro         String? @db.VarChar(160)
+  numero             String? @db.VarChar(24)
+  bairro             String? @db.VarChar(120)
+  cidade             String? @db.VarChar(120)
+  uf                 String? @db.VarChar(2)
+  filhosMenores14    Int @default(0)
+  dependentesIrrf    Int @default(0)
+  status             String
+  statusAcesso       String @default("aguardando")
+  senhaHash          String? @db.VarChar(72)
+  tokenHash          String? @unique @db.VarChar(64)
+  tokenExpiraEm      DateTime?
+  motivoRevisao      String? @db.VarChar(500)
+  criadoEm           DateTime @default(now())
+  atualizadoEm       DateTime @updatedAt
+  arquivos           AdmissaoRhArquivo[]
+  eventos            AdmissaoRhEvento[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, funcionarioId])
+  @@index([companyId, status, criadoEm])
+  @@index([companyId, statusAcesso])
+}
+
+model AdmissaoRhArquivo {
+  id            String @id @default(uuid())
+  companyId     String
+  admissaoId    String
+  admissao      AdmissaoRh @relation(fields: [companyId, admissaoId], references: [companyId, id], onDelete: Cascade)
+  tipoDocumento String @db.VarChar(40)
+  nomeOriginal  String @db.VarChar(180)
+  mimeType      String @db.VarChar(30)
+  tamanhoBytes  Int
+  criadoEm      DateTime @default(now())
+
+  @@index([companyId, admissaoId, tipoDocumento])
+}
+
+model AdmissaoRhEvento {
+  id         String @id @default(uuid())
+  companyId  String
+  admissaoId String
+  admissao   AdmissaoRh @relation(fields: [companyId, admissaoId], references: [companyId, id], onDelete: Cascade)
+  usuarioId  String?
+  acao       String @db.VarChar(40)
+  motivo     String? @db.VarChar(500)
+  criadoEm   DateTime @default(now())
+
+  @@index([companyId, admissaoId, criadoEm])
 }
 
 model PedidoVenda {

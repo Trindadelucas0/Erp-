@@ -18,6 +18,7 @@ export type PaginaDoSistema = {
 
 /** Páginas que o admin pode vincular a usuários comuns. */
 export const PAGINAS_VINCULAVEIS: readonly PaginaDoSistema[] = [
+  { chave: 'contratacao', caminho: '/pessoas/contratacao', rotulo: 'Contratação', modulo: 'admissao-rh' },
   {
     chave: 'cadastros',
     caminho: '/cadastros',
@@ -275,6 +276,7 @@ export const PAGINAS_VINCULAVEIS: readonly PaginaDoSistema[] = [
 
 /** Páginas exclusivas do administrador (não aparecem no formulário de vínculo). */
 export const PAGINAS_SOMENTE_ADMIN: readonly PaginaDoSistema[] = [
+  { chave: 'aprovacoes-pendentes', caminho: '/aprovacoes-pendentes', rotulo: 'Aprovações pendentes' },
   {
     chave: 'usuarios',
     caminho: '/configuracoes?aba=geral&secao=usuarios',
