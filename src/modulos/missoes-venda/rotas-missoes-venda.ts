@@ -5,7 +5,7 @@ import { middlewareDeAutenticacao } from '../../infraestrutura/autenticacao/midd
 import { middlewareDeAutorizacao, middlewareDeAutorizacaoQualquer } from '../../infraestrutura/autenticacao/middleware-de-autorizacao.js'
 import { middlewareEmpresaAtiva } from '../../infraestrutura/autenticacao/middleware-empresa-ativa.js'
 import { repositorioDePermissoes } from '../permissoes/repositorio-permissoes.js'
-import { detalharMissao, esquemaAcaoMissao, executarAcaoMissao, indicadoresMissoes, listarMissoes } from './missoes-venda.js'
+import { buscarConvocacao, detalharMissao, esquemaAcaoMissao, executarAcaoMissao, indicadoresMissoes, listarMissoes, responderConvocacao } from './missoes-venda.js'
 
 const numeroPagina = z.coerce.number().int().min(1).max(100_000).default(1)
 const parametros = z.object({ id: z.string().uuid() })
@@ -25,6 +25,17 @@ export async function rotasMissoesVenda(app: FastifyInstance) {
   const auth = [middlewareDeAutenticacao, middlewareEmpresaAtiva]
   const podeSupervisionar = (req: FastifyRequest) =>
     repositorioDePermissoes.usuarioPossuiPermissao(req.idDoUsuario!, 'missoes:edit')
+  const convocar = { preHandler: [...auth, middlewareDeAutorizacaoQualquer('missoes:view', 'missoes:edit')], bodyLimit: 1024 }
+  app.post('/missao/convocacoes', convocar, (req, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    return buscarConvocacao(empresa(req), req.idDoUsuario!)
+  })
+  app.post('/missao/convocacoes/:id', convocar, (req) => {
+    const id = parametros.safeParse(req.params)
+    const entrada = z.object({ aceitar: z.boolean() }).strict().safeParse(req.body)
+    if (!id.success || !entrada.success) throw new ErroDaAplicacao('Confira a resposta à convocação.', 400)
+    return responderConvocacao(empresa(req), req.idDoUsuario!, id.data.id, entrada.data.aceitar)
+  })
   for (const contexto of ['missao', 'conferencia'] as const) {
     const permissao = contexto === 'missao'
       ? middlewareDeAutorizacaoQualquer('missoes:view', 'missoes:edit')

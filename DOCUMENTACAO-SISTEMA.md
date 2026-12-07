@@ -1,6 +1,6 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.50.3 — Contracheques
+**Versão do sistema:** 1.50.4 — Contracheques
 **Última atualização:** 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução)
 
 ## 1. Modo correção de bug
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.50.4 — Contracheques (07/12/2026).** Minha missão apresenta ofertas ao separador disponível e registra aceite, recusa e vencimento.
 - **1.50.3 — Contracheques (07/12/2026).** Comissão aceita percentuais fixos ou faixas progressivas por vendedor e competência.
 - **1.50.2 — Contracheques (07/12/2026).** Receber pagamento registra turno, partes e títulos de dinheiro, Pix e cartão com separação em uma transação.
 - **1.50.1 — Contracheques (07/12/2026).** Cadastrar fornecedor a partir da nota consulta o emitente na API autorizada. A confirmação de orçamento também funciona sem gravar dados operacionais no navegador.
@@ -399,7 +400,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 **Pessoas → Contratação.** Selecione a empresa, clique em **Nova contratação** e informe CPF, cargo, jornada e data de admissão. Use **Gerar link de admissão** e envie o link ao contratado. Na lista, escolha **Conferir**, revise a ficha e os documentos e clique em **Aprovar admissão** ou **Devolver para correção**. Ao devolver, compartilhe o novo link. Um administrador usa **Pessoas → Aprovações pendentes**, seleciona um papel e clica em **Liberar acesso**. O papel define as permissões do ERP e o cargo define o vínculo de trabalho.
 
-**Logística → Minha missão.** Selecione a empresa, registre os saldos por endereço e assuma uma venda paga na fila. Leia o endereço, o código e a quantidade de cada item. Informe os volumes e a área de expedição para enviar à **Conferência de separação**. Outro operador assume a conferência e registra as leituras. Com as quantidades corretas, confirme a saída em **Entregas** ou a retirada no balcão ou no **Totem de retirada**. Consulte o resultado em **Indicadores de separação**.
+**Logística → Minha missão.** Selecione a empresa, registre os saldos por endereço e assuma uma venda paga na fila ou clique **Receber convocação** para receber uma oferta. Use **Aceitar missão** ou **Recusar missão**. Leia o endereço, o código e a quantidade de cada item. Informe os volumes e a área de expedição para enviar à **Conferência de separação**. Outro operador assume a conferência e registra as leituras. Com as quantidades corretas, confirme a saída em **Entregas** ou a retirada no balcão ou no **Totem de retirada**. Consulte o resultado em **Indicadores de separação**.
 
 **Pessoas → Feriados:** escolha a empresa ativa e abra **Pessoas → Feriados**. Navegue para o ano desejado, confira os feriados e pontos facultativos, use **Adicionar feriado estadual ou municipal** para datas locais e escolha **Folga (não trabalha)** ou **Trabalha** em cada linha. Clique em **Salvar calendário** antes de trocar de ano. A tela exige permissão de Pessoas para editar; o calendário ainda não altera ponto, folha ou benefícios automaticamente.
 
@@ -437,7 +438,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.50.3 — Contracheques |
+| Versão do sistema  | 1.50.4 — Contracheques |
 | Última atualização | 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -726,8 +727,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.50.1 | Contracheques | Navegação do cadastro de fornecedor e confirmação de orçamento sem persistência operacional no navegador. | `/fornecedores`, `/orcamentos/[id]` |
 | 1.50.2 | Contracheques | Turno e recebimento em até três meios, com títulos e separação. | `/receber-pagamento` |
 | 1.50.3 | Contracheques | Faixas progressivas de comissão aplicadas à base líquida. | `/relatorios/comissao` |
+| 1.50.4 | Contracheques | Convocação no coletor com resposta e histórico no PostgreSQL. | `/separacao/missao` |
 
-**Versão vigente:** 1.50.3 — Contracheques.
+**Versão vigente:** 1.50.4 — Contracheques.
 
 ### Endereços em desenvolvimento local
 
@@ -1232,7 +1234,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  MP[Pagamento confirmado] --> MM[Assumir venda em Minha missão]
+  MP[Pagamento confirmado] --> MM[Assumir venda ou receber convocação em Minha missão]
   MM --> ML[Ler endereço e produto]
   ML --> MV[Informar volumes e área]
   ML --> MF[Informar falta]
@@ -5365,7 +5367,7 @@ Legado API
 
 ### 6.33 Logística → Minha missão, Conferência de separação e Indicadores de separação
 
-Um pedido convertido e pago com todas as requisições disponíveis pode ser assumido em **Minha missão**. O servidor reserva os produtos com controle de estoque em endereços e lotes confirmados. Requisições já iniciadas continuam na fila de separação individual. Uma vez assumido por missão, o pedido sai da fila individual.
+Um pedido convertido e pago com todas as requisições disponíveis pode ser assumido em **Minha missão**. O botão **Receber convocação** consulta a fila a cada 10 segundos enquanto o coletor está disponível. A oferta é exclusiva por 45 segundos. A prioridade é comparada entre os 30 pedidos mais antigos e a ordem de pagamento desempata. O aceite reserva o estoque na mesma transação da missão. A recusa devolve o pedido à fila, e a próxima consulta libera as ofertas expiradas. O histórico fica no PostgreSQL. As convocações tratam um pedido por vez. O servidor reserva os produtos com controle de estoque em endereços e lotes confirmados. Requisições já iniciadas continuam na fila de separação individual. Uma vez assumido por missão, o pedido sai da fila individual.
 
 | Tela | Campo ou ação | Quem preenche | Regra e destino |
 | --- | --- | --- | --- |
