@@ -78,6 +78,11 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
     ],
   },
   {
+    id: 'notas-fiscais',
+    rotulo: 'Notas fiscais',
+    chaves: ['emissao-fiscal', 'nota-fiscal-manual', 'apuracao-fiscal'],
+  },
+  {
     id: 'financeiro',
     rotulo: 'Financeiro',
     chaves: [

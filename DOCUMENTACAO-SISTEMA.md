@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.46.0 — Férias
-**Última atualização:** 07/12/2026 (Pessoas → Férias e Vale-transporte)
+**Versão do sistema:** 1.47.0 — Emissão de NF-e
+**Última atualização:** 07/12/2026 (Notas fiscais → Emissão, Nota fiscal manual e Apuração)
 
 ## 1. Modo correção de bug
 
@@ -10,6 +10,8 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 ## 2. Versões
 
 ### 2.1 Histórico
+
+- **1.47.0 — Emissão de NF-e (07/12/2026).** O fiscal pode preparar NF-e de pedido pago e NF-e avulsa, enviar e consultar em homologação, importar XML de entrada e registrar valores da escrituração por competência.
 
 - **1.46.0 — Férias (07/12/2026).** O RH confirma faltas, consulta saldo e programa, fraciona ou cancela férias. Vale-transporte mantém linhas e tarifas, declarações e aprovação de trajetos por funcionário.
 
@@ -330,6 +332,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+**Notas fiscais.** Em **Emissão de NF-e**, cadastre inscrição estadual, município do emitente e série de homologação. Escolha um pedido pago, confirme destinatário, CFOP e tributação. Salve o rascunho e use **Enviar em homologação** com uma conta de testes da Focus ativa. Para nota avulsa ou entrada por XML, abra **Nota fiscal manual**. Em **Apuração fiscal**, escolha a competência e grave os valores conferidos na escrituração.
+
 **Pessoas → Férias.** Escolha o funcionário e o período aquisitivo. Use **Conferir faltas** e registre a referência usada. Clique em **Programar férias**, informe a data, dias, abono e descanso semanal e confirme a concordância quando fracionar. Programe a comunicação ao funcionário e registre a data quando já realizada.
 
 **Pessoas → Vale-transporte.** Em **Linhas e tarifas**, cadastre as linhas e, se quiser, salve um teto diário para gerar alerta. Em **Meu trajeto**, o funcionário escolhe as linhas, informa quantas vezes as utiliza por dia e envia a declaração. Em **Trajetos**, o RH consulta o funcionário e aprova as linhas. Para mudar uma declaração, informe o motivo.
@@ -376,8 +380,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.46.0 — Férias |
-| Última atualização | 07/12/2026 (Pessoas → Férias e Vale-transporte) |
+| Versão do sistema  | 1.47.0 — Emissão de NF-e |
+| Última atualização | 07/12/2026 (Notas fiscais → Emissão, Nota fiscal manual e Apuração) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -658,8 +662,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.44.0 | Contratação | Convite de admissão, conferência de documentos e liberação de acesso pelo administrador. | `/pessoas/contratacao`, `/admissao/[token]`, `/aprovacoes-pendentes` |
 | 1.45.0 | Controle de ponto | Marcações pessoais, comprovantes, espelho e ajustes auditados. | `/pessoas/controle-ponto`, `/terminal-ponto`, `/comprovante-ponto` |
 | 1.46.0 | Férias | Programação e saldo de férias, linhas, tarifas, declarações e aprovações de vale-transporte. | `/pessoas/ferias`, `/pessoas/vale-transporte` |
+| 1.47.0 | Emissão de NF-e | Rascunhos fiscais, Focus em homologação, entrada por XML e registro de apuração. | `/notas-fiscais/emissao`, `/notas-fiscais/manual`, `/notas-fiscais/apuracao` |
 
-**Versão vigente:** 1.46.0 — Férias.
+**Versão vigente:** 1.47.0 — Emissão de NF-e.
 
 ### Endereços em desenvolvimento local
 
@@ -870,6 +875,8 @@ flowchart LR
 
 
 ### 3.6 Roteiro rápido sintoma → onde olhar
+
+Se uma nota não puder ser enviada, confira a situação do rascunho, a configuração do emitente e a conta de homologação da Focus. Para erro de destinatário no XML de entrada, confira o CNPJ da empresa ativa e o arquivo original. Ver §6.37 e `src/modulos/notas-fiscais/`.
 
 Se o saldo de férias estiver vazio, confira se o RH registrou as faltas do período completo. Se o trajeto aprovado continuar com as linhas anteriores após uma declaração nova, abra a aba **Trajetos** e confira se a declaração ainda aguarda aprovação. Ver §6.36 e `src/modulos/beneficios-rh/`.
 
@@ -1109,6 +1116,15 @@ Pontos fixos:
 **Backlog (fora do escopo atual):** ao aprovar o pedido, gerar previsão financeira e painel de previsão de entrega/reposição para vendedores.
 
 ### 3.8 Mapa comercial (apresentação a cliente)
+
+```mermaid
+flowchart LR
+  NP[Pedido pago ou nota avulsa] --> NR[Conferir itens e preparar rascunho]
+  NR --> NH[Enviar para testes de emissão]
+  NH --> NC[Consultar situação e tentativas]
+  NX[Receber XML de fornecedor] --> NE[Importar para Entrada de Notas]
+  NA[Conferir escrituração do mês] --> NS[Registrar apuração da competência]
+```
 
 ```mermaid
 flowchart LR
@@ -5336,6 +5352,18 @@ O PostgreSQL bloqueia alterações e exclusões das marcações originais e dos 
 A gestão exige acesso à página e `beneficios-rh:view`, `beneficios-rh:edit` para cadastro e `beneficios-rh:approve` para aprovações e programação. O próprio trajeto exige vínculo ativo do usuário com o funcionário para declarar. Férias ainda depende da conferência de faltas pelo RH, e integrações com admissão, geolocalização de linhas, contracheque e folha seguem pendentes.
 
 **Onde olhar no código.** `frontend/app/pessoas/ferias/`, `frontend/app/pessoas/vale-transporte/`, `src/modulos/beneficios-rh/`.
+
+### 6.37 Notas fiscais → Emissão, Nota fiscal manual e Apuração
+
+**Emissão de NF-e.** A configuração do emitente usa os dados da empresa ativa e grava inscrição estadual, município e série de homologação. Para preparar o rascunho, o operador confere destinatário, CFOP ativo, CST e alíquotas por item. No pedido, quantidades, preços e forma de pagamento vêm dos registros existentes. O servidor rateia frete e calcula os totais dos tributos suportados. O fluxo cobre regime normal com as opções de CST mostradas. Operações com ST, DIFAL, desconto geral ou outras despesas no pedido exigem tratamento fiscal adicional. Cada rascunho tem referência única, a transmissão exige homologação e o sistema registra as tentativas para consulta. [Operações de NF-e na Focus](https://doc.focusnfe.com.br/docs/operacoes-disponiveis-na-api)
+
+**Nota fiscal manual.** **Importar XML** recebe o XML processado da NF-e modelo 55, verifica CNPJ de destino e correspondência da chave com o protocolo e abre a nota no fluxo existente. As validações de finalidade, CFOP e financeiro seguem §§7.4, 7.9 e 7.12. **Nova nota manual** prepara uma NF-e avulsa em homologação com os dados informados pelo fiscal.
+
+**Apuração fiscal.** Na competência, o fiscal registra débitos e créditos de ICMS, PIS e COFINS, IRPJ e CSLL já conferidos e a referência da escrituração. O ERP guarda os valores, calcula saldos de débitos e créditos e mostra as notas de entrada consolidadas no período por data de emissão. As autorizações de homologação são exibidas como testes e excluídas dos saldos. A apuração automática da origem e a transmissão de obrigações fiscais permanecem pendentes.
+
+As rotas exigem sessão, empresa ativa e as permissões `fiscal-emissao:view`, `fiscal-emissao:create`, `fiscal-emissao:edit` ou `fiscal-emissao:approve` conforme a ação. Habilitar a emissão exige token de homologação válido. Não houve teste de transmissão real sem credencial própria.
+
+**Onde olhar no código.** `frontend/app/notas-fiscais/`, `src/modulos/notas-fiscais/`, `src/modulos/focus-nfe/cliente-focus-nfe.ts`, `src/modulos/entrada-notas/servico-pipeline-entrada.ts`.
 
 ## 7. Regras de negócio consolidadas
 

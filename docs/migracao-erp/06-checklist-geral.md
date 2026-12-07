@@ -28,6 +28,7 @@ Uma unidade só será marcada **INTEGRADO NA MAIN2** após implementação compl
 | MIG-005E | Minha missão, Conferência de separação e Indicadores | Venda paga, saldo endereçado, expedição | FLUXO BASE | FASTIFY COM PERMISSÕES | MIGRATION 126 ADITIVA | API E POSTGRES DE TESTE | ATUALIZADA | PARIDADE PENDENTE |
 | MIG-006 | Devoluções | MIG-005, fiscal e financeiro | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-007 | Fiscal e NCM | Regras fiscais, notas e integração Focus existentes | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
+| MIG-007A | Emissão, Nota fiscal manual e Apuração | Pedido pago, CFOP, empresa e integração Focus | RASCUNHO, XML E ESCRITURAÇÃO | FASTIFY COM PERMISSÕES E ENVIO RESTRITO A HOMOLOGAÇÃO | MIGRATION 130 ADITIVA | POSTGRES DE TESTE | ATUALIZADA | HOMOLOGAÇÃO E PARIDADE PENDENTES |
 | MIG-008 | RH, contratação, ponto e benefícios | MIG-002, integrações externas e regras trabalhistas | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-009 | Comissões e metas | MIG-005 e MIG-008 | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-010 | Dashboard e relatórios | Dados consolidados das unidades anteriores | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |

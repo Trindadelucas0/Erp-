@@ -11,6 +11,9 @@ datasource db {
 }
 
 model Company {
+  configuracaoEmissaoFiscal  FiscalEmissaoConfig?
+  notasFiscaisEmissao        NotaFiscalEmissao[]
+  apuracoesFiscais           ApuracaoFiscalCompetencia[]
   valeTransporteConfig       ValeTransporteConfig?
   linhasTransporteRh         LinhaTransporteRh[]
   pontoSequencia             PontoSequencia?
@@ -2504,6 +2507,7 @@ model PontoAjuste {
 }
 
 model PedidoVenda {
+  notasFiscaisEmissao NotaFiscalEmissao[]
   id                String            @id @default(uuid())
   companyId         String
   company           Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -2528,8 +2532,130 @@ model PedidoVenda {
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
+  @@unique([companyId, id])
   @@unique([companyId, numero])
   @@index([companyId, createdAt])
+}
+
+model FiscalEmissaoConfig {
+  companyId        String @id
+  company          Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  inscricaoEstadual String @db.VarChar(20)
+  codigoMunicipio  String @db.VarChar(7)
+  serie            Int
+}
+
+model NotaFiscalEmissao {
+  id             String @id @default(uuid())
+  companyId      String
+  company        Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  pedidoId       String?
+  pedido         PedidoVenda? @relation(fields: [companyId, pedidoId], references: [companyId, id], onDelete: Restrict)
+  operacaoId     String
+  solicitacaoHash String @db.VarChar(64)
+  tipo           String @db.VarChar(12)
+  natureza       String @db.VarChar(60)
+  status         String @default("rascunho") @db.VarChar(20)
+  destinatario   String @db.VarChar(120)
+  documento      String @db.VarChar(14)
+  indicadorIe    String @db.VarChar(1)
+  ieDestinatario String? @db.VarChar(20)
+  logradouro     String @db.VarChar(60)
+  numeroEndereco String @db.VarChar(60)
+  bairro         String @db.VarChar(60)
+  municipio      String @db.VarChar(60)
+  codigoMunicipio String @db.VarChar(7)
+  uf             String @db.VarChar(2)
+  cep            String @db.VarChar(8)
+  total          Decimal @db.Decimal(18, 2)
+  frete          Decimal @db.Decimal(18, 2) @default(0)
+  formaPagamento String @db.VarChar(2)
+  chaveReferenciada String? @db.VarChar(44)
+  emitidaEm      DateTime?
+  homologacao    Boolean @default(true)
+  chaveAutorizada String? @db.VarChar(44)
+  serieAutorizada String? @db.VarChar(4)
+  numeroAutorizado String? @db.VarChar(16)
+  ultimoCodigo   String? @db.VarChar(40)
+  ultimoPrazo    DateTime?
+  criadoPor      String
+  criadoEm       DateTime @default(now())
+  itens          NotaFiscalEmissaoItem[]
+  tentativas     NotaFiscalEmissaoTentativa[]
+
+  @@unique([companyId, id])
+  @@index([companyId, pedidoId])
+  @@unique([companyId, operacaoId])
+  @@index([companyId, criadoEm])
+}
+
+model NotaFiscalEmissaoItem {
+  id             String @id @default(uuid())
+  companyId      String
+  notaId         String
+  nota           NotaFiscalEmissao @relation(fields: [companyId, notaId], references: [companyId, id], onDelete: Cascade)
+  ordem          Int
+  codigo         String @db.VarChar(60)
+  descricao      String @db.VarChar(120)
+  ncm            String @db.VarChar(8)
+  cfop           String @db.VarChar(4)
+  unidade        String @db.VarChar(6)
+  origem         String @db.VarChar(1)
+  quantidade     Decimal @db.Decimal(18, 4)
+  preco          Decimal @db.Decimal(18, 4)
+  bruto          Decimal @db.Decimal(18, 2)
+  desconto       Decimal @db.Decimal(18, 2)
+  frete          Decimal @db.Decimal(18, 2)
+  cstIcms        String @db.VarChar(2)
+  cstPis         String @db.VarChar(2)
+  cstCofins      String @db.VarChar(2)
+  baseIcms       Decimal @db.Decimal(18, 2)
+  aliquotaIcms   Decimal @db.Decimal(7, 4)
+  icms           Decimal @db.Decimal(18, 2)
+  basePis        Decimal @db.Decimal(18, 2)
+  aliquotaPis    Decimal @db.Decimal(7, 4)
+  pis            Decimal @db.Decimal(18, 2)
+  baseCofins     Decimal @db.Decimal(18, 2)
+  aliquotaCofins Decimal @db.Decimal(7, 4)
+  cofins         Decimal @db.Decimal(18, 2)
+
+  @@unique([companyId, notaId, ordem])
+}
+
+model NotaFiscalEmissaoTentativa {
+  id          String @id @default(uuid())
+  companyId   String
+  notaId      String
+  nota        NotaFiscalEmissao @relation(fields: [companyId, notaId], references: [companyId, id], onDelete: Cascade)
+  usuarioId   String
+  tipo        String @db.VarChar(12)
+  status      String? @db.VarChar(24)
+  codigoHttp  Int?
+  codigo      String? @db.VarChar(40)
+  iniciadaEm  DateTime @default(now())
+  encerradaEm DateTime?
+
+  @@index([companyId, notaId, iniciadaEm])
+}
+
+model ApuracaoFiscalCompetencia {
+  id          String @id @default(uuid())
+  companyId   String
+  company     Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  competencia String @db.VarChar(7)
+  icmsDebito Decimal @db.Decimal(18, 2)
+  icmsCredito Decimal @db.Decimal(18, 2)
+  pisDebito Decimal @db.Decimal(18, 2)
+  pisCredito Decimal @db.Decimal(18, 2)
+  cofinsDebito Decimal @db.Decimal(18, 2)
+  cofinsCredito Decimal @db.Decimal(18, 2)
+  irpj Decimal @db.Decimal(18, 2)
+  csll Decimal @db.Decimal(18, 2)
+  fonte String @db.VarChar(300)
+  atualizadoPor String
+  atualizadoEm DateTime @updatedAt
+
+  @@unique([companyId, competencia])
 }
 
 model PedidoVendaItem {
