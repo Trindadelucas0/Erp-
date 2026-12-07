@@ -18,6 +18,8 @@ export type PaginaDoSistema = {
 
 /** Páginas que o admin pode vincular a usuários comuns. */
 export const PAGINAS_VINCULAVEIS: readonly PaginaDoSistema[] = [
+  { chave: 'devolucoes-venda', caminho: '/devolucoes-venda', rotulo: 'Devoluções de venda', modulo: 'devolucao-venda' },
+  { chave: 'confirmar-devolucao', caminho: '/confirmar-devolucao', rotulo: 'Confirmar devolução', modulo: 'conferir-devolucao' },
   { chave: 'contratacao', caminho: '/pessoas/contratacao', rotulo: 'Contratação', modulo: 'admissao-rh' },
   { chave: 'controle-ponto', caminho: '/pessoas/controle-ponto', rotulo: 'Controle de ponto', modulo: 'ponto' },
   { chave: 'ferias', caminho: '/pessoas/ferias', rotulo: 'Férias', modulo: 'beneficios-rh' },

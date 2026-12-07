@@ -57,3 +57,5 @@ O arquivo versionado `.main2-db-guard` permite `erp_main2`, `erp_main2_test` e a
 **MIG-008G (07/12/2026).** A migration 129 acrescenta linha, tarifa, configuração, declaração, aprovação e trechos de vale-transporte, além de períodos e programações de férias. Preserve tabelas e lançamentos na reversão.
 
 **MIG-007A (07/12/2026).** A migration 130 acrescenta documentos, itens, tentativas, configuração do emitente e valores por competência. As notas novas desta unidade são de homologação. Preserve os rascunhos, os eventos e as referências em uma reversão.
+
+**MIG-006A (07/12/2026).** A migration 131 acrescenta solicitações, linhas e eventos de devolução. O recebimento atualiza saldo e posição e vincula o título em uma transação. Preserve os registros e `uploads/devolucoes-venda` no backup.

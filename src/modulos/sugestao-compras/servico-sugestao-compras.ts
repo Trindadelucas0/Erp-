@@ -33,7 +33,7 @@ export async function calcularSugestaoCompras(companyId: string, filtros: Filtro
     : ultimosMesesFechados(hoje, filtros.quantidadeMeses)
   const periodo = new Set(meses)
   const diasUteis = diasUteisDoMes(hoje)
-  const [produtos, vendas, pedidosCompra] = await Promise.all([
+  const [produtos, vendas, pedidosCompra, devolucoes] = await clientePrisma.$transaction([
     clientePrisma.produto.findMany({
       where: { companyId },
       select: {
@@ -55,7 +55,12 @@ export async function calcularSugestaoCompras(companyId: string, filtros: Filtro
       where: { companyId, status: { in: STATUS_A_RECEBER } },
       select: { id: true, itens: { select: { produtoId: true, quantidade: true } } },
     }),
-  ])
+    clientePrisma.devolucaoVendaItem.findMany({
+      where: { companyId, devolucao: { companyId, status: 'recebida', recebidaEm: { not: null } } },
+      select: { quantidade: true, valor: true, devolucao: { select: { recebidaEm: true } },
+        pedidoItem: { select: { produtoId: true, pedidoVenda: { select: { companyId: true } } } } },
+    }),
+  ], { isolationLevel: 'RepeatableRead' })
 
   const quantidadePorProduto = new Map<string, Record<string, number>>()
   const valorPorProduto = new Map<string, Record<string, number>>()
@@ -70,6 +75,18 @@ export async function calcularSugestaoCompras(companyId: string, filtros: Filtro
       valor[mes] = (valor[mes] ?? 0) + numero(item.total)
       valorPorProduto.set(item.produtoId, valor)
     }
+  }
+  for (const item of devolucoes) {
+    const { produtoId, pedidoVenda } = item.pedidoItem
+    const recebida = item.devolucao.recebidaEm
+    if (!produtoId || pedidoVenda.companyId !== companyId || !recebida) continue
+    const mes = recebida.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }).slice(0, 7)
+    const qtd = quantidadePorProduto.get(produtoId) ?? {}
+    qtd[mes] = (qtd[mes] ?? 0) - numero(item.quantidade)
+    quantidadePorProduto.set(produtoId, qtd)
+    const valor = valorPorProduto.get(produtoId) ?? {}
+    valor[mes] = (valor[mes] ?? 0) - numero(item.valor)
+    valorPorProduto.set(produtoId, valor)
   }
   const notasConsolidadas = pedidosCompra.length
     ? await clientePrisma.nfeRecebidaItem.findMany({
