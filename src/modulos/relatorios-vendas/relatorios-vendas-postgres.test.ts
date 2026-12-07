@@ -65,6 +65,19 @@ it.skipIf(!executar)('consolida vendas e devoluções e protege a comissão por 
     expect((await chamar('/comissao?competencia=2026-12')).json()).toMatchObject({
       vendedores: [{ id: vendedor.id, base: '100', devolvido: '50', liquido: '50', comissao: '5' }],
     })
+    const faixas = [{ ate: '30', percentual: '5' }, { ate: null, percentual: '10' }]
+    const progressiva = { vendedorId: vendedor.id, faixas }
+    const limitesInvalidos = { ...progressiva, faixas: [
+      { ate: null, percentual: '5' }, { ate: '30', percentual: '5' }, { ate: null, percentual: '10' },
+    ] }
+    expect((await chamar(comissao, vendedor.token, companyId, limitesInvalidos)).statusCode).toBe(400)
+    expect((await chamar(comissao, vendedor.token, outra, progressiva)).statusCode).toBe(404)
+    expect((await chamar(comissao, vendedor.token, companyId, progressiva)).statusCode).toBe(204)
+    expect((await chamar('/comissao?competencia=2026-12')).json()).toMatchObject({
+      vendedores: [{ id: vendedor.id, percentual: null, faixas, comissao: '3.5' }],
+    })
+    expect((await chamar(comissao, vendedor.token, companyId, regra)).statusCode).toBe(204)
+    expect(await db.comissaoVendasFaixa.count({ where: { companyId } })).toBe(0)
   } finally {
     await app.close()
     const filtro = { companyId: { in: empresas } }

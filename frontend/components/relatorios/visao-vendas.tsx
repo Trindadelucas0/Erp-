@@ -27,8 +27,10 @@ type Vendas = Record<Agrupamento, Grupo[]> & {
 }
 type Pendencias = { emAberto: string; vencidas: string; venceHoje: string; proximosDias: string }
 type Dashboard = { hoje: string; vendas: Record<'dia'|'mes'|'ano', Montante>; pagar: Pendencias; receber: Pendencias; missoesAbertas: number; expedidas: number }
+type Faixa = { ate: string | null; percentual: string }
+type RegraComissao = { percentual: string } | { faixas: Faixa[] }
 type Comissao = {
-  vendedores: { id: string; nome: string; base: string; devolvido: string; liquido: string; percentual: string | null; comissao: string | null }[]
+  vendedores: { id: string; nome: string; base: string; devolvido: string; liquido: string; percentual: string | null; faixas: Faixa[]; comissao: string | null }[]
   semVendedor: number; outrosDescontos: number
 }
 
@@ -136,6 +138,47 @@ export function RelatorioVendas() {
   </main>
 }
 
+function EditarRegraComissao({ vendedor, ocupado, salvar }: {
+  vendedor: Comissao['vendedores'][number]; ocupado: boolean; salvar: (regra: RegraComissao) => void
+}) {
+  const [tipo, setTipo] = useState(vendedor.faixas.length ? 'faixas' : 'percentual')
+  const [percentual, setPercentual] = useState(vendedor.percentual ?? '')
+  const [faixas, setFaixas] = useState<Faixa[]>(vendedor.faixas.length ? vendedor.faixas : [
+    { ate: '', percentual: '' }, { ate: null, percentual: '' },
+  ])
+  const prefixo = 'regra-' + vendedor.id
+  function alterarFaixa(indice: number, valores: Partial<Faixa>) {
+    setFaixas((anteriores) => anteriores.map((f, i) => i === indice ? { ...f, ...valores } : f))
+  }
+  return <form className="mt-3 space-y-3" onSubmit={(e) => {
+    e.preventDefault()
+    salvar(tipo === 'faixas' ? { faixas } : { percentual })
+  }}>
+    <SelectPadrao id={prefixo} rotulo="Cálculo da comissão" valor={tipo} aoMudar={setTipo} disabled={ocupado}
+      opcoes={[{ value: 'percentual', label: 'Percentual fixo' }, { value: 'faixas', label: 'Faixas progressivas' }]} />
+    {tipo === 'percentual' ? <InputPadrao rotulo="Percentual (%)" id={prefixo + '-percentual'} required inputMode="decimal"
+      disabled={ocupado} value={percentual} onChange={(e) => setPercentual(e.target.value)} pattern="[0-9]{1,3}([,.][0-9]{1,4})?" />
+      : <>
+        <p className="text-sm text-muted-foreground">Cada parte da base líquida recebe o percentual da sua faixa.</p>
+        {faixas.map((faixa, i) => <fieldset className="grid items-end gap-2 rounded-md border p-3 sm:grid-cols-2" key={i}>
+          <legend className="px-1 text-sm">{faixa.ate === null ? 'Acima do último limite' : 'Faixa ' + (i + 1)}</legend>
+          {faixa.ate !== null && <InputPadrao rotulo="Vendas até (R$)" id={prefixo + '-limite-' + i} inputMode="decimal"
+            required disabled={ocupado} value={faixa.ate} onChange={(e) => alterarFaixa(i, { ate: e.target.value })}
+            pattern="[0-9]{1,14}([,.][0-9]{1,2})?" />}
+          <InputPadrao rotulo="Percentual (%)" id={prefixo + '-pct-' + i} inputMode="decimal" required disabled={ocupado}
+            value={faixa.percentual} onChange={(e) => alterarFaixa(i, { percentual: e.target.value })} pattern="[0-9]{1,3}([,.][0-9]{1,4})?" />
+          {faixa.ate !== null && faixas.length > 2 && <Button type="button" variant="outline" disabled={ocupado}
+            onClick={() => setFaixas((anteriores) => anteriores.filter((_, posicao) => posicao !== i))}>Remover faixa</Button>}
+        </fieldset>)}
+        <Button type="button" variant="outline" disabled={ocupado || faixas.length >= 12}
+          onClick={() => setFaixas((anteriores) => [...anteriores.slice(0, -1), { ate: '', percentual: '' }, anteriores.at(-1)!])}>
+          Adicionar faixa
+        </Button>
+      </>}
+    <Button type="submit" disabled={ocupado}>Salvar regra de comissão</Button>
+  </form>
+}
+
 export function RelatorioComissao() {
   const edita = usePermissao('comissao-vendas:edit')
   const [mes, setMes] = useState(() => hoje().slice(0, 7))
@@ -144,17 +187,16 @@ export function RelatorioComissao() {
   const [aviso, setAviso] = useState('')
   const bloqueio = useRef(false)
   const { dados, erro, setErro, atualizar } = useRelatorio<Comissao>('/relatorios/comissao?competencia=' + competencia)
-  async function salvar(e: FormEvent<HTMLFormElement>, vendedorId: string) {
-    e.preventDefault()
+  async function salvar(vendedorId: string, regra: RegraComissao) {
     if (bloqueio.current) return
     bloqueio.current = true
     setOcupado(true); setErro(''); setAviso('')
     try {
-      await clienteHttp.put('/relatorios/comissao/' + competencia, { vendedorId, percentual: new FormData(e.currentTarget).get('percentual') })
-      setAviso('Percentual da competência registrado.')
+      await clienteHttp.put('/relatorios/comissao/' + competencia, { vendedorId, ...regra })
+      setAviso('Regra da competência registrada.')
       atualizar()
     } catch (falha) {
-      setErro(extrairMensagemApi(falha, 'Não foi possível salvar o percentual.'))
+      setErro(extrairMensagemApi(falha, 'Não foi possível salvar a regra de comissão.'))
     } finally { setOcupado(false); bloqueio.current = false }
   }
   return <main className="min-w-0 space-y-4">
@@ -172,12 +214,11 @@ export function RelatorioComissao() {
       {!dados.vendedores.length && <p>Nenhum vendedor com movimento na competência.</p>}
       {dados.vendedores.map((v) => <CardPadrao key={v.id} titulo={v.nome}>
         <Resumo campos={[['Base de itens com comissão', moeda(v.base)], ['Devoluções', moeda(v.devolvido)],
-          ['Base líquida', moeda(v.liquido)], ['Comissão calculada', v.comissao === null ? 'Percentual pendente' : moeda(v.comissao)]]} />
-        {edita && <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => void salvar(e, v.id)}>
-          <InputPadrao rotulo="Percentual (%)" name="percentual" id={'percentual-' + v.id} required inputMode="decimal"
-            defaultValue={v.percentual ?? ''} pattern="[0-9]{1,3}([,.][0-9]{1,4})?" />
-          <Button type="submit" disabled={ocupado}>Salvar percentual</Button>
-        </form>}
+          ['Base líquida', moeda(v.liquido)], ['Comissão calculada', v.comissao === null ? 'Regra pendente' : moeda(v.comissao)]]} />
+        {!edita && v.faixas.length > 0 && <ul className="mt-2 text-sm">{v.faixas.map((f, i) => <li key={i}>
+          {f.ate === null ? 'Acima do último limite' : 'Até ' + moeda(f.ate)} · {f.percentual}%
+        </li>)}</ul>}
+        {edita && <EditarRegraComissao key={competencia + ':' + v.id} vendedor={v} ocupado={ocupado} salvar={(regra) => void salvar(v.id, regra)} />}
       </CardPadrao>)}
     </>}
   </main>
