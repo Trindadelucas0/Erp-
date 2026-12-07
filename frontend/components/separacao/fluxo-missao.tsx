@@ -21,6 +21,7 @@ type Detalhe = {
   contagem?: { produtoId: string; produto: string; quantidade: string }[]
 }
 type Fila = { vendas: Venda[]; total: number; tamanho: number }
+type Convocacao = { id: string; venceEm: string; venda: { id: string; numero: number } }
 type Corpo = { acao: string; itemId?: string; codigo?: string; quantidade?: string; motivo?: string; area?: string; volumes?: number }
 export const estadosMissao: Record<string, string> = {
   disponivel: 'Disponível', separando: 'Em separação', pausada: 'Pausada', falta: 'Falta registrada',
@@ -95,6 +96,8 @@ function Conteudo({ contexto }: { contexto: Contexto }) {
   const [revisao, setRevisao] = useState(0)
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [disponivel, setDisponivel] = useState(false)
+  const [convocacao, setConvocacao] = useState<Convocacao | null>(null)
   const [motivo, setMotivo] = useState<{ acao: 'pausar' | 'falta' | 'reabrir'; itemId?: string }>()
   const envio = useRef(false)
   const leituraPendente = useRef<{ corpo: string; operacaoId: string } | null>(null)
@@ -118,11 +121,49 @@ function Conteudo({ contexto }: { contexto: Contexto }) {
     return () => controle.abort()
   }, [base, id, revisao])
 
+  useEffect(() => {
+    if (!disponivel || conferencia || id) return
+    const controle = new AbortController()
+    let timer: ReturnType<typeof setTimeout>
+    async function consultar() {
+      try {
+        const { data } = await clienteHttp.post<{ convocacao: Convocacao | null }>(
+          base + '/convocacoes', {}, { signal: controle.signal },
+        )
+        if (!controle.signal.aborted && !envio.current) setConvocacao(data.convocacao)
+      } catch (falha) {
+        if (!controle.signal.aborted) setErro(extrairMensagemApi(falha, 'Não foi possível consultar a próxima missão.'))
+      } finally {
+        if (!controle.signal.aborted) timer = setTimeout(() => void consultar(), 10000)
+      }
+    }
+    void consultar()
+    return () => { controle.abort(); clearTimeout(timer) }
+  }, [disponivel, conferencia, base, id])
+
   function selecionar(venda?: Venda) {
     setAberta(venda)
     setDetalhe(undefined)
     setMotivo(undefined)
     leituraPendente.current = null
+  }
+
+  async function responder(aceitar: boolean) {
+    if (envio.current || !convocacao) return
+    envio.current = true
+    setOcupado(true)
+    setErro('')
+    try {
+      const { data } = await clienteHttp.post<Convocacao['venda']>(base + '/convocacoes/' + convocacao.id, { aceitar })
+      setConvocacao(null)
+      if (aceitar) selecionar({ ...data, status: 'separando', minha: true })
+      setRevisao((r) => r + 1)
+    } catch (falha) {
+      setErro(extrairMensagemApi(falha, 'Não foi possível responder à convocação.'))
+    } finally {
+      envio.current = false
+      setOcupado(false)
+    }
   }
 
   async function executar(corpo: Corpo, venda = aberta): Promise<boolean> {
@@ -160,8 +201,20 @@ function Conteudo({ contexto }: { contexto: Contexto }) {
     {erro && <p role="alert" className="break-words text-destructive">{erro}</p>}
     <div className="flex flex-wrap gap-2">
       <Button variant="outline" disabled={ocupado} onClick={() => { setErro(''); setRevisao((r) => r + 1) }}>Atualizar</Button>
+      {!conferencia && !aberta && <Button type="button" variant="outline" disabled={ocupado}
+        aria-pressed={disponivel} onClick={() => { setErro(''); setDisponivel((v) => !v) }}>
+        {disponivel ? 'Pausar convocação' : 'Receber convocação'}
+      </Button>}
       {aberta && <Button variant="outline" disabled={ocupado} onClick={() => selecionar()}>Voltar à fila</Button>}
     </div>
+    {!conferencia && !aberta && convocacao && <CardPadrao titulo="Convocação de separação">
+      <p>Venda {convocacao.venda.numero} · responda até {new Date(convocacao.venceEm).toLocaleTimeString('pt-BR')}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button type="button" disabled={ocupado} onClick={() => void responder(true)}>Aceitar missão</Button>
+        <Button type="button" variant="outline" disabled={ocupado} onClick={() => void responder(false)}>Recusar missão</Button>
+      </div>
+    </CardPadrao>}
+    {!conferencia && !aberta && disponivel && !convocacao && <p role="status">Buscando missão disponível…</p>}
     {!aberta && <CardPadrao titulo={conferencia ? 'Fila de conferência' : 'Fila de separação'}>
       {!fila && <p role="status">Carregando fila…</p>}
       {fila?.vendas.length === 0 && <p>Nenhum pedido nesta fila.</p>}

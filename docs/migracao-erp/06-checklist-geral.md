@@ -51,3 +51,5 @@ MIG-001: a restauração de uma cópia do ERP local em `erp_main2` foi concluíd
 **MIG-005F.** Turno e divisão em até três meios (dinheiro, Pix e cartões), títulos e separação na transação. Paridade do crédito do cliente e emissão de boleto seguem na MIG-005.
 
 **MIG-010D.** Faixas progressivas por vendedor e competência disponíveis. As regras fixas permanecem compatíveis.
+
+**MIG-005G.** Convocação de uma venda por oferta com aceite, recusa e expiração. Formação de lotes e leitura por embalagem continuam na MIG-005.

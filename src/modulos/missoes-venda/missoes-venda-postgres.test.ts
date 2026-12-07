@@ -60,6 +60,7 @@ it.skipIf(!executar)('separa por endereço, confere às cegas e baixa estoque um
       } })
       return db.vendaCaixa.create({ data: {
         companyId, numero, clienteNome: 'Cliente teste', orcamentoId: orcamento.id,
+        pagaEm: new Date(Date.UTC(2026, 0, numero)),
         itens: { create: { produtoId: produto.id, quantidade: 6 } },
         requisicoes: { create: { companyId, numero, produtoId: produto.id,
           quantidade: 6, prioridade: 3, tipoOperacao: 'separacao', status: 'disponivel' } },
@@ -81,11 +82,34 @@ it.skipIf(!executar)('separa por endereço, confere às cegas e baixa estoque um
     expect(await status(url, separador, { acao: 'assumir' }, outra)).toBe(404)
     const fila = await solicitar('/missoes-wms/missao', separador)
     expect(fila.json()).toMatchObject({ total: 2 })
+    const chamar = '/missoes-wms/missao/convocacoes'
+    expect(await status(chamar, semPermissao, {})).toBe(403)
+    expect((await solicitar(chamar, separador, {}, outra)).json().convocacao).toBeNull()
+    const ofertas = await Promise.all([solicitar(chamar, separador, {}), solicitar(chamar, separador, {})])
+    const oferta = ofertas[0].json().convocacao
+    expect(ofertas[1].json().convocacao).toEqual(oferta)
+    expect(oferta.venda.id).toBe(primeiro.id)
+    expect(await status(url, conferente, { acao: 'assumir' })).toBe(409)
+    const outraOferta = (await solicitar(chamar, conferente, {})).json().convocacao
+    expect(outraOferta.venda.id).toBe(segundo.id)
+    expect(await status(chamar + '/' + oferta.id, conferente, { aceitar: true })).toBe(404)
+    expect(await status(chamar + '/' + oferta.id, separador, { aceitar: true }, outra)).toBe(404)
+    expect(await status(chamar + '/' + outraOferta.id, conferente, { aceitar: false })).toBe(200)
+    expect((await solicitar(chamar, conferente, {})).json().convocacao).toBeNull()
+    await db.convocacaoMissaoVenda.update({ where: { id: outraOferta.id }, data: { encerradaEm: new Date(Date.now() - 180000) } })
+    const venceu = (await solicitar(chamar, conferente, {})).json().convocacao
+    expect(venceu.venda.id).toBe(segundo.id)
+    await db.convocacaoMissaoVenda.update({ where: { id: venceu.id }, data: {
+      criadaEm: new Date(Date.now() - 50000), venceEm: new Date(Date.now() - 1000),
+    } })
+    expect(await status(chamar + '/' + venceu.id, conferente, { aceitar: true })).toBe(409)
+    expect((await solicitar(chamar, conferente, {})).json().convocacao).toBeNull()
+    expect((await db.convocacaoMissaoVenda.findUniqueOrThrow({ where: { id: venceu.id } })).estado).toBe('expirada')
     const disputas = await Promise.all([
-      status(url, separador, { acao: 'assumir' }),
-      status(url, separador, { acao: 'assumir' }),
+      status(chamar + '/' + oferta.id, separador, { aceitar: true }),
+      status(chamar + '/' + oferta.id, separador, { aceitar: true }),
     ])
-    expect(disputas).toEqual([204, 204])
+    expect(disputas).toEqual([200, 200])
     expect(await status('/missoes-wms/missao/' + segundo.id, conferente, { acao: 'assumir' })).toBe(409)
     expect(await status(url, conferente)).toBe(403)
     expect(await status(retirar, conferente, {})).toBe(409)
@@ -137,6 +161,7 @@ it.skipIf(!executar)('separa por endereço, confere às cegas e baixa estoque um
   } finally {
     await app.close()
     const filtro = { companyId: { in: empresas } }
+    await db.convocacaoMissaoVenda.deleteMany({ where: filtro })
     await db.missaoVenda.deleteMany({ where: filtro })
     await db.vendaCaixa.deleteMany({ where: filtro })
     await db.pedidoVenda.deleteMany({ where: filtro })
@@ -145,4 +170,4 @@ it.skipIf(!executar)('separa por endereço, confere às cegas e baixa estoque um
     await db.company.deleteMany({ where: { id: { in: empresas } } })
     await db.$disconnect()
   }
-}, 30_000)
+}, 60_000)

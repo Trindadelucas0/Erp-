@@ -2,6 +2,10 @@
 
 Atualizado em 07/12/2026.
 
+- A instalação limpa no esquema isolado de `erp_main2_test` confirmou as 136 migrations. A conferência do ambiente de testes encontrou zero empresas configuradas para emissão Focus em homologação.
+
+- MIG-005G: convocação por pedido no coletor para separadores disponíveis, com oferta exclusiva, aceite, recusa e expiração persistidos. Lotes de pedidos, leitura por embalagem e paridade dos indicadores seguem pendentes.
+
 - MIG-010D: faixas progressivas por vendedor e competência no PostgreSQL, preservando regras de percentual fixo existentes. Condições por produto e vínculo com folha seguem pendentes.
 
 - MIG-005F: turno, dinheiro, Pix e cartão no Caixa. O recebimento usa PostgreSQL para venda, partes, financeiro e separação, com reenvio idempotente. Crédito do cliente, emissão de boleto e formas múltiplas no documento fiscal seguem pendentes.

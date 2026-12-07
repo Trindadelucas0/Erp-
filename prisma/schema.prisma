@@ -2800,6 +2800,7 @@ model OrcamentoHistorico {
 
 /// Venda já paga no caixa. Não é pedido de venda e não guarda preço.
 model VendaCaixa {
+  convocacoesWms    ConvocacaoMissaoVenda[]
   pagamentos        PagamentoVendaCaixa[]
   operacaoCaixaId   String?
   operacaoCaixaHash String? @db.VarChar(64)
@@ -2876,6 +2877,22 @@ model PagamentoVendaCaixa {
   @@unique([companyId, vendaId, ordem])
   @@unique([companyId, contaReceberId])
   @@index([companyId, turnoId])
+}
+
+model ConvocacaoMissaoVenda {
+  id          String @id @default(uuid())
+  companyId   String
+  vendaId     String
+  venda       VendaCaixa @relation(fields: [companyId, vendaId], references: [companyId, id], onDelete: Restrict)
+  separadorId String
+  estado      String @db.VarChar(12)
+  criadaEm    DateTime @default(now())
+  venceEm     DateTime
+  encerradaEm DateTime?
+
+  @@index([companyId, separadorId, encerradaEm])
+  @@index([companyId, vendaId, estado])
+  @@index([companyId, estado, venceEm])
 }
 
 model MissaoVenda {
