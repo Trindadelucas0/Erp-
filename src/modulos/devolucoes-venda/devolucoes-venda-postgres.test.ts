@@ -94,11 +94,61 @@ it.skipIf(!executar)('recebe uma devolução uma vez e alinha financeiro, estoqu
     const posicao = await db.estoquePosicao.findFirstOrThrow({ where: { companyId, enderecoId: endereco.id, lote: 'L2' } })
     expect(posicao.quantidade.toNumber()).toBe(2)
     expect(await db.estoqueMovimento.count({ where: { companyId, dimensao: 'fisico', origem: 'devolucao_venda' } })).toBe(1)
+
+    const mista = await db.orcamento.create({ data: {
+      companyId, data, numero: 'O-2', clienteNome: 'Cliente teste', cnpj: cpf,
+      pedidoVenda: { create: { companyId, data, numero: 'P-2', clienteNome: 'Cliente teste', total: 40,
+        itens: { create: { produtoId: produto.id, descricao: 'Item teste', codigo: 'SKU-1', quantidade: 2, total: 40, precoUnitario: 20 } },
+      } },
+    }, include: { pedidoVenda: { include: { itens: true } } } })
+    const vendaMista = await db.vendaCaixa.create({ data: {
+      companyId, numero: 2, clienteNome: 'Cliente teste', orcamentoId: mista.id, formaPagamento: 'credito_cliente+pix',
+      expedicao: { create: { saiuEm: data } },
+    } })
+    for (const [ordem, forma, valor] of [[0, 'credito_cliente', 16], [1, 'pix', 24]] as const) {
+      const recebivel = await db.contaReceber.create({ data: { companyId, codigo: 'AR-' + ordem, tipo: 'duplicata', valorTotal: valor } })
+      const parte = await db.pagamentoVendaCaixa.create({ data: {
+        companyId, vendaId: vendaMista.id, ordem, forma, valor, contaReceberId: recebivel.id,
+      } })
+      if (forma === 'credito_cliente') await db.creditoClienteUso.create({ data: { companyId, pagamentoId: parte.id, tituloId: conta.id, valor } })
+    }
+    await db.contaPagar.update({ where: { id: conta.id }, data: { status: 'parcial' } })
+    await db.contaPagarParcela.update({ where: { id: conta.parcelas[0].id }, data: { status: 'parcial', valorPago: 16 } })
+
+    const pendentes = []
+    for (let vez = 0; vez < 2; vez++) {
+      const solicitada = await request('/', vendedor, { vendaId: vendaMista.id, motivo: 'Devolução parcial', operacaoId: randomUUID(),
+        itens: [{ pedidoItemId: mista.pedidoVenda!.itens[0].id, quantidade: '1' }] })
+      expect(solicitada.statusCode).toBe(201)
+      const caminho = '/conferencia/' + solicitada.json().id
+      const itemId = (await request(caminho, conferente)).json().itens[0].id
+      expect((await request(caminho + '/restituicao', vendedor)).statusCode).toBe(403)
+      expect((await request(caminho + '/restituicao', conferente, undefined, outra)).statusCode).toBe(404)
+      expect((await request(caminho + '/restituicao', conferente)).json()).toEqual({ usaCreditoDaVenda: true, credito: '8', financeiro: '12' })
+      expect((await request(caminho + '/bipar', conferente, { itemId, codigo: 'SKU-1', quantidade: '1', operacaoId: randomUUID() })).statusCode).toBe(204)
+      expect((await request(caminho + '/qualidade', conferente, {
+        itemId, condicao: 'avariada', destinoCodigo: endereco.codigoCompleto, lote: 'L2', foto,
+      })).statusCode).toBe(204)
+      pendentes.push({ caminho: caminho + '/receber', corpo: { operacaoId: randomUUID(), planoFinanceiroId: plano.id, vencimento: receber.vencimento, creditoConferido: '8' } })
+    }
+    expect((await request(pendentes[0].caminho, conferente, { ...pendentes[0].corpo, creditoConferido: '16' })).statusCode).toBe(409)
+    const finalizadas = await Promise.all(pendentes.map(({ caminho, corpo }) => request(caminho, conferente, corpo)))
+    expect(finalizadas.map((r) => r.statusCode)).toEqual([200, 200])
+    const repetida = await request(pendentes[0].caminho, conferente, pendentes[0].corpo)
+    expect(repetida.json()).toEqual(finalizadas[0].json())
+    expect((await db.contaPagarParcela.findUniqueOrThrow({ where: { id: conta.parcelas[0].id } })).valorPago.toNumber()).toBe(0)
+    expect(await db.creditoClienteRestituicao.count({ where: { companyId, tituloId: conta.id } })).toBe(2)
+    const titulos = await db.contaPagar.findMany({ where: { companyId, tipo: 'duplicata' } })
+    expect(titulos.map((titulo) => titulo.valorTotal.toNumber())).toEqual([12, 12])
   } finally {
     await app.close()
     const filtro = { companyId: { in: empresas } }
     const itens = await db.devolucaoVendaItem.findMany({ where: filtro, select: { companyId: true, devolucaoId: true, fotoId: true } })
     for (const item of itens) if (item.fotoId) await removerFotoDevolucao({ ...item, fotoId: item.fotoId })
+    await db.creditoClienteRestituicao.deleteMany({ where: filtro })
+    await db.creditoClienteUso.deleteMany({ where: filtro })
+    await db.pagamentoVendaCaixa.deleteMany({ where: filtro })
+    await db.contaReceber.deleteMany({ where: filtro })
     await db.devolucaoVenda.deleteMany({ where: filtro })
     await db.contaPagar.deleteMany({ where: filtro })
     await db.vendaCaixa.deleteMany({ where: filtro })
