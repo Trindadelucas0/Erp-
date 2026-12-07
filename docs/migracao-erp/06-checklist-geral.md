@@ -61,3 +61,5 @@ MIG-001: a restauração de uma cópia do ERP local em `erp_main2` foi concluíd
 **MIG-006B.** A devolução pode conceder crédito para a compra seguinte, com saldo e compensação no PostgreSQL.
 
 **MIG-005I.** Lote iniciado pelo operador, com reserva atômica e caixa numerada por pedido.
+
+**MIG-008I.** Geração de rascunho mensal regular para revisão, com tabelas fiscais de 2026. As regras de casos especiais seguem pendentes.

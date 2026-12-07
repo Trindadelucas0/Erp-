@@ -1,6 +1,6 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.50.8 — Contracheques
+**Versão do sistema:** 1.50.9 — Contracheques
 **Última atualização:** 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução)
 
 ## 1. Modo correção de bug
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.50.9 — Contracheques (07/12/2026).** Geração de rascunho mensal para vínculo integral e ponto regular, com salário, descontos de 2026 e vale-transporte.
 - **1.50.8 — Contracheques (07/12/2026).** Minha missão separa de dois a cinco pedidos no mesmo lote, com caixa identificada por pedido.
 - **1.50.7 — Contracheques (07/12/2026).** A devolução pode gerar crédito para próxima compra e o Caixa compensa esse saldo no recebimento.
 - **1.50.6 — Contracheques (07/12/2026).** Minha missão e Conferência leem o código de barras da embalagem e calculam a quantidade em unidades.
@@ -114,6 +115,8 @@ flowchart LR
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
 
 ### 3.8 Mapa comercial
+
+**Contracheque mensal:** informe os dados de pagamento, gere o rascunho com salário e descontos, revise os lançamentos e libere ao funcionário.
 
 **Separação em lote:** selecione pedidos disponíveis, inicie o lote e use a caixa mostrada em cada pedido. Envie cada caixa para conferência.
 
@@ -387,6 +390,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+- Em **Pessoas → Contracheques**, selecione o funcionário e o mês encerrado. Informe **Data de pagamento**, **Dependentes para IRRF** e **Remuneração variável conferida**. Clique **Gerar rascunho**, confira os valores e libere somente após a revisão.
+
 - Em **Minha missão**, selecione de dois a cinco pedidos disponíveis e clique em **Iniciar lote**. Abra cada pedido e use a caixa indicada. A conferência e a expedição continuam por pedido.
 
 - Em **Confirmar devolução**, com os itens conferidos, escolha **Crédito para próxima compra** no destino da restituição. Em **Receber pagamento**, escolha **Crédito do cliente** para usar parte ou todo o saldo disponível no orçamento do mesmo cliente.
@@ -458,7 +463,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.50.8 — Contracheques |
+| Versão do sistema  | 1.50.9 — Contracheques |
 | Última atualização | 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -752,8 +757,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.50.6 | Contracheques | Leitura de embalagens na separação e na conferência. | `/separacao/missao`, `/separacao/conferencia` |
 | 1.50.7 | Contracheques | Crédito de devolução usado no Caixa. | `/confirmar-devolucao`, `/receber-pagamento` |
 | 1.50.8 | Contracheques | Separação em lote com uma caixa por pedido. | `/separacao/missao` |
+| 1.50.9 | Contracheques | Cálculo de rascunho mensal para revisão do RH. | `/pessoas/contra-cheques` |
 
-**Versão vigente:** 1.50.8 — Contracheques.
+**Versão vigente:** 1.50.9 — Contracheques.
 
 ### Endereços em desenvolvimento local
 
@@ -5501,7 +5507,7 @@ As consultas usam a empresa ativa validada na sessão. As permissões são indep
 | Contracheques | Liberar contracheque | Exige permissão de aprovação e confirma a revisão exibida. Cada liberação tem um registro de auditoria. | `POST /folha-rh/contracheques/:id/liberar` |
 | Meus contracheques | Competência, Imprimir | Consulta o documento liberado do próprio vínculo para a empresa da sessão. | `GET /folha-rh/meus-contracheques` |
 
-O RH lança os valores já conferidos. Geração automática de folha, regras de adicionais e tributos, integração de ponto, benefícios e comissões, e reabertura formal de documentos seguem pendentes.
+A geração de rascunho mensal usa salário vigente, ponto, vale-transporte aprovado e remuneração variável conferida. Aplica as tabelas de INSS e IRRF de 2026. Férias, ponto irregular, mês parcial, desligamento e adicional de risco exigem lançamento conferido pelo RH. A geração preserva rascunhos existentes e a liberação continua exigindo aprovação. Ver `POST /folha-rh/contracheques/gerar` e `src/modulos/folha-rh/gerar-previa-folha.ts`. Reabertura formal, cálculo automático dos casos especiais e vigências posteriores a 2026 seguem pendentes.
 
 ### 6.41 Caixa → Turno e pagamento dividido
 

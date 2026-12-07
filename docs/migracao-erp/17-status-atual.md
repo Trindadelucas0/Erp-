@@ -2,6 +2,9 @@
 
 Atualizado em 07/12/2026.
 
+- Contracheques tem geração assistida de rascunho para meses integrais com ponto regular, com salário vigente, INSS, IRRF e vale-transporte. Casos especiais exigem a rotina manual revisada.
+
+
 - Minha missão permite iniciar lote manual com dois a cinco pedidos e caixa própria. A composição automática da origem continua pendente.
 
 

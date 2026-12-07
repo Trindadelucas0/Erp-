@@ -6,6 +6,7 @@ import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
 import { middlewareDeAutenticacao } from '../../infraestrutura/autenticacao/middleware-de-autenticacao.js'
 import { middlewareDeAutorizacao } from '../../infraestrutura/autenticacao/middleware-de-autorizacao.js'
 import { middlewareEmpresaAtiva } from '../../infraestrutura/autenticacao/middleware-empresa-ativa.js'
+import { gerarPreviaFolha } from './gerar-previa-folha.js'
 
 const id = z.string().uuid()
 const competencia = z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/)
@@ -18,6 +19,14 @@ const rascunho = z.object({
   linhas: z.array(linha).min(1).max(80),
 }).strict()
 const publicar = z.object({ revisao: z.number().int().positive().max(2147483646) }).strict()
+const previa = z.object({
+  funcionarioId: id, competencia, dependentes: z.number().int().min(0).max(20),
+  pagamentoEm: z.string().regex(/^2026-\d{2}-\d{2}$/).refine((s) => {
+    const d = new Date(s + 'T00:00:00Z')
+    return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === s
+  }),
+  comissaoConferida: z.union([z.literal('0').transform(() => new Prisma.Decimal(0)), valor]),
+}).strict()
 const periodo = z.object({ competencia }).strict()
 const comLinhas = { linhas: { orderBy: { ordem: 'asc' as const } } }
 
@@ -36,7 +45,7 @@ function conflito() {
   return new ErroDaAplicacao('O contracheque mudou. Atualize a lista e confira os valores.', 409)
 }
 
-async function salvarRascunho(companyId: string, usuarioId: string, entrada: z.output<typeof rascunho>) {
+async function salvarRascunho(companyId: string, usuarioId: string, entrada: z.output<typeof rascunho>, referencia?: Prisma.InputJsonObject) {
   const { funcionarioId, competencia, linhas, revisao } = entrada
   const proventos = linhas.filter((l) => l.tipo === 'provento').reduce((s, l) => s.plus(l.valor), new Prisma.Decimal(0))
   const descontos = linhas.filter((l) => l.tipo === 'desconto').reduce((s, l) => s.plus(l.valor), new Prisma.Decimal(0))
@@ -68,8 +77,9 @@ async function salvarRascunho(companyId: string, usuarioId: string, entrada: z.o
     if (anterior) await tx.contrachequeRhLinha.deleteMany({ where: { companyId, contrachequeId: registro.id } })
     await tx.contrachequeRhLinha.createMany({ data: linhas.map((l, ordem) => ({ ...l, companyId, contrachequeId: registro.id, ordem })) })
     await tx.logDeAuditoria.create({ data: {
-      usuarioId, entidade: 'ContrachequeRh', entidadeId: registro.id, acao: anterior ? 'editar_rascunho' : 'criar_rascunho',
-      valoresDepois: { competencia, revisao: registro.revisao },
+      usuarioId, entidade: 'ContrachequeRh', entidadeId: registro.id,
+      acao: referencia ? 'gerar_rascunho' : anterior ? 'editar_rascunho' : 'criar_rascunho',
+      valoresDepois: { competencia, revisao: registro.revisao, ...(referencia ? { referencia } : {}) },
     } })
     return tx.contrachequeRh.findUniqueOrThrow({ where, include: comLinhas })
   }).catch((e: unknown) => {
@@ -129,6 +139,14 @@ export async function rotasFolhaRh(app: FastifyInstance) {
   })
   app.put('/contracheques', { ...acesso('folha-rh:edit'), bodyLimit: 65536 }, (req) =>
     salvarRascunho(empresa(req), req.idDoUsuario!, validar(rascunho, req.body)))
+  app.post('/contracheques/gerar', { ...acesso('folha-rh:edit'), bodyLimit: 2048 }, async (req) => {
+    const companyId = empresa(req)
+    const dados = validar(previa, req.body)
+    const { linhas, referencia } = await gerarPreviaFolha(companyId, dados)
+    return salvarRascunho(companyId, req.idDoUsuario!, {
+      funcionarioId: dados.funcionarioId, competencia: dados.competencia, linhas,
+    }, referencia)
+  })
   app.post('/contracheques/:id/liberar', { ...acesso('folha-rh:approve'), bodyLimit: 1024 }, async (req) => {
     const companyId = empresa(req)
     const chave = validar(z.object({ id }), req.params).id
