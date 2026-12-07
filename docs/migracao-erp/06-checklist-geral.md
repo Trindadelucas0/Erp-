@@ -71,3 +71,5 @@ MIG-001: a restauração de uma cópia do ERP local em `erp_main2` foi concluíd
 **MIG-008J.** A folha mensal gera rascunho para admissão parcial, faltas, horas extras, adicional de risco e férias com informações conferidas pelo RH. O rascunho de rescisão registra motivo, aviso, férias indenizadas e verbas proporcionais separadamente.
 
 **MIG-007C.** O contrato de transmissão do Focus foi testado localmente com timeout, consulta, reenvio, rejeição e autorização. A transmissão real depende de uma empresa de homologação ativa.
+
+**MIG-008K.** Permissões de Pessoas registradas pela migration 143. Teste de Cargos, Jornadas, Funcionários e Feriados cobre escrita autorizada, leitura restrita, isolamento entre empresas, cadastro em uso e persistência após reiniciar a API.

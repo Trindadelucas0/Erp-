@@ -110,8 +110,9 @@ export async function rotasJornadas(aplicacao: FastifyInstance) {
     try {
       await clientePrisma.jornada.delete({ where: { id } })
     } catch (erro) {
-      if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2003') {
-        throw new ErroDaAplicacao('Jornada vinculada a funcionário. Inative a jornada em vez de excluir.', 409)
+      if ((erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2003') ||
+          (erro instanceof Prisma.PrismaClientUnknownRequestError && erro.message.includes('code: "23001"'))) {
+        throw new ErroDaAplicacao('Jornada em uso. Inative a jornada para preservar os vínculos.', 409)
       }
       throw erro
     }

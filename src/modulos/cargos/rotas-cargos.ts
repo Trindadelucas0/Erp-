@@ -113,8 +113,9 @@ export async function rotasCargos(aplicacao: FastifyInstance) {
     try {
       await clientePrisma.cargo.delete({ where: { id } })
     } catch (erro) {
-      if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2003') {
-        throw new ErroDaAplicacao('Cargo vinculado a funcionário. Inative o cargo em vez de excluir.', 409)
+      if ((erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2003') ||
+          (erro instanceof Prisma.PrismaClientUnknownRequestError && erro.message.includes('code: "23001"'))) {
+        throw new ErroDaAplicacao('Cargo em uso. Inative o cargo para preservar os vínculos.', 409)
       }
       throw erro
     }

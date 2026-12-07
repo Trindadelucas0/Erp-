@@ -6,7 +6,8 @@ Build 1.50.12. Navegação no Chromium com autorização administrativa em empre
 - O teste registrou chamadas próprias em 80 rotas. A tabela indica o comportamento observado ao abrir cada rota, inclusive redirecionamentos esperados. Respostas 404 nas páginas públicas correspondem às credenciais deliberadamente inválidas.
 - A suíte PostgreSQL exercitou Caixa, devolução, WMS, entrega, retirada, estoque, folhas, benefícios, ponto, admissão, orçamento público, emissão, apuração e relatórios. Há provas separadas de concorrência e isolamento por empresa. A API foi reiniciada nos testes de devolução e contracheques para conferir a persistência.
 - As 142 migrations passaram na instalação limpa. A suíte com PostgreSQL teve 1.167 aprovações, o frontend teve 283 e a verificação de tipos passou.
-- Cada rota ainda precisa de roteiro individual para operações de gravação, permissões por perfil e leitura após reinício quando a própria suíte do módulo não cobre essas operações. A autorização real pelo Focus requer uma empresa emitente de homologação.
+- A rodada 1.50.13 acrescentou um teste de escrita por perfil para Cargos, Jornadas, Funcionários e Feriados. O teste confirmou bloqueio para perfil de leitura, proteção entre empresas, conflito ao excluir cadastro em uso e persistência após reiniciar o Fastify e reconectar o Prisma.
+- As operações de gravação e permissões fora dos cenários registrados ainda precisam de roteiro próprio. A autorização real pelo Focus requer uma empresa emitente de homologação.
 
 | Rota | Caminho final se houver redirecionamento | Fastify na navegação |
 |---|---|---|
