@@ -96,12 +96,35 @@ it.skipIf(!executar)('registra turno, recebimento dividido e financeiro uma úni
     expect(await db.contaReceberBaixa.count({ where: { companyId, contaEmpresaId: carteira.id } })).toBe(1)
     expect(await db.contaReceberBaixa.count({ where: { companyId, contaEmpresaId: banco.id } })).toBe(1)
     expect(await db.logDeAuditoria.count({ where: { entidadeId: resultado.venda.id, acao: 'receber_no_caixa' } })).toBe(1)
+
+    const cliente = await db.pessoa.create({ data: {
+      companyId, tipo: 'PF', nome: 'Cliente com crédito', cpf: '52998224725', papeis: { create: { papel: 'cliente' } },
+    } })
+    const credito = await db.contaPagar.create({ data: {
+      companyId, codigo: '1', pessoaId: cliente.id, origem: 'devolucao_venda', tipo: 'credito', valorTotal: 80,
+      parcelas: { create: { numeroParcela: 1, vencimento: new Date(), valor: 80 } },
+    } })
+    const pedidosCredito = await Promise.all(['ORC-2', 'ORC-3'].map((numero) => db.orcamento.create({ data: {
+      companyId, numero, data: new Date(), cnpj: cliente.cpf!, clienteNome: cliente.nome,
+      itens: { create: { codigo: '123', descricao: 'Insumo teste', quantidade: 1, precoUnitario: 50 } },
+    } })))
+    const baseCredito = '/orcamentos/' + pedidosCredito[0].id + '/credito'
+    expect((await req(baseCredito)).json().saldo).toBe('80')
+    expect((await req(baseCredito, undefined, operador, outra)).statusCode).toBe(404)
+    const usos = await Promise.all(pedidosCredito.map((p) => req('/orcamentos/' + p.id + '/caixa', {
+      planoId: plano.id, operacaoId: randomUUID(), pagamentos: [{ forma: 'credito_cliente', valor: '50' }],
+    })))
+    expect(usos.map((r) => r.statusCode).sort()).toEqual([200, 409])
+    expect((await req(baseCredito)).json().saldo).toBe('30')
+    expect((await db.creditoClienteUso.findFirstOrThrow({ where: { companyId, tituloId: credito.id } })).valor.toString()).toBe('50')
   } finally {
     await app.close()
     const filtro = { companyId: { in: empresas } }
+    await db.creditoClienteUso.deleteMany({ where: filtro })
     await db.pagamentoVendaCaixa.deleteMany({ where: filtro })
     await db.turnoCaixa.deleteMany({ where: filtro })
     await db.contaReceber.deleteMany({ where: filtro })
+    await db.contaPagar.deleteMany({ where: filtro })
     await db.requisicaoWms.deleteMany({ where: filtro })
     await db.vendaCaixa.deleteMany({ where: filtro })
     await db.orcamento.deleteMany({ where: filtro })
@@ -110,6 +133,7 @@ it.skipIf(!executar)('registra turno, recebimento dividido e financeiro uma úni
     await db.contaEmpresa.deleteMany({ where: filtro })
     await db.planoFinanceiro.deleteMany({ where: filtro })
     await db.produto.deleteMany({ where: filtro })
+    await db.pessoa.deleteMany({ where: filtro })
     await db.logDeAuditoria.deleteMany({ where: { usuarioId: { in: usuarios } } })
     await db.user.deleteMany({ where: { id: { in: usuarios } } })
     if (permissaoCriada) await db.permission.delete({ where: { id: permissaoCriada } })

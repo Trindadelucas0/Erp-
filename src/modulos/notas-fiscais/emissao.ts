@@ -46,7 +46,7 @@ const avulsoItem = z.object({
   fiscal: fiscalItem,
 }).strict()
 const formaPagamento = z.enum(['01', '03', '04', '15', '17', '20', '90'])
-const formasVenda: Record<string, string> = { dinheiro: '01', cartao_credito: '03', cartao_debito: '04', boleto: '15', pix: '17' }
+const formasVenda: Record<string, string> = { dinheiro: '01', cartao_credito: '03', cartao_debito: '04', boleto: '15', pix: '17', credito_cliente: '21' }
 
 export const notaEmissaoEsquema = z.discriminatedUnion('origem', [
   z.object({ origem: z.literal('pedido'), pedidoId: chave, destinatario, fiscais: z.array(fiscalItem).min(1).max(100),

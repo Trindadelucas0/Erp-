@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { CardPadrao } from '@/components/ui/card-padrao'
 import { InputPadrao } from '@/components/ui/input-padrao'
@@ -18,7 +18,10 @@ export type SituacaoCaixa = {
 }
 export type PagamentoConfirmado = { forma: string; valor: string; valorEntregue: string | null }
 const base = '/receber-pagamento'
-const formas = FORMAS_PAGAMENTO_UI.filter((opcao) => opcao.valor !== 'boleto')
+const formas = [
+  ...FORMAS_PAGAMENTO_UI.filter((opcao) => opcao.valor !== 'boleto'),
+  { valor: 'credito_cliente', rotulo: 'Crédito do cliente' },
+] as const
 const opcoesContas = (caixa: SituacaoCaixa, tipo: string) => caixa.contas.filter((c) => c.tipo === tipo).map((c) => ({ value: c.id, label: c.nome }))
 const valor = (texto: string) => /^\d{1,12}([,.]\d{1,2})?$/.test(texto.trim()) ? Number(texto.replace(',', '.')) : Number.NaN
 const centavos = (n: number) => Math.round(n * 100)
@@ -67,7 +70,7 @@ export function TurnoCaixaCard({ caixa, aoMudar }: { caixa: SituacaoCaixa; aoMud
   </CardPadrao>
 }
 
-type Forma = 'dinheiro' | 'pix' | 'cartao_credito' | 'cartao_debito'
+type Forma = 'dinheiro' | 'pix' | 'cartao_credito' | 'cartao_debito' | 'credito_cliente'
 type Parte = { chave: number; forma: Forma; valor: string; entregue: string; contaId: string; cartaoId: string; parcelas: string }
 const novaParte = (chave: number, forma: Forma, valor: string): Parte =>
   ({ chave, forma, valor, entregue: valor, contaId: '', cartaoId: '', parcelas: '' })
@@ -83,10 +86,20 @@ export function FormularioOperacaoCaixa({ caixa, orcamentoId, total, inicialment
   const [observacao, setObservacao] = useState('')
   const [erro, setErro] = useState('')
   const [gravando, setGravando] = useState(false)
+  const [saldoCredito, setSaldoCredito] = useState(0)
+  useEffect(() => {
+    const controle = new AbortController()
+    clienteHttp.get<{ saldo: string }>(base + '/orcamentos/' + orcamentoId + '/credito', { signal: controle.signal })
+      .then(({ data }) => { if (!controle.signal.aborted) setSaldoCredito(Number(data.saldo)) })
+      .catch((falha) => { if (!controle.signal.aborted) setErro(extrairMensagemApi(falha, 'Não foi possível consultar o crédito.')) })
+    return () => controle.abort()
+  }, [orcamentoId])
+  const opcoesFormas = formas.filter((f) => f.valor !== 'credito_cliente' || saldoCredito > 0)
   const usados = new Set(partes.map((p) => p.forma))
   const totalInformado = partes.reduce((s, p) => s + centavos(valor(p.valor)), 0)
   const pagamentos = partes.map((p) => {
     const comum = { forma: p.forma, valor: p.valor }
+    if (p.forma === 'credito_cliente') return comum
     if (p.forma === 'dinheiro') return { ...comum, valorEntregue: p.entregue }
     if (p.forma === 'pix') return { ...comum, contaId: p.contaId }
     if (p.forma === 'cartao_credito') return { ...comum, cartaoId: p.cartaoId, parcelas: Number(p.parcelas) }
@@ -94,6 +107,7 @@ export function FormularioOperacaoCaixa({ caixa, orcamentoId, total, inicialment
   })
   const pronto = planoId && totalInformado === centavos(total) && partes.every((p) => {
     if (!(valor(p.valor) > 0)) return false
+    if (p.forma === 'credito_cliente') return centavos(valor(p.valor)) <= centavos(saldoCredito)
     if (p.forma === 'dinheiro') return caixa.turno && valor(p.entregue) >= valor(p.valor)
     if (p.forma === 'pix') return p.contaId
     return p.cartaoId && (p.forma !== 'cartao_credito' || Number(p.parcelas) > 0)
@@ -130,7 +144,7 @@ export function FormularioOperacaoCaixa({ caixa, orcamentoId, total, inicialment
         <legend className="px-1 text-sm">{partes.length === 1 ? 'Pagamento' : 'Parte ' + (i + 1)}</legend>
         <SelectPadrao id={`forma-caixa-${p.chave}`} rotulo="Forma de pagamento" valor={p.forma} disabled={gravando}
           aoMudar={(forma) => mudar(p.chave, novaParte(p.chave, forma as Forma, p.valor))}
-          opcoes={formas.filter((f) => f.valor === p.forma || !usados.has(f.valor as Forma)).map((f) => ({ value: f.valor, label: f.rotulo }))} />
+          opcoes={opcoesFormas.filter((f) => f.valor === p.forma || !usados.has(f.valor as Forma)).map((f) => ({ value: f.valor, label: f.rotulo }))} />
         <InputPadrao id={`valor-caixa-${p.chave}`} rotulo="Valor da parte" value={p.valor} inputMode="decimal"
           onChange={(e) => mudar(p.chave, { valor: e.target.value })} disabled={gravando} required />
         {p.forma === 'dinheiro' && <>
@@ -142,6 +156,7 @@ export function FormularioOperacaoCaixa({ caixa, orcamentoId, total, inicialment
         </>}
         {p.forma === 'pix' && <SelectPadrao id={`conta-caixa-${p.chave}`} rotulo="Conta que recebeu o Pix" valor={p.contaId}
           aoMudar={(contaId) => mudar(p.chave, { contaId })} opcoes={opcoesContas(caixa, 'bancaria')} disabled={gravando} />}
+        {p.forma === 'credito_cliente' && <p className="self-end text-sm">Saldo disponível: {formatarMoeda(saldoCredito)}</p>}
         {(p.forma === 'cartao_credito' || p.forma === 'cartao_debito') && <SelectPadrao id={`cartao-caixa-${p.chave}`} rotulo="Cartão aprovado na maquininha"
           valor={p.cartaoId} aoMudar={(cartaoId) => mudar(p.chave, { cartaoId, parcelas: '' })}
           opcoes={cartoes.map((c) => ({ value: c.id, label: c.nomeExibicao }))} disabled={gravando} />}
@@ -156,7 +171,7 @@ export function FormularioOperacaoCaixa({ caixa, orcamentoId, total, inicialment
     {erro && <p className="text-destructive" role="alert">{erro}</p>}
     <div className="flex flex-wrap gap-2">
       <Button type="button" variant="outline" disabled={gravando || partes.length === 3} onClick={() => {
-        const forma = formas.find((f) => !usados.has(f.valor as Forma))
+        const forma = opcoesFormas.find((f) => !usados.has(f.valor as Forma))
         if (forma) setPartes((atuais) => [...atuais, novaParte(proximaChave.current++, forma.valor as Forma, '')])
       }}>Adicionar forma de pagamento</Button>
       <Button type="submit" disabled={gravando || !pronto}>{gravando ? 'Recebendo…' : 'Receber pagamento'}</Button>

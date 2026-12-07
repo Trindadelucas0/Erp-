@@ -1,6 +1,6 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.50.6 — Contracheques
+**Versão do sistema:** 1.50.7 — Contracheques
 **Última atualização:** 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução)
 
 ## 1. Modo correção de bug
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.50.7 — Contracheques (07/12/2026).** A devolução pode gerar crédito para próxima compra e o Caixa compensa esse saldo no recebimento.
 - **1.50.6 — Contracheques (07/12/2026).** Minha missão e Conferência leem o código de barras da embalagem e calculam a quantidade em unidades.
 - **1.50.5 — Contracheques (07/12/2026).** A NF-e do pedido usa os meios de pagamento do Caixa e registra o troco.
 - **1.50.4 — Contracheques (07/12/2026).** Minha missão apresenta ofertas ao separador disponível e registra aceite, recusa e vencimento.
@@ -112,6 +113,8 @@ flowchart LR
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
 
 ### 3.8 Mapa comercial
+
+**Crédito de devolução:** confirme a devolução, escolha crédito para próxima compra e use o saldo no Caixa do cliente. O ERP compensa dos créditos mais antigos primeiro.
 
 **Separação e conferência:** leia o produto ou a embalagem cadastrada. O ERP converte a leitura em unidades antes de atualizar a contagem.
 
@@ -381,6 +384,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+- Em **Confirmar devolução**, com os itens conferidos, escolha **Crédito para próxima compra** no destino da restituição. Em **Receber pagamento**, escolha **Crédito do cliente** para usar parte ou todo o saldo disponível no orçamento do mesmo cliente.
+
 - Em **Minha missão** ou **Conferência de separação**, leia o código da embalagem cadastrada em **Produtos** e informe a quantidade de embalagens. O ERP a converte em unidades. Uma embalagem de seis unidades lida uma vez registra seis unidades.
 
 - Em **Notas fiscais → Emissão**, escolha o pedido pago e confira **Pagamentos registrados no Caixa**. Se houver Pix, informe se foi estático ou dinâmico. Ao preparar o rascunho, o ERP confere o total fiscal, os pagamentos e o troco.
@@ -448,7 +453,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.50.6 — Contracheques |
+| Versão do sistema  | 1.50.7 — Contracheques |
 | Última atualização | 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -740,8 +745,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.50.4 | Contracheques | Convocação no coletor com resposta e histórico no PostgreSQL. | `/separacao/missao` |
 | 1.50.5 | Contracheques | NF-e de pedido com pagamento dividido e troco. | `/notas-fiscais/emissao` |
 | 1.50.6 | Contracheques | Leitura de embalagens na separação e na conferência. | `/separacao/missao`, `/separacao/conferencia` |
+| 1.50.7 | Contracheques | Crédito de devolução usado no Caixa. | `/confirmar-devolucao`, `/receber-pagamento` |
 
-**Versão vigente:** 1.50.6 — Contracheques.
+**Versão vigente:** 1.50.7 — Contracheques.
 
 ### Endereços em desenvolvimento local
 
@@ -5491,6 +5497,8 @@ O RH lança os valores já conferidos. Geração automática de folha, regras de
 
 ### 6.41 Caixa → Turno e pagamento dividido
 
+**Crédito do cliente:** o saldo vem de títulos de crédito de devolução do mesmo cliente e empresa. O Caixa consome do mais antigo para o mais novo, vincula cada compensação à parte de pagamento e grava tudo na transação da venda. A modalidade não gera movimento de caixa. A NF-e usa crédito em loja para essa parte. Consultar `GET /receber-pagamento/orcamentos/:id/credito` e `CreditoClienteUso`.
+
 | Ação | Regra | Onde olhar no código |
 |---|---|---|
 | Abrir turno | Um turno aberto por operador e empresa. Exige carteira ativa e guarda o valor inicial para conferência do troco. | `POST /receber-pagamento/caixa/turnos`, `TurnoCaixa` |
@@ -5498,7 +5506,7 @@ O RH lança os valores já conferidos. Geração automática de folha, regras de
 | Conferir cartão | O título em aberto registra o líquido após as taxas do cartão. Usa o prazo configurado para a primeira parcela e intervalos de 30 dias para as seguintes. | `src/modulos/vendas-caixa/recebimento-caixa.ts` |
 | Fechar turno | O operador confirma o valor contado. O ERP guarda a diferença e vincula as baixas em dinheiro à carteira escolhida. | `POST /receber-pagamento/caixa/turnos/:id/fechar` |
 
-Repetir a chave de pagamento com os mesmos dados devolve o resultado anterior. Um orçamento pago não pode gerar nova venda. O Pix é confirmado pelo operador após conferir a conta. O cartão exige a aprovação na maquininha. O boleto mantém seu fluxo anterior. Crédito do cliente e integração bancária de boleto ainda aguardam conclusão. A emissão com múltiplos meios segue a ficha §6.37.
+Repetir a chave de pagamento com os mesmos dados devolve o resultado anterior. Um orçamento pago não pode gerar nova venda. O Pix é confirmado pelo operador após conferir a conta. O cartão exige a aprovação na maquininha. O boleto mantém seu fluxo anterior. A integração bancária de boleto ainda aguarda conclusão. Crédito de devolução é compensado no Caixa, sem baixa em dinheiro ou banco. A emissão com múltiplos meios segue a ficha §6.37.
 
 ## 7. Regras de negócio consolidadas
 

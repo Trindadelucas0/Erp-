@@ -499,6 +499,7 @@ model ContaPagarCodigoSeq {
 }
 
 model ContaPagar {
+  usosCreditoCliente CreditoClienteUso[]
   devolucaoVenda      DevolucaoVenda?
   id                 String                   @id @default(uuid())
   companyId          String
@@ -2873,6 +2874,7 @@ model TurnoCaixa {
 }
 
 model PagamentoVendaCaixa {
+  usosCreditoCliente CreditoClienteUso[]
   id                String @id @default(uuid())
   companyId         String
   vendaId           String
@@ -2889,8 +2891,21 @@ model PagamentoVendaCaixa {
   contaReceber      ContaReceber @relation(fields: [companyId, contaReceberId], references: [companyId, id], onDelete: Restrict)
 
   @@unique([companyId, vendaId, ordem])
+  @@unique([companyId, id])
   @@unique([companyId, contaReceberId])
   @@index([companyId, turnoId])
+}
+
+model CreditoClienteUso {
+  companyId   String
+  pagamentoId String
+  pagamento   PagamentoVendaCaixa @relation(fields: [companyId, pagamentoId], references: [companyId, id], onDelete: Restrict)
+  tituloId    String
+  titulo      ContaPagar @relation(fields: [companyId, tituloId], references: [companyId, id], onDelete: Restrict)
+  valor       Decimal @db.Decimal(18, 2)
+
+  @@id([companyId, pagamentoId, tituloId])
+  @@index([companyId, tituloId])
 }
 
 model ConvocacaoMissaoVenda {

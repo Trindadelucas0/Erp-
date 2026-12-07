@@ -2,6 +2,8 @@
 
 Atualizado em 07/12/2026.
 
+- Crédito de devolução disponível no Caixa para o mesmo cliente e empresa, com compensação e histórico relacional. Integração bancária de boleto e devolução de venda paga com crédito seguem pendentes.
+
 - Separação e conferência convertem códigos de embalagem master em unidades pelo cadastro da empresa. O agrupamento de vários pedidos em uma missão segue pendente.
 
 - A NF-e de pedido usa os meios do Caixa, o troco e a confirmação do tipo de Pix. A prova com transmissão real depende de configuração Focus de homologação.

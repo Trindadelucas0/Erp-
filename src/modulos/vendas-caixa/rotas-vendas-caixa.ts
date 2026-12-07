@@ -11,7 +11,7 @@ import {
   esquemaReceberOrcamento,
 } from './esquema-vendas-caixa.js'
 import { servicoDeVendasCaixa } from './servico-vendas-caixa.js'
-import { abrirTurno, abrirTurnoSchema, consultarCaixa, fecharTurno, fecharTurnoSchema, receberCaixaSchema, receberNoCaixa } from './recebimento-caixa.js'
+import { abrirTurno, abrirTurnoSchema, consultarCaixa, consultarCreditoCaixa, fecharTurno, fecharTurnoSchema, receberCaixaSchema, receberNoCaixa } from './recebimento-caixa.js'
 
 function companyIdDaSessao(requisicao: FastifyRequest): string {
   const companyId = requisicao.empresaAtivaId
@@ -155,6 +155,10 @@ export async function rotasDeVendasCaixa(aplicacao: FastifyInstance): Promise<vo
     const dados = receberCaixaSchema.safeParse(req.body)
     if (!dados.success) throw new ErroDaAplicacao('Confira o plano de receita e as partes do pagamento.', 400)
     return receberNoCaixa(identidade(req), idOrcamentoDaUrl(req), dados.data)
+  })
+  aplicacao.get('/orcamentos/:id/credito', operarCaixa, (req, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    return consultarCreditoCaixa(companyIdDaSessao(req), idOrcamentoDaUrl(req))
   })
   aplicacao.get('/', { preHandler: [...auth, middlewareDeAutorizacao('vendas:view')] }, listar)
   aplicacao.get(

@@ -153,6 +153,7 @@ export function FluxoDevolucao({ logistica }: { logistica: boolean }) {
   const [cancelar, setCancelar] = useState(false)
   const [planos, setPlanos] = useState<{ id: string; nome: string }[]>([])
   const [plano, setPlano] = useState('')
+  const [restituicao, setRestituicao] = useState('reembolso')
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [ocupado, setOcupado] = useState(false)
@@ -210,7 +211,7 @@ export function FluxoDevolucao({ logistica }: { logistica: boolean }) {
   }
 
   function abrir(id: string) {
-    setId(id); setDetalhe(undefined); setCancelar(false); setPlano(''); setErro(''); setNovo(false)
+    setId(id); setDetalhe(undefined); setCancelar(false); setPlano(''); setRestituicao('reembolso'); setErro(''); setNovo(false)
   }
 
   async function baixarFoto(item: Item) {
@@ -272,12 +273,16 @@ export function FluxoDevolucao({ logistica }: { logistica: boolean }) {
       {logistica && aprova && detalhe.status === 'solicitada' && detalhe.itens.every((i) => i.condicao && i.temFoto) && <form
         className="flex flex-wrap items-end gap-3" onSubmit={(e) => {
           e.preventDefault()
-          void executar('/conferencia/' + id + '/receber', { planoFinanceiroId: plano, vencimento: new FormData(e.currentTarget).get('vencimento') },
+          void executar('/conferencia/' + id + '/receber', { planoFinanceiroId: plano, vencimento: new FormData(e.currentTarget).get('vencimento'),
+            ...(restituicao === 'credito' ? { restituicao } : {}),
+          },
             'Recebimento registrado.', true)
         }}>
         <SelectPadrao rotulo="Plano financeiro de despesa" obrigatorio valor={plano} aoMudar={setPlano}
           opcoes={planos.map((p) => ({ label: p.nome, value: p.id }))} />
-        <InputPadrao rotulo="Vencimento do reembolso" name="vencimento" type="date" min={hojeLocal()} required />
+        <SelectPadrao rotulo="Destino da restituição" valor={restituicao} aoMudar={setRestituicao}
+          opcoes={[{ value: 'reembolso', label: 'Reembolso' }, { value: 'credito', label: 'Crédito para próxima compra' }]} />
+        <InputPadrao rotulo="Vencimento da restituição" name="vencimento" type="date" min={hojeLocal()} required />
         <Button type="submit" disabled={ocupado || !plano}>Confirmar recebimento</Button>
       </form>}
     </CardPadrao>}

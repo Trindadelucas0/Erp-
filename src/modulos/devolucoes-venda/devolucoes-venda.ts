@@ -31,6 +31,7 @@ export const qualidadeEsquema = z.object({
   destinoCodigo: z.string().trim().min(1).max(120).nullable(), lote: z.string().trim().max(80).nullable(),
 }).strict()
 export const receberEsquema = z.object({
+  restituicao: z.enum(['reembolso', 'credito']).optional(),
   operacaoId: id, planoFinanceiroId: id, vencimento: z.string().regex(/^20\d{2}-\d{2}-\d{2}$/)
     .refine((v) => Number.isFinite(dia(v).getTime()) && dia(v).toISOString().slice(0, 10) === v),
 }).strict()
@@ -348,7 +349,8 @@ export async function confirmarDevolucao(autor: AutorDevolucao, id: string, entr
       const referencia = ('Devolução do pedido ' + pedido.numero).slice(0, 60)
       const codigoTitulo = await alocarProximoCodigo(companyId, tx)
       const titulo = await tx.contaPagar.create({ data: {
-        companyId, codigo: codigoTitulo, tipo: 'duplicata', origem: 'devolucao_venda', pessoaId: cliente.id,
+        companyId, codigo: codigoTitulo, tipo: entrada.restituicao === 'credito' ? 'credito' : 'duplicata',
+        origem: 'devolucao_venda', pessoaId: cliente.id,
         planoFinanceiroId: plano.id, valorTotal: registro.valorTotal, dataEmissao: dia(hojeLocal()), numeroDocumento: referencia,
         parcelas: { create: { numeroParcela: 1, vencimento: dia(entrada.vencimento), valor: registro.valorTotal } },
       }, select: { id: true } })
