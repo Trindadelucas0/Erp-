@@ -1,6 +1,6 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.50.4 — Contracheques
+**Versão do sistema:** 1.50.5 — Contracheques
 **Última atualização:** 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução)
 
 ## 1. Modo correção de bug
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.50.5 — Contracheques (07/12/2026).** A NF-e do pedido usa os meios de pagamento do Caixa e registra o troco.
 - **1.50.4 — Contracheques (07/12/2026).** Minha missão apresenta ofertas ao separador disponível e registra aceite, recusa e vencimento.
 - **1.50.3 — Contracheques (07/12/2026).** Comissão aceita percentuais fixos ou faixas progressivas por vendedor e competência.
 - **1.50.2 — Contracheques (07/12/2026).** Receber pagamento registra turno, partes e títulos de dinheiro, Pix e cartão com separação em uma transação.
@@ -110,6 +111,8 @@ flowchart LR
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
 
 ### 3.8 Mapa comercial
+
+**NF-e de pedido pago:** escolha o pedido em **Emissão**, confira os meios registrados e o tipo do Pix, prepare o rascunho e transmita em homologação.
 
 ```mermaid
 flowchart LR
@@ -375,6 +378,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+- Em **Notas fiscais → Emissão**, escolha o pedido pago e confira **Pagamentos registrados no Caixa**. Se houver Pix, informe se foi estático ou dinâmico. Ao preparar o rascunho, o ERP confere o total fiscal, os pagamentos e o troco.
+
 - Em **Vendas → Receber pagamento**, abra o turno para receber dinheiro. Escolha a carteira da empresa e informe o valor inicial de troco.
 - Abra o orçamento, escolha o **Plano de receita** e informe uma ou até três formas distintas. Em dinheiro, informe o valor entregue. Em Pix, selecione a conta em que o valor foi recebido. Em cartão, selecione o cadastro que corresponde à transação aprovada na maquininha.
 - Clique em **Receber pagamento** quando a soma coincidir com o orçamento. Confira o comprovante e a ordem de separação. Ao fechar o turno, informe **Valor contado** para registrar a diferença e vincular as baixas em dinheiro à carteira.
@@ -438,7 +443,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.50.4 — Contracheques |
+| Versão do sistema  | 1.50.5 — Contracheques |
 | Última atualização | 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -728,8 +733,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.50.2 | Contracheques | Turno e recebimento em até três meios, com títulos e separação. | `/receber-pagamento` |
 | 1.50.3 | Contracheques | Faixas progressivas de comissão aplicadas à base líquida. | `/relatorios/comissao` |
 | 1.50.4 | Contracheques | Convocação no coletor com resposta e histórico no PostgreSQL. | `/separacao/missao` |
+| 1.50.5 | Contracheques | NF-e de pedido com pagamento dividido e troco. | `/notas-fiscais/emissao` |
 
-**Versão vigente:** 1.50.4 — Contracheques.
+**Versão vigente:** 1.50.5 — Contracheques.
 
 ### Endereços em desenvolvimento local
 
@@ -5431,6 +5437,8 @@ A gestão exige acesso à página e `beneficios-rh:view`, `beneficios-rh:edit` p
 
 ### 6.37 Notas fiscais → Emissão, Nota fiscal manual e Apuração
 
+**Pagamentos registrados no Caixa:** o rascunho copia os valores por meio e o troco do pedido. A diferença entre pagamentos e troco deve coincidir com o total da nota. Em Pix do Caixa, o operador confirma se foi estático ou dinâmico. Os valores ficam no rascunho e seguem para o Focus em homologação. Ver `src/modulos/notas-fiscais/emissao.ts` e `transmissao-focus.ts`.
+
 **Emissão de NF-e.** A configuração do emitente usa os dados da empresa ativa e grava inscrição estadual, município e série de homologação. Para preparar o rascunho, o operador confere destinatário, CFOP ativo, CST e alíquotas por item. No pedido, quantidades, preços e forma de pagamento vêm dos registros existentes. O servidor rateia frete e calcula os totais dos tributos suportados. O fluxo cobre regime normal com as opções de CST mostradas. Operações com ST, DIFAL, desconto geral ou outras despesas no pedido exigem tratamento fiscal adicional. Cada rascunho tem referência única, a transmissão exige homologação e o sistema registra as tentativas para consulta. [Operações de NF-e na Focus](https://doc.focusnfe.com.br/docs/operacoes-disponiveis-na-api)
 
 **Nota fiscal manual.** **Importar XML** recebe o XML processado da NF-e modelo 55, verifica CNPJ de destino e correspondência da chave com o protocolo e abre a nota no fluxo existente. As validações de finalidade, CFOP e financeiro seguem §§7.4, 7.9 e 7.12. **Nova nota manual** prepara uma NF-e avulsa em homologação com os dados informados pelo fiscal.
@@ -5482,7 +5490,7 @@ O RH lança os valores já conferidos. Geração automática de folha, regras de
 | Conferir cartão | O título em aberto registra o líquido após as taxas do cartão. Usa o prazo configurado para a primeira parcela e intervalos de 30 dias para as seguintes. | `src/modulos/vendas-caixa/recebimento-caixa.ts` |
 | Fechar turno | O operador confirma o valor contado. O ERP guarda a diferença e vincula as baixas em dinheiro à carteira escolhida. | `POST /receber-pagamento/caixa/turnos/:id/fechar` |
 
-Repetir a chave de pagamento com os mesmos dados devolve o resultado anterior. Um orçamento pago não pode gerar nova venda. O Pix é confirmado pelo operador após conferir a conta. O cartão exige a aprovação na maquininha. O boleto mantém seu fluxo anterior. Emissão fiscal com múltiplos meios, crédito do cliente e integração bancária de boleto ainda aguardam conclusão.
+Repetir a chave de pagamento com os mesmos dados devolve o resultado anterior. Um orçamento pago não pode gerar nova venda. O Pix é confirmado pelo operador após conferir a conta. O cartão exige a aprovação na maquininha. O boleto mantém seu fluxo anterior. Crédito do cliente e integração bancária de boleto ainda aguardam conclusão. A emissão com múltiplos meios segue a ficha §6.37.
 
 ## 7. Regras de negócio consolidadas
 

@@ -45,11 +45,13 @@ const avulsoItem = z.object({
   quantidade: valor(4).refine((v) => v.gt(0)), preco: valor(4).refine((v) => v.gt(0)), desconto: reais,
   fiscal: fiscalItem,
 }).strict()
-const formaPagamento = z.enum(['01', '03', '04', '15', '17', '90'])
+const formaPagamento = z.enum(['01', '03', '04', '15', '17', '20', '90'])
 const formasVenda: Record<string, string> = { dinheiro: '01', cartao_credito: '03', cartao_debito: '04', boleto: '15', pix: '17' }
 
 export const notaEmissaoEsquema = z.discriminatedUnion('origem', [
-  z.object({ origem: z.literal('pedido'), pedidoId: chave, destinatario, fiscais: z.array(fiscalItem).min(1).max(100), operacaoId: chave }).strict(),
+  z.object({ origem: z.literal('pedido'), pedidoId: chave, destinatario, fiscais: z.array(fiscalItem).min(1).max(100),
+    tipoPix: z.enum(['17', '20']).optional(), operacaoId: chave,
+  }).strict(),
   z.object({
     origem: z.literal('avulsa'), tipo: z.enum(['entrada', 'saida']), natureza: texto(60), destinatario,
     frete: reais, formaPagamento, chaveReferenciada: z.string().regex(/^\d{44}$/).nullable(),
@@ -59,7 +61,8 @@ export const notaEmissaoEsquema = z.discriminatedUnion('origem', [
 type Entrada = z.output<typeof notaEmissaoEsquema>
 type Linha = z.output<typeof avulsoItem>
 
-const incluir = { itens: { orderBy: { ordem: 'asc' } }, tentativas: {
+const incluir = { pagamentos: { orderBy: { ordem: 'asc' }, select: { forma: true, valor: true } },
+  itens: { orderBy: { ordem: 'asc' } }, tentativas: {
   orderBy: { iniciadaEm: 'desc' }, take: 20, select: { iniciadaEm: true, encerradaEm: true, tipo: true, status: true, codigo: true, codigoHttp: true },
 } } satisfies Prisma.NotaFiscalEmissaoInclude
 
@@ -102,7 +105,14 @@ export async function obterPedidoFiscal(db: Db, companyId: string, id: string) {
     select: camposPedidoFiscal,
   })
   if (!pedido) throw new ErroDaAplicacao('Pedido pago não encontrado.', 404)
-  return pedido
+  const venda = await db.vendaCaixa.findFirst({
+    where: { companyId, status: 'paga', orcamento: { companyId, pedidoVenda: { is: { companyId, id } } } },
+    select: { formaPagamento: true, pagamentos: { where: { companyId },
+      orderBy: { ordem: 'asc' }, select: { forma: true, valor: true, valorEntregue: true },
+    } },
+  })
+  if (!venda) throw new ErroDaAplicacao('Pagamento do pedido não encontrado.', 404)
+  return { ...pedido, venda }
 }
 
 async function daVenda(tx: Db, companyId: string, entrada: Extract<Entrada, { origem: 'pedido' }>) {
@@ -112,12 +122,7 @@ async function daVenda(tx: Db, companyId: string, entrada: Extract<Entrada, { or
     throw conflitoFiscal('O pedido exige conferência fiscal de ST, despesas ou desconto geral antes de ser emitido por este fluxo.')
   }
   if (pedido.itens.length !== entrada.fiscais.length) throw conflitoFiscal('O pedido mudou. Consulte novamente os itens.')
-  const venda = await tx.vendaCaixa.findFirst({
-    where: { companyId, status: 'paga', orcamento: { companyId, pedidoVenda: { is: { companyId, id: pedido.id } } } },
-    select: { formaPagamento: true },
-  })
-  const pagamento = venda?.formaPagamento ? formasVenda[venda.formaPagamento] : undefined
-  if (!pagamento) throw conflitoFiscal('Forma de pagamento da venda indisponível para emissão.')
+  const { venda } = pedido
   const itens = pedido.itens.map((i, indice): Linha => {
     const ncm = i.produto?.ncm?.replace(/\D/g, '') ?? ''
     const origem = i.produto?.codigoOrigem ?? ''
@@ -131,7 +136,22 @@ async function daVenda(tx: Db, companyId: string, entrada: Extract<Entrada, { or
   })
   const total = itens.reduce((soma, i) => soma.plus(centavos(i.quantidade.mul(i.preco)).minus(i.desconto)), pedido.valorFrete)
   if (!total.eq(pedido.total)) throw conflitoFiscal('O total dos itens e do frete diverge do total do pedido.')
-  return { total, frete: pedido.valorFrete, itens, tipo: 'saida', natureza: 'Venda de mercadoria', formaPagamento: pagamento, chaveReferenciada: null }
+  let troco = zero
+  const pagamentos = venda.pagamentos.map((p) => {
+    const forma = p.forma === 'pix' ? entrada.tipoPix : formasVenda[p.forma]
+    if (!forma) throw conflitoFiscal(p.forma === 'pix' ? 'Informe se o Pix do caixa foi estático ou dinâmico.' : 'Meio de pagamento indisponível para emissão.')
+    const valor = p.forma === 'dinheiro' ? p.valorEntregue ?? p.valor : p.valor
+    troco = troco.plus(valor.minus(p.valor))
+    return { forma, valor }
+  })
+  const pagamentoPrincipal = pagamentos[0]?.forma ?? formasVenda[venda.formaPagamento ?? '']
+  if (!pagamentoPrincipal) throw conflitoFiscal('Forma de pagamento da venda indisponível para emissão.')
+  if (pagamentos.length && !pagamentos.reduce((soma, p) => soma.plus(p.valor), zero).minus(troco).eq(total)) {
+    throw conflitoFiscal('Os pagamentos registrados no caixa divergem do total fiscal do pedido.')
+  }
+  return { total, frete: pedido.valorFrete, itens, tipo: 'saida', natureza: 'Venda de mercadoria',
+    formaPagamento: pagamentoPrincipal, chaveReferenciada: null, pagamentos, troco,
+  }
 }
 
 function totalizar(itens: Linha[], frete: Prisma.Decimal) {
@@ -182,7 +202,7 @@ export async function criarNotaEmissao({ companyId, usuarioId }: AutorFiscal, en
       const empresa = await tx.company.findFirst({ where: { id: companyId, active: true }, select: { estado: true } })
       if (!empresa?.estado) throw conflitoFiscal('Informe a UF da empresa emitente.')
       const preparado = entrada.origem === 'pedido' ? await daVenda(tx, companyId, entrada) : {
-        ...entrada, total: totalizar(entrada.itens, entrada.frete),
+        ...entrada, total: totalizar(entrada.itens, entrada.frete), troco: zero, pagamentos: [],
       }
       const interestadual = entrada.destinatario.uf !== empresa.estado
       const prefixo = preparado.tipo === 'entrada' ? (interestadual ? '2' : '1') : (interestadual ? '6' : '5')
@@ -200,8 +220,9 @@ export async function criarNotaEmissao({ companyId, usuarioId }: AutorFiscal, en
       return tx.notaFiscalEmissao.create({ data: {
         companyId, criadoPor: usuarioId, operacaoId: entrada.operacaoId, solicitacaoHash,
         pedidoId: entrada.origem === 'pedido' ? entrada.pedidoId : null,
-        total, tipo, natureza, chaveReferenciada, frete, formaPagamento, ...entrada.destinatario,
+        total, tipo, natureza, chaveReferenciada, frete, formaPagamento, troco: preparado.troco, ...entrada.destinatario,
         itens: { createMany: { data: itens } },
+        pagamentos: { createMany: { data: preparado.pagamentos.map((p, ordem) => ({ ...p, ordem })) } },
       }, select: { id: true } })
     })
   } catch (erro) {

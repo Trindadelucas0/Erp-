@@ -2656,6 +2656,8 @@ model NotaFiscalEmissao {
   total          Decimal @db.Decimal(18, 2)
   frete          Decimal @db.Decimal(18, 2) @default(0)
   formaPagamento String @db.VarChar(2)
+  pagamentos     NotaFiscalEmissaoPagamento[]
+  troco          Decimal @default(0) @db.Decimal(18, 2)
   chaveReferenciada String? @db.VarChar(44)
   emitidaEm      DateTime?
   homologacao    Boolean @default(true)
@@ -2673,6 +2675,18 @@ model NotaFiscalEmissao {
   @@index([companyId, pedidoId])
   @@unique([companyId, operacaoId])
   @@index([companyId, criadoEm])
+}
+
+model NotaFiscalEmissaoPagamento {
+  id        String @id @default(uuid())
+  companyId String
+  notaId    String
+  nota      NotaFiscalEmissao @relation(fields: [companyId, notaId], references: [companyId, id], onDelete: Cascade)
+  ordem     Int
+  forma     String @db.VarChar(2)
+  valor     Decimal @db.Decimal(18, 2)
+
+  @@unique([companyId, notaId, ordem])
 }
 
 model NotaFiscalEmissaoItem {

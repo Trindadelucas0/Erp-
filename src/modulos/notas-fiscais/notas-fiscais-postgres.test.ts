@@ -7,7 +7,7 @@ it.skipIf(!executar)('prepara nota por empresa e calcula a apuração gravada se
   await import('../../../scripts/carregar-url-do-banco.js')
   const { clientePrisma: db } = await import('../../compartilhado/banco-dados/cliente-prisma.js')
   const { criarServidor } = await import('../../infraestrutura/http/servidor.js')
-  const { traduzirRetornoFocus } = await import('./transmissao-focus.js')
+  const { montarCorpo, traduzirRetornoFocus } = await import('./transmissao-focus.js')
   const app = await criarServidor()
   const empresas: string[] = []
   let usuarioId: string | undefined
@@ -83,12 +83,60 @@ it.skipIf(!executar)('prepara nota por empresa e calcula a apuração gravada se
     } }, 'consultar')).toMatchObject({ estado: 'autorizada', chave, numero: '89' })
     expect(traduzirRetornoFocus({ sucesso: false, codigoHttp: 404, mensagem: 'Não encontrada' }, 'consultar').estado).toBe('rascunho')
     expect((await enviar('/emissao/' + id + '/descartar', {})).statusCode).toBe(204)
-    expect(await db.notaFiscalEmissao.count({ where: { companyId } })).toBe(1)
+    const produto = await db.produto.create({ data: {
+      companyId, sku: 'SKU-1', nomeVenda: 'Item teste', marca: 'Teste', ncm: '39174090', codigoOrigem: '0',
+    } })
+    const data = new Date()
+    const orcamento = await db.orcamento.create({ data: {
+      companyId, numero: 'ORC-1', data, pedidoVenda: { create: {
+        companyId, numero: 'PV-1', data, clienteNome: 'Cliente teste', total: 100, itens: { create: {
+          produtoId: produto.id, codigo: 'SKU-1', descricao: 'Item teste', unidade: 'UN', quantidade: 2, precoUnitario: 50, total: 100,
+        } },
+      } },
+    }, include: { pedidoVenda: true } })
+    const carteira = await db.contaEmpresa.create({ data: { companyId, tipo: 'caixa', nome: 'Carteira' } })
+    const turno = await db.turnoCaixa.create({ data: {
+      companyId, operadorId: usuario.id, numero: 1, carteiraId: carteira.id, valorAbertura: 0,
+    } })
+    const dinheiro = await db.contaReceber.create({ data: { companyId, codigo: '1', tipo: 'duplicata', valorTotal: 50 } })
+    const pix = await db.contaReceber.create({ data: { companyId, codigo: '2', tipo: 'duplicata', valorTotal: 50 } })
+    await db.vendaCaixa.create({ data: {
+      companyId, numero: 1, orcamentoId: orcamento.id, clienteNome: 'Cliente teste', formaPagamento: 'dinheiro+pix',
+      pagamentos: { create: [
+        { ordem: 0, forma: 'dinheiro', valor: 50, valorEntregue: 60, turnoId: turno.id, contaReceberId: dinheiro.id },
+        { ordem: 1, forma: 'pix', valor: 50, contaReceberId: pix.id },
+      ] },
+    } })
+    const pedido = { origem: 'pedido', pedidoId: orcamento.pedidoVenda!.id, destinatario: entrada.destinatario,
+      fiscais: [entrada.itens[0].fiscal], operacaoId: randomUUID(),
+    }
+    expect((await enviar('/emissao', pedido)).statusCode).toBe(409)
+    const fiscalDividido = await enviar('/emissao', { ...pedido, tipoPix: '20' })
+    expect(fiscalDividido.statusCode).toBe(201)
+    const dividido = await db.notaFiscalEmissao.findUniqueOrThrow({
+      where: { id: fiscalDividido.json().id },
+      include: { itens: true, pagamentos: { orderBy: { ordem: 'asc' } },
+        company: { include: { configuracaoEmissaoFiscal: true, configuracaoFocusNfe: true } },
+      },
+    })
+    const config = { companyId, inscricaoEstadual: '1234', codigoMunicipio: '3550308', serie: 1 }
+    expect(montarCorpo({ ...dividido, company: { ...dividido.company,
+      cnpj: '12345678000190', cep: '01001000', cidade: 'São Paulo', logradouro: 'Rua de teste', numero: '1', bairro: 'Centro',
+    } }, config, data)).toMatchObject({ formas_pagamento: [
+      { forma_pagamento: '01', valor_pagamento: '60.00' }, { forma_pagamento: '20', valor_pagamento: '50.00' },
+    ], valor_total: '100.00', valor_troco: '10.00' })
   } finally {
     await app.close()
     const filtro = { companyId: { in: empresas } }
     await db.apuracaoFiscalCompetencia.deleteMany({ where: filtro })
     await db.notaFiscalEmissao.deleteMany({ where: filtro })
+    await db.pagamentoVendaCaixa.deleteMany({ where: filtro })
+    await db.turnoCaixa.deleteMany({ where: filtro })
+    await db.vendaCaixa.deleteMany({ where: filtro })
+    await db.pedidoVenda.deleteMany({ where: filtro })
+    await db.orcamento.deleteMany({ where: filtro })
+    await db.contaReceber.deleteMany({ where: filtro })
+    await db.produto.deleteMany({ where: filtro })
     await db.cfop.deleteMany({ where: filtro })
     if (usuarioId) {
       await db.logDeAuditoria.deleteMany({ where: { usuarioId } })

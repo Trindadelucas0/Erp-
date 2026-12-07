@@ -8,6 +8,7 @@ const nomeTeste = 'NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL'
 const digitos = (valor: string | null | undefined) => (valor ?? '').replace(/\D/g, '')
 const select = {
   itens: { orderBy: { ordem: 'asc' } },
+  pagamentos: { orderBy: { ordem: 'asc' }, select: { forma: true, valor: true } },
   company: { select: {
     active: true, cnpj: true, name: true, estado: true, cidade: true, cep: true, logradouro: true, numero: true, bairro: true,
     configuracaoEmissaoFiscal: true, configuracaoFocusNfe: { select: { ativo: true, homologacao: true, apiToken: true } },
@@ -17,7 +18,7 @@ type Nota = Prisma.NotaFiscalEmissaoGetPayload<{ include: typeof select }>
 type Config = NonNullable<Nota['company']['configuracaoEmissaoFiscal']>
 type Operacao = 'enviar' | 'consultar'
 
-function montarCorpo(nota: Nota, config: Config, agora: Date) {
+export function montarCorpo(nota: Nota, config: Config, agora: Date) {
   const emissor = nota.company
   const cnpj = digitos(emissor.cnpj)
   const cep = digitos(emissor.cep)
@@ -41,6 +42,12 @@ function montarCorpo(nota: Nota, config: Config, agora: Date) {
   function somar(campo: 'bruto' | 'desconto' | 'baseIcms' | 'icms' | 'pis' | 'cofins') {
     return nota.itens.reduce((soma, i) => soma.plus(i[campo]), nota.total.mul(0)).toFixed(2)
   }
+  const pagamentos = nota.pagamentos.length ? nota.pagamentos : [{
+    forma: nota.formaPagamento, valor: nota.formaPagamento === '90' ? nota.total.mul(0) : nota.total,
+  }]
+  if (nota.pagamentos.length && !pagamentos.reduce((soma, p) => soma.plus(p.valor), nota.total.mul(0)).minus(nota.troco).eq(nota.total)) {
+    throw conflitoFiscal('Os meios de pagamento e o troco divergem do total da nota.')
+  }
   return {
     natureza_operacao: nota.natureza, serie: config.serie, data_emissao: agora.toISOString(),
     tipo_documento: saida ? '1' : '0', local_destino: interestadual ? '2' : '1',
@@ -61,7 +68,10 @@ function montarCorpo(nota: Nota, config: Config, agora: Date) {
     valor_frete: nota.frete.toFixed(2), valor_produtos: somar('bruto'), valor_desconto: somar('desconto'),
     icms_base_calculo: somar('baseIcms'), icms_valor_total: somar('icms'),
     valor_pis: somar('pis'), valor_cofins: somar('cofins'), valor_total: nota.total.toFixed(2),
-    formas_pagamento: [{ forma_pagamento: nota.formaPagamento, valor_pagamento: nota.formaPagamento === '90' ? '0.00' : nota.total.toFixed(2) }],
+    formas_pagamento: pagamentos.map((p) => ({ forma_pagamento: p.forma, valor_pagamento: p.valor.toFixed(2),
+      ...(['03', '04'].includes(p.forma) ? { tipo_integracao: '2' } : {}),
+    })),
+    ...(nota.troco.gt(0) ? { valor_troco: nota.troco.toFixed(2) } : {}),
     ...(nota.chaveReferenciada ? { notas_referenciadas: [{ chave_nfe: nota.chaveReferenciada }] } : {}),
     items: itens,
   }
