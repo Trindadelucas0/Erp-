@@ -47,8 +47,6 @@ export async function criarServidor() {
     sign: { expiresIn: TEMPO_DE_EXPIRACAO_DO_TOKEN },
   })
 
-  await registrarRotas(aplicacao)
-
   aplicacao.setErrorHandler((erro, requisicao, resposta) => {
     const ehErroDaAplicacao =
       erro instanceof ErroDaAplicacao ||
@@ -73,6 +71,11 @@ export async function criarServidor() {
       marcarMensagemDeErro(requisicao, aviso)
       return resposta.status(409).send({ mensagem: aviso })
     }
+    if (erro.statusCode && erro.statusCode >= 400 && erro.statusCode < 500) {
+      const aviso = erro.statusCode === 413 ? 'A requisição ultrapassou o limite de tamanho.' : mensagem
+      marcarMensagemDeErro(requisicao, aviso)
+      return resposta.status(erro.statusCode).send({ mensagem: aviso })
+    }
     marcarMensagemDeErro(requisicao, mensagem)
 
     // Resumo fica no onResponse; aqui só stack / JSON de produção
@@ -86,6 +89,8 @@ export async function criarServidor() {
 
     return resposta.status(500).send({ mensagem: 'Erro interno do servidor' })
   })
+
+  await registrarRotas(aplicacao)
 
   return aplicacao
 }

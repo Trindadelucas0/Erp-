@@ -8,6 +8,7 @@ import { normalizarCpf, validarCpf } from '../../compartilhado/validacoes/docume
 import { middlewareDeAutenticacao } from '../../infraestrutura/autenticacao/middleware-de-autenticacao.js'
 import { middlewareDeAutorizacao } from '../../infraestrutura/autenticacao/middleware-de-autorizacao.js'
 import { middlewareEmpresaAtiva } from '../../infraestrutura/autenticacao/middleware-empresa-ativa.js'
+import { criarFuncionarioNoBanco } from './criar-funcionario-no-banco.js'
 
 const dataIso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((valor) => {
   const data = new Date(`${valor}T00:00:00Z`)
@@ -81,17 +82,7 @@ export async function rotasFuncionarios(aplicacao: FastifyInstance) {
     await conferirVinculos(companyId, dados.cargoId, dados.jornadaId)
     let funcionario
     try {
-      funcionario = await clientePrisma.$transaction(async (tx) => {
-        let pessoa = await tx.pessoa.findFirst({ where: { companyId, cpf: dados.cpf, tipo: 'PF' }, select: { id: true } })
-        if (!pessoa) pessoa = await tx.pessoa.create({ data: { companyId, tipo: 'PF', cpf: dados.cpf, nome: dados.nome }, select: { id: true } })
-        const jaFuncionario = await tx.funcionario.findUnique({ where: { pessoaId: pessoa.id }, select: { id: true } })
-        if (jaFuncionario) throw new ErroDaAplicacao('CPF já cadastrado como funcionário nesta empresa', 409)
-        return tx.funcionario.create({ data: {
-          companyId, pessoaId: pessoa.id, cargoId: dados.cargoId, jornadaId: dados.jornadaId,
-          dataAdmissao: dados.dataAdmissao, contratoExperiencia: dados.contratoExperiencia,
-          dataDesligamento: dados.dataDesligamento, tipoDesligamento: dados.tipoDesligamento, ativo: dados.ativo,
-        }, include: incluir })
-      })
+      funcionario = await clientePrisma.$transaction((tx) => criarFuncionarioNoBanco(tx, { companyId, ...dados }))
     } catch (erro) {
       if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2002') throw new ErroDaAplicacao('CPF já cadastrado nesta empresa', 409)
       throw erro
