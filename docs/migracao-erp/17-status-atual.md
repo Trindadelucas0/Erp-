@@ -2,6 +2,9 @@
 
 Atualizado em 07/12/2026.
 
+- Minha missão permite iniciar lote manual com dois a cinco pedidos e caixa própria. A composição automática da origem continua pendente.
+
+
 - Crédito de devolução disponível no Caixa para o mesmo cliente e empresa, com compensação e histórico relacional. Integração bancária de boleto e devolução de venda paga com crédito seguem pendentes.
 
 - Separação e conferência convertem códigos de embalagem master em unidades pelo cadastro da empresa. O agrupamento de vários pedidos em uma missão segue pendente.

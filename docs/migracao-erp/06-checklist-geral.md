@@ -59,3 +59,5 @@ MIG-001: a restauração de uma cópia do ERP local em `erp_main2` foi concluíd
 **MIG-005H.** Leitura por embalagem master conectada ao cadastro de Produtos em Minha missão e Conferência.
 
 **MIG-006B.** A devolução pode conceder crédito para a compra seguinte, com saldo e compensação no PostgreSQL.
+
+**MIG-005I.** Lote iniciado pelo operador, com reserva atômica e caixa numerada por pedido.

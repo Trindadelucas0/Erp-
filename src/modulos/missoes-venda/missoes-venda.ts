@@ -26,6 +26,9 @@ export const esquemaAcaoMissao = z.discriminatedUnion('acao', [
   z.object({ acao: z.literal('concluir-conferencia') }).strict(),
   z.object({ acao: z.literal('reabrir'), motivo }).strict(),
 ])
+export const esquemaLoteSeparacao = z.object({
+  operacaoId: chave, vendasIds: z.array(chave).min(2).max(5).refine((ids) => new Set(ids).size === ids.length),
+}).strict()
 type Acao = z.output<typeof esquemaAcaoMissao>
 
 const camposProduto = { nomeVenda: true, sku: true, codigoBarras: true, controlaEstoque: true, companyId: true } as const
@@ -83,7 +86,7 @@ async function evento(tx: Db, identidade: Identidade, historico: Historico) {
   await tx.missaoVendaEvento.create({ data: { ...identidade, ...historico } })
 }
 
-async function assumir(tx: Db, identidade: Identidade) {
+async function assumir(tx: Db, identidade: Identidade, lote?: { loteId: string; caixaLote: number }) {
   const { companyId, vendaId, usuarioId } = identidade
   const venda = await tx.vendaCaixa.findFirst({
     where: { id: vendaId, companyId, status: 'paga', orcamento: { companyId, pedidoVenda: { is: { companyId } } } },
@@ -91,7 +94,7 @@ async function assumir(tx: Db, identidade: Identidade) {
       itens: { select: { produtoId: true, quantidade: true, produto: { select: camposProduto } } } },
   })
   if (!venda) throw new ErroDaAplicacao('Venda paga não encontrada.', 404)
-  if (venda.missao?.separadorId === usuarioId) return
+  if (!lote && venda.missao?.separadorId === usuarioId) return
   if (venda.missao || venda.expedicao?.saiuEm) throw conflito('Pedido indisponível para nova missão.')
 
   const ordens = await tx.$queryRaw<{ produtoId: string | null; quantidade: Prisma.Decimal | null; status: string; responsavelId: string | null; iniciadoEm: Date | null }[]>`
@@ -107,7 +110,7 @@ async function assumir(tx: Db, identidade: Identidade) {
     throw conflito('As requisições do pedido já foram iniciadas ou precisam de revisão.')
   }
   const produtos = new Map(venda.itens.map((item) => [item.produtoId, item.produto]))
-  await tx.missaoVenda.create({ data: { companyId, vendaId, status: 'separando', separadorId: usuarioId } })
+  await tx.missaoVenda.create({ data: { companyId, vendaId, status: 'separando', separadorId: usuarioId, ...lote } })
   const linhas: Prisma.MissaoVendaItemCreateManyInput[] = []
   for (const [produtoId, qtd] of [...esperado].sort(([a], [b]) => a.localeCompare(b))) {
     const produto = produtos.get(produtoId)
@@ -147,6 +150,38 @@ async function assumir(tx: Db, identidade: Identidade) {
 
 async function travarConvocacoes(companyId: string, tx: Db) {
   await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${companyId}, 2689030))`
+}
+
+export async function assumirLote(companyId: string, usuarioId: string, entrada: z.output<typeof esquemaLoteSeparacao>) {
+  return clientePrisma.$transaction(async (tx) => {
+    await travarConvocacoes(companyId, tx)
+    const anterior = await tx.loteSeparacaoVenda.findUnique({
+      where: { companyId_operacaoId: { companyId, operacaoId: entrada.operacaoId } },
+      include: { missoes: { orderBy: { caixaLote: 'asc' }, select: { vendaId: true } } },
+    })
+    if (anterior) {
+      if (anterior.separadorId !== usuarioId || anterior.missoes.length !== entrada.vendasIds.length ||
+          anterior.missoes.some((m, i) => m.vendaId !== entrada.vendasIds[i])) throw conflito('Operação já usada para outro lote.')
+      return { id: anterior.id }
+    }
+    const ofertada = await tx.convocacaoMissaoVenda.findFirst({
+      where: { companyId, estado: 'ofertada', venceEm: { gt: new Date() },
+        OR: [{ separadorId: usuarioId }, { vendaId: { in: entrada.vendasIds } }],
+      }, select: { id: true },
+    })
+    if (ofertada) throw conflito('Há uma convocação aberta para o separador ou para um dos pedidos.')
+    const nasMaos = await tx.missaoVenda.findFirst({
+      where: { companyId, separadorId: usuarioId, status: { in: ['separando', 'pausada', 'falta', 'divergencia'] } },
+      select: { vendaId: true },
+    })
+    if (nasMaos) throw conflito('Conclua a separação atual antes de iniciar outro lote.')
+    for (const vendaId of [...entrada.vendasIds].sort()) await travarVendaMissao(tx, companyId, vendaId)
+    const lote = await tx.loteSeparacaoVenda.create({ data: { companyId, separadorId: usuarioId, operacaoId: entrada.operacaoId } })
+    for (const [i, vendaId] of entrada.vendasIds.entries()) {
+      await assumir(tx, { companyId, usuarioId, vendaId }, { loteId: lote.id, caixaLote: i + 1 })
+    }
+    return { id: lote.id }
+  }, { timeout: 25000 })
 }
 
 export async function buscarConvocacao(companyId: string, usuarioId: string) {
@@ -232,12 +267,13 @@ export async function listarMissoes(companyId: string, usuarioId: string, contex
     clientePrisma.vendaCaixa.findMany({
       where, orderBy: [{ missao: { createdAt: 'asc' } }, { pagaEm: 'asc' }, { id: 'asc' }],
       skip: (pagina - 1) * tamanho, take: tamanho,
-      select: { id: true, numero: true, missao: { select: { status: true, separadorId: true, conferenteId: true } } },
+      select: { id: true, numero: true, missao: { select: { status: true, separadorId: true, conferenteId: true, loteId: true, caixaLote: true } } },
     }),
     clientePrisma.vendaCaixa.count({ where }),
   ], { isolationLevel: 'RepeatableRead' })
   return { total, tamanho, vendas: vendas.map(({ missao, ...venda }) => ({
     ...venda, status: missao?.status ?? 'disponivel', minha: missao?.[separacao ? 'separadorId' : 'conferenteId'] === usuarioId,
+    loteId: missao?.loteId ?? null, caixaLote: missao?.caixaLote ?? null,
   })) }
 }
 
@@ -245,7 +281,9 @@ export async function detalharMissao(identidade: Identidade, contexto: 'missao' 
   const { companyId, vendaId, usuarioId } = identidade
   const missao = await clientePrisma.missaoVenda.findUnique({ where: { companyId_vendaId: { companyId, vendaId } }, include: incluirMissao })
   if (!missao || missao.venda.status !== 'paga') throw new ErroDaAplicacao('Missão não encontrada.', 404)
-  const campos = { status: missao.status, numero: missao.venda.numero, area: missao.area, volumes: missao.volumes }
+  const campos = { status: missao.status, numero: missao.venda.numero, area: missao.area, volumes: missao.volumes,
+    ...(missao.loteId ? { loteId: missao.loteId, caixaLote: missao.caixaLote } : {}),
+  }
   if (contexto === 'conferencia') {
     if (missao.conferenteId !== usuarioId) throw negado()
     const produtos = await clientePrisma.produto.findMany({

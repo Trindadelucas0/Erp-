@@ -1,6 +1,6 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.50.7 — Contracheques
+**Versão do sistema:** 1.50.8 — Contracheques
 **Última atualização:** 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução)
 
 ## 1. Modo correção de bug
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.50.8 — Contracheques (07/12/2026).** Minha missão separa de dois a cinco pedidos no mesmo lote, com caixa identificada por pedido.
 - **1.50.7 — Contracheques (07/12/2026).** A devolução pode gerar crédito para próxima compra e o Caixa compensa esse saldo no recebimento.
 - **1.50.6 — Contracheques (07/12/2026).** Minha missão e Conferência leem o código de barras da embalagem e calculam a quantidade em unidades.
 - **1.50.5 — Contracheques (07/12/2026).** A NF-e do pedido usa os meios de pagamento do Caixa e registra o troco.
@@ -113,6 +114,8 @@ flowchart LR
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
 
 ### 3.8 Mapa comercial
+
+**Separação em lote:** selecione pedidos disponíveis, inicie o lote e use a caixa mostrada em cada pedido. Envie cada caixa para conferência.
 
 **Crédito de devolução:** confirme a devolução, escolha crédito para próxima compra e use o saldo no Caixa do cliente. O ERP compensa dos créditos mais antigos primeiro.
 
@@ -384,6 +387,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+- Em **Minha missão**, selecione de dois a cinco pedidos disponíveis e clique em **Iniciar lote**. Abra cada pedido e use a caixa indicada. A conferência e a expedição continuam por pedido.
+
 - Em **Confirmar devolução**, com os itens conferidos, escolha **Crédito para próxima compra** no destino da restituição. Em **Receber pagamento**, escolha **Crédito do cliente** para usar parte ou todo o saldo disponível no orçamento do mesmo cliente.
 
 - Em **Minha missão** ou **Conferência de separação**, leia o código da embalagem cadastrada em **Produtos** e informe a quantidade de embalagens. O ERP a converte em unidades. Uma embalagem de seis unidades lida uma vez registra seis unidades.
@@ -453,7 +458,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.50.7 — Contracheques |
+| Versão do sistema  | 1.50.8 — Contracheques |
 | Última atualização | 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -746,8 +751,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.50.5 | Contracheques | NF-e de pedido com pagamento dividido e troco. | `/notas-fiscais/emissao` |
 | 1.50.6 | Contracheques | Leitura de embalagens na separação e na conferência. | `/separacao/missao`, `/separacao/conferencia` |
 | 1.50.7 | Contracheques | Crédito de devolução usado no Caixa. | `/confirmar-devolucao`, `/receber-pagamento` |
+| 1.50.8 | Contracheques | Separação em lote com uma caixa por pedido. | `/separacao/missao` |
 
-**Versão vigente:** 1.50.7 — Contracheques.
+**Versão vigente:** 1.50.8 — Contracheques.
 
 ### Endereços em desenvolvimento local
 
@@ -5384,6 +5390,8 @@ Legado API
 **Onde olhar:** `frontend/app/entregas/page.tsx`, `frontend/app/totem-retirada/page.tsx`, `src/modulos/expedicao-vendas/`.
 
 ### 6.33 Logística → Minha missão, Conferência de separação e Indicadores de separação
+
+**Iniciar lote:** reserva de dois a cinco pedidos na mesma transação, com caixa numerada por pedido. Recusa vendas já assumidas, convocadas ou sem saldo, e preserva as reservas se a transação inteira puder ser confirmada. Usa `POST /missoes-wms/missao/lotes` e `LoteSeparacaoVenda`. A convocação continua oferecendo uma venda por vez.
 
 A leitura usa SKU, barras unitárias ou código da embalagem master do catálogo da empresa. Código ambíguo ou multiplicador inválido bloqueia a leitura. A conferência segue cega e recebe unidades já convertidas de cada leitura. Ver `resolverCodigoLeitura` em `src/modulos/missoes-venda/missoes-venda.ts`.
 

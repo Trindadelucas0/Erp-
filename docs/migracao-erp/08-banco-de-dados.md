@@ -73,3 +73,5 @@ O arquivo versionado `.main2-db-guard` permite `erp_main2`, `erp_main2_test` e a
 **MIG-007B.** A migration 137 cria linhas de pagamento fiscal e valor de troco por nota. Preserva as notas anteriores e seus meios de pagamento.
 
 **MIG-006B.** A migration 138 acrescenta o vínculo entre crédito de devolução e pagamento da próxima compra. Os títulos existentes permanecem no formato original.
+
+**MIG-005I.** A migration 139 identifica o lote e a caixa de cada missão de venda. Missões anteriores continuam individuais.

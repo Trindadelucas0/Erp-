@@ -11,6 +11,7 @@ datasource db {
 }
 
 model Company {
+  lotesSeparacao LoteSeparacaoVenda[]
   turnosCaixa TurnoCaixa[]
   comissoesVendas ComissaoVendasRegra[]
   configuracaoEmissaoFiscal  FiscalEmissaoConfig?
@@ -2924,6 +2925,19 @@ model ConvocacaoMissaoVenda {
   @@index([companyId, estado, venceEm])
 }
 
+model LoteSeparacaoVenda {
+  id           String @id @default(uuid())
+  companyId    String
+  company      Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  separadorId  String
+  operacaoId   String
+  criadoEm     DateTime @default(now())
+  missoes      MissaoVenda[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, operacaoId])
+}
+
 model MissaoVenda {
   vendaId      String @id
   companyId    String
@@ -2931,6 +2945,9 @@ model MissaoVenda {
   status       String
   separadorId  String
   conferenteId String?
+  loteId       String?
+  lote         LoteSeparacaoVenda? @relation(fields: [companyId, loteId], references: [companyId, id], onDelete: Restrict)
+  caixaLote    Int?
   volumes      Int?
   area         String? @db.VarChar(80)
   createdAt    DateTime @default(now())
@@ -2939,6 +2956,7 @@ model MissaoVenda {
   eventos      MissaoVendaEvento[]
 
   @@unique([companyId, vendaId])
+  @@unique([companyId, loteId, caixaLote])
   @@index([companyId, status, createdAt])
 }
 
