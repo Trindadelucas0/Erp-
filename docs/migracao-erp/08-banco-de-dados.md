@@ -75,3 +75,5 @@ O arquivo versionado `.main2-db-guard` permite `erp_main2`, `erp_main2_test` e a
 **MIG-006B.** A migration 138 acrescenta o vínculo entre crédito de devolução e pagamento da próxima compra. Os títulos existentes permanecem no formato original.
 
 **MIG-005I.** A migration 139 identifica o lote e a caixa de cada missão de venda. Missões anteriores continuam individuais.
+
+**MIG-005J.** A migration 140 incorpora pedidos adicionais a uma mesma convocação. Ofertas existentes mantêm um único pedido.

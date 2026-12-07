@@ -2,21 +2,23 @@
 
 Atualizado em 07/12/2026.
 
+- Integração bancária de boletos adiada a pedido do usuário. O Caixa permanece com os meios operacionais já disponíveis.
 - Contracheques tem geração assistida de rascunho para meses integrais com ponto regular, com salário vigente, INSS, IRRF e vale-transporte. Casos especiais exigem a rotina manual revisada.
 
 
-- Minha missão permite iniciar lote manual com dois a cinco pedidos e caixa própria. A composição automática da origem continua pendente.
+- Minha missão permite iniciar lote manual com dois a cinco pedidos e caixa própria. O coletor também pode agrupar até três pedidos pequenos. Limites configuráveis por empresa e paridade dos indicadores seguem pendentes.
 
 
-- Crédito de devolução disponível no Caixa para o mesmo cliente e empresa, com compensação e histórico relacional. Integração bancária de boleto e devolução de venda paga com crédito seguem pendentes.
+- Crédito de devolução disponível no Caixa para o mesmo cliente e empresa, com compensação e histórico relacional. A devolução de venda paga com crédito segue pendente.
 
-- Separação e conferência convertem códigos de embalagem master em unidades pelo cadastro da empresa. O agrupamento de vários pedidos em uma missão segue pendente.
+- Separação e conferência convertem códigos de embalagem master em unidades pelo cadastro da empresa. O lote mantém a conferência e a caixa de cada pedido separadas.
 
 - A NF-e de pedido usa os meios do Caixa, o troco e a confirmação do tipo de Pix. A prova com transmissão real depende de configuração Focus de homologação.
 
-- A instalação limpa no esquema isolado de `erp_main2_test` confirmou as 136 migrations. A conferência do ambiente de testes encontrou zero empresas configuradas para emissão Focus em homologação.
+- A instalação limpa em esquema isolado do `erp_main2_test` aplicou as 140 migrations. A atualização dos dois bancos locais da `main2` preservou as contagens conferidas. O ambiente de testes ainda não tem empresa configurada para transmissão Focus em homologação.
+- O manifesto de produção conferiu as 90 rotas e os testes responsivos passaram nas quatro larguras nas telas recentes de Caixa, Missão, Dashboard, Vendas, Comissão, Salários, Contracheques e Devoluções. A conferência funcional dos 90 fluxos permanece em aberto.
 
-- MIG-005G: convocação por pedido no coletor para separadores disponíveis, com oferta exclusiva, aceite, recusa e expiração persistidos. Lotes de pedidos, leitura por embalagem e paridade dos indicadores seguem pendentes.
+- MIG-005G: convocação no coletor para separadores disponíveis, com oferta exclusiva, aceite, recusa e expiração persistidos. A paridade dos indicadores segue pendente.
 
 - MIG-010D: faixas progressivas por vendedor e competência no PostgreSQL, preservando regras de percentual fixo existentes. Condições por produto e vínculo com folha seguem pendentes.
 

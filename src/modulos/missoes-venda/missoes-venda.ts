@@ -166,7 +166,8 @@ export async function assumirLote(companyId: string, usuarioId: string, entrada:
     }
     const ofertada = await tx.convocacaoMissaoVenda.findFirst({
       where: { companyId, estado: 'ofertada', venceEm: { gt: new Date() },
-        OR: [{ separadorId: usuarioId }, { vendaId: { in: entrada.vendasIds } }],
+        OR: [{ separadorId: usuarioId }, { vendaId: { in: entrada.vendasIds } },
+          { outrosPedidos: { some: { companyId, vendaId: { in: entrada.vendasIds } } } }],
       }, select: { id: true },
     })
     if (ofertada) throw conflito('Há uma convocação aberta para o separador ou para um dos pedidos.')
@@ -184,7 +185,12 @@ export async function assumirLote(companyId: string, usuarioId: string, entrada:
   }, { timeout: 25000 })
 }
 
-export async function buscarConvocacao(companyId: string, usuarioId: string) {
+const incluirConvocacao = {
+  id: true, venceEm: true, venda: { select: { id: true, numero: true } },
+  outrosPedidos: { orderBy: { caixa: 'asc' }, select: { venda: { select: { id: true, numero: true } } } },
+} satisfies Prisma.ConvocacaoMissaoVendaSelect
+
+export async function buscarConvocacao(companyId: string, usuarioId: string, agrupar: boolean) {
   return clientePrisma.$transaction(async (tx) => {
     await travarConvocacoes(companyId, tx)
     const agora = new Date()
@@ -192,9 +198,8 @@ export async function buscarConvocacao(companyId: string, usuarioId: string) {
       where: { companyId, estado: 'ofertada', venceEm: { lte: agora } },
       data: { estado: 'expirada', encerradaEm: agora },
     })
-    const campos = { id: true, venceEm: true, venda: { select: { id: true, numero: true } } } as const
     const pendente = await tx.convocacaoMissaoVenda.findFirst({
-      where: { companyId, separadorId: usuarioId, estado: 'ofertada' }, select: campos,
+      where: { companyId, separadorId: usuarioId, estado: 'ofertada' }, select: incluirConvocacao,
     })
     if (pendente) return { convocacao: pendente }
     const trabalhando = await tx.missaoVenda.findFirst({
@@ -202,25 +207,32 @@ export async function buscarConvocacao(companyId: string, usuarioId: string) {
       select: { vendaId: true },
     })
     if (trabalhando) return { convocacao: null }
+    const indisponiveis = { OR: [
+      { companyId, estado: 'ofertada' },
+      { companyId, separadorId: usuarioId, estado: { in: ['recusada', 'expirada'] },
+        encerradaEm: { gte: new Date(agora.getTime() - 120000) } },
+    ] } satisfies Prisma.ConvocacaoMissaoVendaWhereInput
     const candidatas = await tx.vendaCaixa.findMany({
       where: { companyId, ...naFila(companyId), orcamento: { companyId, pedidoVenda: { is: { companyId } } },
-        convocacoesWms: { none: { OR: [
-          { companyId, estado: 'ofertada' },
-          { companyId, separadorId: usuarioId, estado: { in: ['recusada', 'expirada'] },
-            encerradaEm: { gte: new Date(agora.getTime() - 120000) } },
-        ] } },
+        convocacoesWms: { none: indisponiveis },
+        itensConvocacaoWms: { none: { companyId, convocacao: indisponiveis } },
       },
       orderBy: [{ pagaEm: 'asc' }, { id: 'asc' }], take: 30,
       select: { id: true, requisicoes: { where: { companyId, ...osSeparacao }, orderBy: { prioridade: 'asc' },
         take: 1, select: { prioridade: true },
-      } },
+      }, _count: { select: { itens: true } } },
     })
     candidatas.sort((a, b) => (a.requisicoes[0]?.prioridade ?? 3) - (b.requisicoes[0]?.prioridade ?? 3))
     const escolhida = candidatas[0]
     if (!escolhida) return { convocacao: null }
+    const demais = agrupar && escolhida._count.itens <= 3
+      ? candidatas.slice(1).filter((v) => v._count.itens > 0 && v._count.itens <= 3).slice(0, 2)
+      : []
     const convocacao = await tx.convocacaoMissaoVenda.create({
-      data: { companyId, vendaId: escolhida.id, separadorId: usuarioId, estado: 'ofertada', venceEm: new Date(agora.getTime() + 45000) },
-      select: campos,
+      data: { companyId, vendaId: escolhida.id, separadorId: usuarioId, estado: 'ofertada', venceEm: new Date(agora.getTime() + 45000),
+        outrosPedidos: { create: demais.map((pedido, i) => ({ vendaId: pedido.id, caixa: i + 2 })) },
+      },
+      select: incluirConvocacao,
     })
     return { convocacao }
   })
@@ -230,27 +242,36 @@ export async function responderConvocacao(companyId: string, usuarioId: string, 
   return clientePrisma.$transaction(async (tx) => {
     await travarConvocacoes(companyId, tx)
     const convocacao = await tx.convocacaoMissaoVenda.findFirst({
-      where: { companyId, separadorId: usuarioId, id: convocacaoId }, include: { venda: { select: { id: true, numero: true } } },
+      where: { companyId, separadorId: usuarioId, id: convocacaoId },
+      include: { venda: { select: { id: true, numero: true } }, outrosPedidos: { orderBy: { caixa: 'asc' } } },
     })
     if (!convocacao) throw new ErroDaAplicacao('Convocação não encontrada.', 404)
     if ((aceitar && convocacao.estado === 'aceita') || (!aceitar && convocacao.estado === 'recusada')) return convocacao.venda
     const agora = new Date()
     if (convocacao.estado !== 'ofertada' || convocacao.venceEm <= agora) throw conflito('Esta convocação não está mais disponível.')
     if (aceitar) {
-      await travarVendaMissao(tx, companyId, convocacao.vendaId)
-      await assumir(tx, { companyId, vendaId: convocacao.vendaId, usuarioId })
+      const vendas = [convocacao.vendaId, ...convocacao.outrosPedidos.map((i) => i.vendaId)]
+      for (const vendaId of [...vendas].sort()) await travarVendaMissao(tx, companyId, vendaId)
+      const lote = vendas.length > 1
+        ? await tx.loteSeparacaoVenda.create({ data: { companyId, separadorId: usuarioId, operacaoId: convocacao.id } })
+        : null
+      for (const [i, vendaId] of vendas.entries()) {
+        await assumir(tx, { companyId, vendaId, usuarioId }, lote ? { loteId: lote.id, caixaLote: i + 1 } : undefined)
+      }
     }
     await tx.convocacaoMissaoVenda.update({
       where: { id: convocacao.id }, data: { estado: aceitar ? 'aceita' : 'recusada', encerradaEm: agora },
     })
     return convocacao.venda
-  }, { timeout: 15000 })
+  }, { timeout: 25000 })
 }
 
 export async function listarMissoes(companyId: string, usuarioId: string, contexto: 'missao' | 'conferencia', pagina: number, supervisor: boolean) {
   const separacao = contexto === 'missao'
+  const ofertaAtiva = { companyId, estado: 'ofertada', venceEm: { gt: new Date() } }
   const fila: Prisma.VendaCaixaWhereInput = {
-    ...naFila(companyId), convocacoesWms: { none: { companyId, estado: 'ofertada', venceEm: { gt: new Date() } } },
+    ...naFila(companyId), convocacoesWms: { none: ofertaAtiva },
+    itensConvocacaoWms: { none: { companyId, convocacao: ofertaAtiva } },
   }
   const emAndamento: Prisma.VendaCaixaWhereInput = { missao: separacao
     ? { status: { in: ['separando', 'pausada', 'falta', 'divergencia'] }, ...(supervisor ? {} : { separadorId: usuarioId }) }
@@ -309,7 +330,9 @@ export async function executarAcaoMissao(identidade: Identidade, entrada: Acao, 
     if (entrada.acao === 'assumir') {
       await travarConvocacoes(companyId, tx)
       const oferta = await tx.convocacaoMissaoVenda.findFirst({
-        where: { companyId, estado: 'ofertada', venceEm: { gt: new Date() }, OR: [{ vendaId }, { separadorId: usuarioId }] },
+        where: { companyId, estado: 'ofertada', venceEm: { gt: new Date() }, OR: [
+          { vendaId }, { separadorId: usuarioId }, { outrosPedidos: { some: { companyId, vendaId } } },
+        ] },
         select: { id: true },
       })
       if (oferta) throw conflito('Existe uma convocação aberta. Atualize a fila ou responda à sua convocação.')

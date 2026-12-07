@@ -22,7 +22,7 @@ type Detalhe = {
   contagem?: { produtoId: string; produto: string; quantidade: string }[]
 }
 type Fila = { vendas: Venda[]; total: number; tamanho: number }
-type Convocacao = { id: string; venceEm: string; venda: { id: string; numero: number } }
+type Convocacao = { id: string; venceEm: string; venda: { id: string; numero: number }; outrosPedidos: { venda: { id: string; numero: number } }[] }
 type Corpo = { acao: string; itemId?: string; codigo?: string; quantidade?: string; motivo?: string; area?: string; volumes?: number }
 export const estadosMissao: Record<string, string> = {
   disponivel: 'Disponível', separando: 'Em separação', pausada: 'Pausada', falta: 'Falta registrada',
@@ -98,6 +98,7 @@ function Conteudo({ contexto }: { contexto: Contexto }) {
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [disponivel, setDisponivel] = useState(false)
+  const [agrupar, setAgrupar] = useState(false)
   const [convocacao, setConvocacao] = useState<Convocacao | null>(null)
   const [selecionadasLote, setSelecionadasLote] = useState<string[]>([])
   const [avisoLote, setAvisoLote] = useState('')
@@ -132,7 +133,7 @@ function Conteudo({ contexto }: { contexto: Contexto }) {
     async function consultar() {
       try {
         const { data } = await clienteHttp.post<{ convocacao: Convocacao | null }>(
-          base + '/convocacoes', {}, { signal: controle.signal },
+          base + '/convocacoes', { agrupar }, { signal: controle.signal },
         )
         if (!controle.signal.aborted && !envio.current) setConvocacao(data.convocacao)
       } catch (falha) {
@@ -143,7 +144,7 @@ function Conteudo({ contexto }: { contexto: Contexto }) {
     }
     void consultar()
     return () => { controle.abort(); clearTimeout(timer) }
-  }, [disponivel, conferencia, base, id])
+  }, [disponivel, conferencia, base, id, agrupar])
 
   function selecionar(venda?: Venda) {
     setAberta(venda)
@@ -229,14 +230,23 @@ function Conteudo({ contexto }: { contexto: Contexto }) {
     {avisoLote && <p role="status">{avisoLote}</p>}
     <div className="flex flex-wrap gap-2">
       <Button variant="outline" disabled={ocupado} onClick={() => { setErro(''); setRevisao((r) => r + 1) }}>Atualizar</Button>
-      {!conferencia && !aberta && <Button type="button" variant="outline" disabled={ocupado}
-        aria-pressed={disponivel} onClick={() => { setErro(''); setDisponivel((v) => !v) }}>
-        {disponivel ? 'Pausar convocação' : 'Receber convocação'}
-      </Button>}
+      {!conferencia && !aberta && <>
+        <Button type="button" variant="outline" disabled={ocupado}
+          aria-pressed={disponivel} onClick={() => { setErro(''); setDisponivel((v) => !v) }}>
+          {disponivel ? 'Pausar convocação' : 'Receber convocação'}
+        </Button>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={agrupar} disabled={ocupado || disponivel || !!convocacao}
+            onChange={(e) => setAgrupar(e.target.checked)} /> Agrupar pedidos pequenos na convocação
+        </label>
+      </>}
       {aberta && <Button variant="outline" disabled={ocupado} onClick={() => selecionar()}>Voltar à fila</Button>}
     </div>
     {!conferencia && !aberta && convocacao && <CardPadrao titulo="Convocação de separação">
       <p>Venda {convocacao.venda.numero} · responda até {new Date(convocacao.venceEm).toLocaleTimeString('pt-BR')}</p>
+      {convocacao.outrosPedidos.length > 0 && <p>
+        O lote inclui também {convocacao.outrosPedidos.map(({ venda }) => 'venda ' + venda.numero).join(', ')}.
+      </p>}
       <div className="mt-2 flex flex-wrap gap-2">
         <Button type="button" disabled={ocupado} onClick={() => void responder(true)}>Aceitar missão</Button>
         <Button type="button" variant="outline" disabled={ocupado} onClick={() => void responder(false)}>Recusar missão</Button>

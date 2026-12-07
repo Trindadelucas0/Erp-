@@ -63,3 +63,5 @@ MIG-001: a restauração de uma cópia do ERP local em `erp_main2` foi concluíd
 **MIG-005I.** Lote iniciado pelo operador, com reserva atômica e caixa numerada por pedido.
 
 **MIG-008I.** Geração de rascunho mensal regular para revisão, com tabelas fiscais de 2026. As regras de casos especiais seguem pendentes.
+
+**MIG-005J.** O coletor permite ofertas agrupadas para até três pedidos pequenos, com aceite e recusa em conjunto.

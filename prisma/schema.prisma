@@ -2816,6 +2816,7 @@ model OrcamentoHistorico {
 
 /// Venda já paga no caixa. Não é pedido de venda e não guarda preço.
 model VendaCaixa {
+  itensConvocacaoWms ConvocacaoMissaoVendaItem[]
   convocacoesWms    ConvocacaoMissaoVenda[]
   pagamentos        PagamentoVendaCaixa[]
   operacaoCaixaId   String?
@@ -2919,10 +2920,25 @@ model ConvocacaoMissaoVenda {
   criadaEm    DateTime @default(now())
   venceEm     DateTime
   encerradaEm DateTime?
+  outrosPedidos ConvocacaoMissaoVendaItem[]
 
+  @@unique([companyId, id])
   @@index([companyId, separadorId, encerradaEm])
   @@index([companyId, vendaId, estado])
   @@index([companyId, estado, venceEm])
+}
+
+model ConvocacaoMissaoVendaItem {
+  companyId   String
+  convocacaoId String
+  convocacao   ConvocacaoMissaoVenda @relation(fields: [companyId, convocacaoId], references: [companyId, id], onDelete: Cascade)
+  vendaId      String
+  venda        VendaCaixa @relation(fields: [companyId, vendaId], references: [companyId, id], onDelete: Restrict)
+  caixa        Int
+
+  @@id([companyId, convocacaoId, vendaId])
+  @@unique([companyId, convocacaoId, caixa])
+  @@index([companyId, vendaId])
 }
 
 model LoteSeparacaoVenda {

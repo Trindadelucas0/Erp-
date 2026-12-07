@@ -33,8 +33,10 @@ export async function rotasMissoesVenda(app: FastifyInstance) {
     return assumirLote(empresa(req), req.idDoUsuario!, entrada.data)
   })
   app.post('/missao/convocacoes', convocar, (req, reply) => {
+    const dados = z.object({ agrupar: z.boolean().default(false) }).strict().safeParse(req.body ?? {})
+    if (!dados.success) throw new ErroDaAplicacao('Preferência de convocação inválida.', 400)
     reply.header('Cache-Control', 'private, no-store')
-    return buscarConvocacao(empresa(req), req.idDoUsuario!)
+    return buscarConvocacao(empresa(req), req.idDoUsuario!, dados.data.agrupar)
   })
   app.post('/missao/convocacoes/:id', convocar, (req) => {
     const id = parametros.safeParse(req.params)
