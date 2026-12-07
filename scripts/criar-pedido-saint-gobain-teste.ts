@@ -125,6 +125,10 @@ async function main() {
       quantidade: linha.quantidade,
       unidade: prod.unidade || 'UN',
       precoUnitario: linha.precoUnitario,
+      previsaoEntrega: null,
+      outrasDespesas: null,
+      valorDesconto: null,
+      percentualDesconto: null,
       ordem: i + 1,
     }
   })
@@ -143,6 +147,8 @@ async function main() {
       fornecedorPessoaId: fornecedor.id,
       modalidadeTransporte: 'CIF',
       tipoCompra: 'revenda',
+      valorFrete: null,
+      valorFreteSugerido: null,
       concluir: true,
       dataFaturamento: hoje,
       previsaoEntrega: hoje,

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Prisma } from '@prisma/client'
 import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
 
 vi.mock('./repositorio-estoque.js', () => ({
@@ -98,7 +99,7 @@ describe('registrarMovimentoEstoque', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(repositorioDeEstoque.clientePrisma.$transaction).mockImplementation(
-      async (fn: (tx: unknown) => Promise<unknown>) => fn({})
+      async <T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) => fn({} as Prisma.TransactionClient)
     )
   })
 
@@ -249,7 +250,7 @@ describe('ajusteInventario', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(repositorioDeEstoque.clientePrisma.$transaction).mockImplementation(
-      async (fn: (tx: unknown) => Promise<unknown>) => fn({})
+      async <T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) => fn({} as Prisma.TransactionClient)
     )
   })
 
@@ -540,7 +541,7 @@ describe('aplicarEntradaNotaFiscal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(repositorioDeEstoque.clientePrisma.$transaction).mockImplementation(
-      async (fn: (tx: unknown) => Promise<unknown>) => fn({})
+      async <T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) => fn({} as Prisma.TransactionClient)
     )
     vi.mocked(repositorioDeEstoque.buscarMovimentoPorChave).mockResolvedValue(null)
     vi.mocked(repositorioDeEstoque.obterOuCriarSaldo).mockResolvedValue({

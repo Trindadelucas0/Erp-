@@ -29,7 +29,10 @@ describe('rotas de custo — sessão, empresa e produtos:edit', () => {
   })
   async function requisitar(method: 'GET' | 'PUT' | 'POST', rota: string, payload?: object, empresa = 'a') {
     const app = Fastify()
-    app.setErrorHandler((erro, _request, reply) => reply.code('codigoHttp' in erro ? Number(erro.codigoHttp) : 500).send({ message: erro.message }))
+    app.setErrorHandler((erro, _request, reply) => {
+      const status = erro instanceof Error && 'codigoHttp' in erro ? Number(erro.codigoHttp) : 500
+      return reply.code(status).send({ message: erro instanceof Error ? erro.message : 'Erro inesperado' })
+    })
     await app.register(rotasEntradaNotas, { prefix: '/entrada-notas' })
     try { return await app.inject({ method, url: `/entrada-notas/n/precificacao${rota ? `/${rota}` : ''}`, headers: { 'x-company-id': empresa }, ...(payload ? { payload } : {}) }) }
     finally { await app.close() }

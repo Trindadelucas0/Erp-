@@ -187,7 +187,7 @@ function notaBase(extra: Record<string, unknown> = {}) {
 }
 
 function ligarRepositorioFake(estadoInicial: ReturnType<typeof notaBase>) {
-  let notaEstado = { ...estadoInicial }
+  let notaEstado: { pedidoCompraId: string | null } = { ...estadoInicial }
 
   vi.mocked(repositorioEntradaNotas.buscarNotaCompleta).mockImplementation(
     async () => JSON.parse(JSON.stringify(notaEstado)) as never

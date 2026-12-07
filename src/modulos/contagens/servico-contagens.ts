@@ -466,9 +466,12 @@ async function criar(companyId: string, usuarioId: string, nfeRecebidaIds: strin
   return obterDetalhe(companyId, sessao.id)
 }
 
+type SessaoCompleta = NonNullable<Awaited<ReturnType<typeof repositorioContagens.buscarSessaoCompleta>>>
+type ItemSessao = SessaoCompleta['itens'][number]
+
 async function enriquecerItensComUnidadeCompra(
   companyId: string,
-  sessao: NonNullable<Awaited<ReturnType<typeof repositorioContagens.buscarSessaoCompleta>>>
+  sessao: Pick<SessaoCompleta, 'notas'> & { itens: (Omit<ItemSessao, 'qtdContada'> & { qtdContada: ItemSessao['qtdContada'] | number })[] }
 ) {
   const fornecedorIds = sessao.notas
     .map((n) => n.nfeRecebida.fornecedorPessoaId)

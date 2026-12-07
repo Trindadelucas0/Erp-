@@ -135,6 +135,7 @@ async function main() {
       responsavelId: admin.id,
       observacao: 'Ordem só para testar a bipagem.',
     })
+    if (!criada) throw new Error('A requisição de separação não foi criada.')
     id = criada.id
     numero = criada.numero
     reusou = false

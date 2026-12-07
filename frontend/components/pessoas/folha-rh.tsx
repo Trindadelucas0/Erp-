@@ -53,6 +53,7 @@ function useFolha<T>(rota: string) {
 type Salarios = {
   cargos: { id: string; nome: string; ativo: boolean }[]
   salarios: { id: string; cargoId: string; vigencia: string; valor: string }[]
+  regras: { vigencia: string; divisorHoras: number; extraUtil: string; extraDescanso: string; baseInsalubridade: string }[]
 }
 export function SalariosRh() {
   const podeEditar = usePermissao('salarios-rh:edit')
@@ -76,6 +77,26 @@ export function SalariosRh() {
         <Button type="submit" disabled={ocupado || !cargoId}>Salvar salário</Button>
       </form>
     </CardPadrao>}
+    {podeEditar && dados && <CardPadrao titulo="Regras da folha por vigência">
+      <form className="grid items-end gap-3 sm:grid-cols-2" onSubmit={(e) => {
+        e.preventDefault()
+        const campos = new FormData(e.currentTarget)
+        void gravar(() => clienteHttp.put(base + '/salarios/regra-folha', {
+          vigencia: campos.get('vigencia'), divisorHoras: Number(campos.get('divisorHoras')),
+          extraUtil: campos.get('extraUtil'), extraDescanso: campos.get('extraDescanso'), baseInsalubridade: campos.get('baseInsalubridade'),
+        }), 'Regra da folha salva.')
+      }}>
+        <InputPadrao rotulo="Vigência da regra" name="vigencia" type="month" defaultValue={mesAtual()} required />
+        <InputPadrao rotulo="Divisor mensal em horas" name="divisorHoras" type="number" min={1} max={220} required />
+        <InputPadrao rotulo="Adicional de hora extra em dia útil (%)" name="extraUtil" defaultValue="50" inputMode="decimal" required />
+        <InputPadrao rotulo="Adicional em descanso e feriado (%)" name="extraDescanso" defaultValue="100" inputMode="decimal" required />
+        <InputPadrao rotulo="Base mensal de insalubridade (R$)" name="baseInsalubridade" defaultValue="0" inputMode="decimal" required />
+        <Button type="submit" disabled={ocupado}>Salvar regra da folha</Button>
+      </form>
+      <ul className="mt-3 space-y-1">{dados.regras.map((regra) => <li key={regra.vigencia}>
+        {mesBr(regra.vigencia)} · divisor {regra.divisorHoras} · adicionais de {regra.extraUtil}% e {regra.extraDescanso}% · base {moeda(regra.baseInsalubridade)}
+      </li>)}</ul>
+    </CardPadrao>}
     <CardPadrao titulo="Histórico de salários">
       {!dados && !erro && <p role="status">Carregando salários…</p>}
       {dados?.salarios.length === 0 && <p>Nenhum salário cadastrado.</p>}
@@ -95,9 +116,57 @@ export function SalariosRh() {
 type Linha = { tipo: 'provento' | 'desconto'; descricao: string; valor: string }
 type Registro = {
   id: string; funcionarioId: string; nomeFuncionario: string; nomeCargo: string; competencia: string; revisao: number
+  tipo: 'mensal' | 'rescisao'
   proventos: string; descontos: string; liquido: string; liberadoEm: string | null; linhas: (Linha & { id: string })[]
 }
-type Folha = { registros: Registro[]; funcionarios?: { id: string; nome: string; cargo: string; referencia: string | null }[] }
+type Folha = { registros: Registro[]; funcionarios?: { id: string; nome: string; cargo: string; referencia: string | null; dataDesligamento: string | null }[] }
+const camposMensais = [
+  ['reflexos', 'Reflexos conferidos da remuneração variável (R$)'], ['baseFerias', 'Base mensal de férias conferida (R$)'],
+  ['feriasAntecipadas', 'Férias líquidas já adiantadas no período (R$)'], ['inssFeriasRetido', 'INSS de férias já retido (R$)'],
+  ['irrfFeriasRetido', 'IRRF de férias já retido (R$)'],
+] as const
+const camposRescisaoQuantidade = [
+  ['diasAviso', 'Dias de aviso', 90], ['diasSaldo', 'Dias de saldo salarial após conferência', 30],
+  ['diasFeriasAdquiridas', 'Dias de férias adquiridas a indenizar', 360], ['diasFeriasEmDobro', 'Dias de férias em dobro', 360],
+  ['diasDireitoFerias', 'Dias de direito na base de férias proporcionais', 30], ['avosFerias', 'Avos de férias proporcionais', 12],
+  ['avosDecimo', 'Avos de 13º proporcional', 12],
+] as const
+const camposRescisaoValor = [
+  ['mediaVariavel', 'Média variável da base rescisória (R$)'], ['valoresMes', 'Verbas salariais do mês conferidas (R$)'],
+  ['descontosFolha', 'Deduções salariais que reduzem a base (R$)'], ['adiantamento13', '13º já adiantado (R$)'],
+  ['adiantamentoMensal', 'Adiantamento salarial do mês (R$)'], ['baseMultaFgts', 'Base rescisória do FGTS conferida (R$)'],
+] as const
+
+function FormularioRescisao({ funcionarioId, competencia, ocupado, salvar }: {
+  funcionarioId: string; competencia: string; ocupado: boolean; salvar: (corpo: Record<string, unknown>) => void
+}) {
+  const [motivo, setMotivo] = useState('')
+  const [aviso, setAviso] = useState('')
+  return <form className="grid items-end gap-3 sm:grid-cols-2" onSubmit={(e) => {
+    e.preventDefault()
+    const campos = new FormData(e.currentTarget)
+    salvar({ funcionarioId, competencia, motivo, aviso, pagamentoEm: campos.get('pagamentoEm'),
+      dependentes: Number(campos.get('dependentes')), observacao: campos.get('observacao'),
+      ...Object.fromEntries(camposRescisaoQuantidade.map(([chave]) => [chave, Number(campos.get(chave))])),
+      ...Object.fromEntries(camposRescisaoValor.map(([chave]) => [chave, campos.get(chave)])),
+    })
+  }}>
+    <SelectPadrao rotulo="Motivo do desligamento" obrigatorio valor={motivo} aoMudar={setMotivo} opcoes={[
+      { value: 'dispensa', label: 'Dispensa sem justa causa' }, { value: 'pedido', label: 'Pedido de demissão' },
+      { value: 'acordo', label: 'Acordo' }, { value: 'justa_causa', label: 'Justa causa' }, { value: 'fim_contrato', label: 'Término regular de contrato' },
+    ]} />
+    <SelectPadrao rotulo="Aviso prévio" obrigatorio valor={aviso} aoMudar={setAviso} opcoes={[
+      { value: 'trabalhado', label: 'Trabalhado' }, { value: 'indenizado', label: 'Indenizado' },
+      { value: 'descontado', label: 'Descontado' }, { value: 'dispensado', label: 'Dispensado' }, { value: 'inaplicavel', label: 'Não se aplica' },
+    ]} />
+    <InputPadrao rotulo="Data de pagamento" name="pagamentoEm" type="date" required />
+    <InputPadrao rotulo="Dependentes para IRRF" name="dependentes" type="number" min={0} max={20} defaultValue={0} required />
+    {camposRescisaoQuantidade.map(([chave, rotulo, max]) => <InputPadrao key={chave} name={chave} rotulo={rotulo} type="number" min={0} max={max} required />)}
+    {camposRescisaoValor.map(([chave, rotulo]) => <InputPadrao key={chave} name={chave} rotulo={rotulo} inputMode="decimal" required />)}
+    <InputPadrao rotulo="Conferência do RH (afastamentos, feriados, projeção do aviso)" name="observacao" minLength={5} maxLength={500} required />
+    <Button type="submit" disabled={ocupado || !motivo || !aviso}>Gerar rascunho de rescisão</Button>
+  </form>
+}
 
 function Editor({ registro, referencia, ocupado, salvar }: {
   registro?: Registro; referencia: string | null; ocupado: boolean; salvar: (linhas: Linha[]) => void
@@ -138,12 +207,15 @@ export function ContrachequesRh() {
   const [mes, setMes] = useState(mesAtual)
   const [funcionarioId, setFuncionario] = useState('')
   const [confirmando, setConfirmando] = useState(false)
+  const [complementar, setComplementar] = useState(false)
+  const [tipoDocumento, setTipoDocumento] = useState('mensal')
   const meus = !gestao || pessoal
   const rota = !mes || (meus && !acessoPessoal) ? '' : (meus ? '/meus-contracheques' : '/contracheques') + '?competencia=' + mes
   const { dados, erro, aviso, ocupado, setErro, gravar } = useFolha<Folha>(rota)
   const funcionario = dados?.funcionarios?.find((f) => f.id === funcionarioId)
-  const registro = dados?.registros.find((r) => meus || r.funcionarioId === funcionarioId)
-  function mudarSelecao(acao: () => void) { setConfirmando(false); setErro(''); acao() }
+  const documentos = dados?.registros.filter((r) => meus || r.funcionarioId === funcionarioId) ?? []
+  const registro = meus && documentos.length === 1 ? documentos[0] : documentos.find((r) => r.tipo === tipoDocumento)
+  function mudarSelecao(acao: () => void) { setConfirmando(false); setComplementar(false); setErro(''); acao() }
   return <main className="min-w-0 space-y-4">
     <TituloPagina caminho="Pessoas > Contracheques">Contracheques</TituloPagina>
     {erro && <p role="alert" className="text-destructive">{erro}</p>}
@@ -156,17 +228,20 @@ export function ContrachequesRh() {
     </nav>}
     <div className="grid max-w-2xl gap-3 sm:grid-cols-2 print:hidden">
       <InputPadrao rotulo="Competência" type="month" value={mes} disabled={ocupado}
-        onChange={(e) => mudarSelecao(() => { setMes(e.target.value); setFuncionario('') })} />
+        onChange={(e) => mudarSelecao(() => { setMes(e.target.value); setFuncionario(''); setTipoDocumento('mensal') })} />
       {!meus && <SelectPadrao rotulo="Funcionário" valor={funcionarioId} disabled={!dados || ocupado}
-        aoMudar={(id) => mudarSelecao(() => setFuncionario(id))}
+        aoMudar={(id) => mudarSelecao(() => { setFuncionario(id); setTipoDocumento('mensal') })}
         opcoes={dados?.funcionarios?.map((f) => ({ value: f.id, label: f.nome + ' · ' + f.cargo })) ?? []} />}
+      {(funcionario?.dataDesligamento || documentos.length > 1) && <SelectPadrao rotulo="Documento" valor={tipoDocumento}
+        aoMudar={(tipo) => mudarSelecao(() => setTipoDocumento(tipo))}
+        opcoes={[{ value: 'mensal', label: 'Contracheque mensal' }, { value: 'rescisao', label: 'Rescisão' }]} />}
     </div>
     {rota && !dados && !erro && <p role="status">Carregando contracheques…</p>}
     {meus && dados && !registro && <p>Nenhum contracheque liberado nesta competência.</p>}
     {!meus && dados?.funcionarios?.length === 0 && <p>Nenhum funcionário com vínculo nesta competência.</p>}
     {registro && <article className="contracheque-impresso space-y-3">
       <CardPadrao titulo={registro.nomeFuncionario}>
-        <p className="break-words">{registro.nomeCargo} · {mesBr(registro.competencia)} · {registro.liberadoEm ? 'Liberado' : 'Rascunho'}</p>
+        <p className="break-words">{registro.nomeCargo} · {mesBr(registro.competencia)} · {registro.tipo === 'rescisao' ? 'Rescisão' : 'Mensal'} · {registro.liberadoEm ? 'Liberado' : 'Rascunho'}</p>
         <ul className="my-3 divide-y divide-border">{registro.linhas.map((l) =>
           <li className="flex flex-wrap justify-between gap-2 py-2" key={l.id}>
             <span className="min-w-0 break-words">{l.descricao} · {l.tipo === 'provento' ? 'Provento' : 'Desconto'}</span>
@@ -190,7 +265,7 @@ export function ContrachequesRh() {
         </div>}
       </CardPadrao>
     </article>}
-    {!meus && edita && funcionario && !registro && <CardPadrao titulo="Gerar rascunho mensal" className="print:hidden">
+    {!meus && edita && funcionario && tipoDocumento === 'mensal' && !funcionario.dataDesligamento && !registro && <CardPadrao titulo="Gerar rascunho mensal" className="print:hidden">
       <form className="grid items-end gap-3 sm:grid-cols-2" onSubmit={(e) => {
         e.preventDefault()
         const campos = new FormData(e.currentTarget)
@@ -198,20 +273,34 @@ export function ContrachequesRh() {
         void gravar(() => clienteHttp.post(base + '/contracheques/gerar', {
           funcionarioId, competencia: mes, pagamentoEm: campos.get('pagamentoEm'),
           dependentes: Number(campos.get('dependentes')), comissaoConferida: Number(variavel.replace(',', '.')) === 0 ? '0' : variavel,
+          ...(complementar ? { adicionais: { minutosFalta: Number(campos.get('minutosFalta')),
+            ...Object.fromEntries(camposMensais.map(([chave]) => [chave, campos.get(chave)])),
+          } } : {}),
         }), 'Rascunho mensal gerado para revisão.')
       }}>
         <InputPadrao rotulo="Data de pagamento" name="pagamentoEm" type="date" required disabled={ocupado} />
         <InputPadrao rotulo="Dependentes para IRRF" name="dependentes" type="number" min={0} max={20} defaultValue={0} required disabled={ocupado} />
         <InputPadrao rotulo="Remuneração variável conferida" name="comissaoConferida" inputMode="decimal" defaultValue="0"
           pattern="[0-9]{1,10}([,.][0-9]{1,2})?" required disabled={ocupado} />
+        <label className="flex items-center gap-2 sm:col-span-2">
+          <input type="checkbox" checked={complementar} onChange={(e) => setComplementar(e.target.checked)} /> Conferi as divergências de ponto e os dados de férias
+        </label>
+        {complementar && <>
+          <InputPadrao rotulo="Minutos de falta ou atraso a descontar" name="minutosFalta" type="number" min={0} max={45000} required />
+          {camposMensais.map(([chave, rotulo]) => <InputPadrao key={chave} name={chave} rotulo={rotulo} inputMode="decimal" required />)}
+        </>}
         <Button type="submit" disabled={ocupado}>Gerar rascunho</Button>
       </form>
-      <p className="mt-2 text-sm text-muted-foreground">Cálculo para o mês integral com ponto regular. Revise os lançamentos antes de liberar.</p>
+      <p className="mt-2 text-sm text-muted-foreground">Verifique as rubricas geradas antes da liberação.</p>
     </CardPadrao>}
-    {!meus && edita && funcionario && !registro?.liberadoEm && <CardPadrao titulo={registro ? 'Editar rascunho' : 'Lançar contracheque manualmente'} className="print:hidden">
+    {!meus && edita && funcionario?.dataDesligamento && tipoDocumento === 'rescisao' && !registro && <CardPadrao titulo="Gerar rascunho de rescisão" className="print:hidden">
+      <FormularioRescisao key={funcionarioId + ':' + mes} funcionarioId={funcionarioId} competencia={mes} ocupado={ocupado}
+        salvar={(corpo) => void gravar(() => clienteHttp.post(base + '/contracheques/gerar-rescisao', corpo), 'Rascunho de rescisão gerado para revisão.')} />
+    </CardPadrao>}
+    {!meus && edita && funcionario && !registro?.liberadoEm && (tipoDocumento === 'mensal' || registro) && <CardPadrao titulo={registro ? 'Editar rascunho' : 'Lançar contracheque manualmente'} className="print:hidden">
       <Editor key={mes + ':' + funcionario.id + ':' + (registro?.revisao ?? 0)} registro={registro} referencia={funcionario.referencia} ocupado={ocupado}
         salvar={(linhas) => void gravar(() => clienteHttp.put(base + '/contracheques', {
-          funcionarioId, competencia: mes, revisao: registro?.revisao, linhas,
+          funcionarioId, competencia: mes, tipo: tipoDocumento, revisao: registro?.revisao, linhas,
         }), 'Rascunho salvo.')} />
     </CardPadrao>}
     <style jsx global>{`

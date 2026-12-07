@@ -107,7 +107,7 @@ describe('servicoDeEstruturaWms', () => {
     await expect(
       servicoDeEstruturaWms.criarNivel(
         'company-001',
-        { nivel: 'rua', codigo: '01', nome: '', ativo: true },
+        { nivel: 'rua', codigo: '01', nome: '', ativo: true, status: 'ativo' },
         'user-001'
       )
     ).rejects.toMatchObject({
@@ -123,7 +123,7 @@ describe('servicoDeEstruturaWms', () => {
     await expect(
       servicoDeEstruturaWms.criarNivel(
         'company-001',
-        { codigo: 'C', nome: '', parentId: 'area-RC', ativo: true },
+        { codigo: 'C', nome: '', parentId: 'area-RC', ativo: true, status: 'ativo' },
         'user-001'
       )
     ).rejects.toMatchObject({
@@ -147,7 +147,7 @@ describe('servicoDeEstruturaWms', () => {
     await expect(
       servicoDeEstruturaWms.criarNivel(
         'company-001',
-        { codigo: '2', parentId: 'bloco-01' },
+        { codigo: '2', nome: '', parentId: 'bloco-01', status: 'ativo' },
         'user-001'
       )
     ).rejects.toMatchObject({

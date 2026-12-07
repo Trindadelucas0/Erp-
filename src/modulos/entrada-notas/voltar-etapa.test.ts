@@ -136,6 +136,7 @@ function buildNotaFixture(overrides: Record<string, unknown> = {}) {
     valorTotal: 100,
     dataEmissao: null,
     statusEntrada: 'entrada_contagem',
+    manifestacaoDestinatario: null as string | null,
     origem: 'xml',
     etapaAtual: 'lancamento',
     nfeCompleta: true,

@@ -8,7 +8,7 @@ it.skipIf(!executar)('recebe uma devolução uma vez e alinha financeiro, estoqu
   const { clientePrisma: db } = await import('../../compartilhado/banco-dados/cliente-prisma.js')
   const { criarServidor } = await import('../../infraestrutura/http/servidor.js')
   const { removerFotoDevolucao } = await import('./foto-devolucao.js')
-  const app = await criarServidor()
+  let app = await criarServidor()
   const empresas: string[] = []
   const usuarios: string[] = []
   async function empresa() {
@@ -106,7 +106,7 @@ it.skipIf(!executar)('recebe uma devolução uma vez e alinha financeiro, estoqu
       expedicao: { create: { saiuEm: data } },
     } })
     for (const [ordem, forma, valor] of [[0, 'credito_cliente', 16], [1, 'pix', 24]] as const) {
-      const recebivel = await db.contaReceber.create({ data: { companyId, codigo: 'AR-' + ordem, tipo: 'duplicata', valorTotal: valor } })
+      const recebivel = await db.contaReceber.create({ data: { companyId, codigo: 'AR-' + ordem, tipo: 'duplicata', valorTotal: valor, pessoaId: cliente.id } })
       const parte = await db.pagamentoVendaCaixa.create({ data: {
         companyId, vendaId: vendaMista.id, ordem, forma, valor, contaReceberId: recebivel.id,
       } })
@@ -131,6 +131,7 @@ it.skipIf(!executar)('recebe uma devolução uma vez e alinha financeiro, estoqu
       })).statusCode).toBe(204)
       pendentes.push({ caminho: caminho + '/receber', corpo: { operacaoId: randomUUID(), planoFinanceiroId: plano.id, vencimento: receber.vencimento, creditoConferido: '8' } })
     }
+    await db.orcamento.update({ where: { id: mista.id }, data: { cnpj: '' } })
     expect((await request(pendentes[0].caminho, conferente, { ...pendentes[0].corpo, creditoConferido: '16' })).statusCode).toBe(409)
     const finalizadas = await Promise.all(pendentes.map(({ caminho, corpo }) => request(caminho, conferente, corpo)))
     expect(finalizadas.map((r) => r.statusCode)).toEqual([200, 200])
@@ -140,6 +141,11 @@ it.skipIf(!executar)('recebe uma devolução uma vez e alinha financeiro, estoqu
     expect(await db.creditoClienteRestituicao.count({ where: { companyId, tituloId: conta.id } })).toBe(2)
     const titulos = await db.contaPagar.findMany({ where: { companyId, tipo: 'duplicata' } })
     expect(titulos.map((titulo) => titulo.valorTotal.toNumber())).toEqual([12, 12])
+    expect(titulos.map((titulo) => titulo.pessoaId)).toEqual([cliente.id, cliente.id])
+    await app.close()
+    app = await criarServidor()
+    const aposReinicio = await request(pendentes[0].caminho, conferente, pendentes[0].corpo)
+    expect(aposReinicio.json()).toEqual(finalizadas[0].json())
   } finally {
     await app.close()
     const filtro = { companyId: { in: empresas } }

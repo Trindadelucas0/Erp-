@@ -1089,7 +1089,7 @@ export function ConteudoDaPaginaDeUsuarios() {
           )}
         </div>
 
-        <div className="overflow-x-auto rounded-md border border-border">
+        <div className="relative overflow-x-auto rounded-md border border-border">
           <table className="w-full min-w-[800px] text-sm">
             <colgroup>
               <col />

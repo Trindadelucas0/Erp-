@@ -3,7 +3,7 @@
 Atualizado em 07/12/2026.
 
 - Integração bancária de boletos adiada a pedido do usuário. O Caixa permanece com os meios operacionais já disponíveis.
-- Contracheques tem geração assistida de rascunho para meses integrais com ponto regular, com salário vigente, INSS, IRRF e vale-transporte. Casos especiais exigem a rotina manual revisada.
+- Contracheques gera rascunho mensal regular e especial com as regras vigentes e as informações complementares do RH. O desligamento tem geração separada de rescisão. Férias com abono, conflito de ponto durante férias e adicionais de risco simultâneos exigem lançamento conferido.
 
 
 - Minha missão permite iniciar lote manual com dois a cinco pedidos e caixa própria. O coletor também pode agrupar até três pedidos pequenos. Limites configuráveis por empresa e paridade dos indicadores seguem pendentes.
@@ -13,10 +13,10 @@ Atualizado em 07/12/2026.
 
 - Separação e conferência convertem códigos de embalagem master em unidades pelo cadastro da empresa. O lote mantém a conferência e a caixa de cada pedido separadas.
 
-- A NF-e de pedido usa os meios do Caixa, o troco e a confirmação do tipo de Pix. A prova com transmissão real depende de configuração Focus de homologação.
+- A NF-e de pedido usa os meios do Caixa, o troco e a confirmação do tipo de Pix. O teste local cobriu envio, timeout, consulta, reenvio, rejeição e autorização com histórico persistido. A transmissão real depende de configuração Focus de homologação.
 
-- A instalação limpa em esquema isolado do `erp_main2_test` aplicou as 140 migrations. A atualização dos dois bancos locais da `main2` preservou as contagens conferidas. O ambiente de testes ainda não tem empresa configurada para transmissão Focus em homologação.
-- O manifesto de produção conferiu as 90 rotas e os testes responsivos passaram nas quatro larguras nas telas recentes de Caixa, Missão, Dashboard, Vendas, Comissão, Salários, Contracheques e Devoluções. A conferência funcional dos 90 fluxos permanece em aberto.
+- A instalação limpa em esquema isolado do `erp_main2_test` aplicou as 142 migrations. A atualização das duas cópias locais da `main2` preservou as contagens de 15 conjuntos. O ambiente de testes ainda não tem empresa configurada para transmissão Focus em homologação.
+- As 90 rotas passaram por navegação no Chromium nas quatro larguras. A cobertura de gravação, isolamento e persistência está discriminada no [relatório de validação](18-validacao-rotas.md).
 
 - MIG-005G: convocação no coletor para separadores disponíveis, com oferta exclusiva, aceite, recusa e expiração persistidos. A paridade dos indicadores segue pendente.
 

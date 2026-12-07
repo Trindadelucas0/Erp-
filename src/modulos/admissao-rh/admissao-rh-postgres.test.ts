@@ -63,6 +63,9 @@ it.skipIf(!executar)('revoga convites, protege anexos e separa aprovação traba
       motivoRevisao: null, arquivos: [],
     })
     expect(publico.headers['cache-control']).toBe('private, no-store')
+    expect((await solicitar('/publico/convite', 'Admissao ' + 'x'.repeat(43))).statusCode).toBe(404)
+    await db.admissaoRh.update({ where: { companyId_id: { companyId, id } }, data: { tokenExpiraEm: new Date(Date.now() - 1000) } })
+    expect((await solicitar('/publico/convite', authConvite)).statusCode).toBe(404)
     const novo = await solicitar('/' + id + '/acoes', rh.auth, { acao: 'renovar' })
     expect((await solicitar('/publico/convite', authConvite)).statusCode).toBe(404)
     const authNovo = 'Admissao ' + novo.json().token

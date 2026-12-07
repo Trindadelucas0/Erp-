@@ -238,6 +238,7 @@ describe('resolverDivergenciaContagem', () => {
     await expect(
       servicoEntradaNotas.resolverDivergenciaContagem('c1', 'nota-1', 'user-1', {
         senha: 'senha-correta',
+        explicacao: 'Conferência da nota de teste.',
         anexo: { mimeType: '', base64Arquivo: '', nomeArquivo: '' },
       })
     ).rejects.toBeInstanceOf(ErroDaAplicacao)

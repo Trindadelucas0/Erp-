@@ -53,7 +53,7 @@ describe('listarDisponiveis — sessão ativa oculta nota mas expõe retomada', 
       { nfeRecebidaId: 'nota-1' },
     ] as never)
     vi.mocked(clientePrisma.nfeRecebida.findMany).mockResolvedValue([notaBase] as never)
-    vi.mocked(clientePrisma.contagemEntrada.findMany).mockImplementation(async (args) => {
+    const buscarContagens = async (args: Parameters<typeof clientePrisma.contagemEntrada.findMany>[0]) => {
       const statusIn = (args as { where?: { status?: { in?: string[] } } })?.where?.status?.in ?? []
       if (statusIn.includes('em_andamento') || statusIn.includes('aberta')) {
         return [
@@ -107,7 +107,8 @@ describe('listarDisponiveis — sessão ativa oculta nota mas expõe retomada', 
           notas: [],
         },
       ] as never
-    })
+    }
+    vi.mocked(clientePrisma.contagemEntrada.findMany).mockImplementation(buscarContagens as unknown as typeof clientePrisma.contagemEntrada.findMany)
   })
 
   it('nota em sessão ativa não aparece em notas, mas aparece em sessoesAtivas', async () => {
@@ -199,7 +200,7 @@ describe('cancelarSessao — libera nota para nova contagem', () => {
     })
     expect(resultado).toEqual({ ok: true })
 
-    const txFn = vi.mocked(clientePrisma.$transaction).mock.calls[0]?.[0] as (
+    const txFn = vi.mocked(clientePrisma.$transaction).mock.calls[0]?.[0] as unknown as (
       tx: {
         contagemEntrada: { updateMany: ReturnType<typeof vi.fn> }
         nfeRecebida: { updateMany: ReturnType<typeof vi.fn> }
@@ -270,7 +271,7 @@ describe('criarSessao — não altera statusEntrada da NF', () => {
       ],
     })
 
-    const txFn = vi.mocked(clientePrisma.$transaction).mock.calls[0]?.[0] as (
+    const txFn = vi.mocked(clientePrisma.$transaction).mock.calls[0]?.[0] as unknown as (
       tx: {
         contagemEntrada: { create: ReturnType<typeof vi.fn> }
         nfeRecebida: { updateMany: ReturnType<typeof vi.fn> }

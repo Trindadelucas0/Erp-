@@ -1,6 +1,6 @@
 {
   "name": "erp",
-  "version": "1.50.11",
+  "version": "1.50.12",
   "private": true,
   "type": "module",
   "scripts": {
@@ -29,7 +29,7 @@
     "db:studio": "tsx scripts/executar-prisma.ts studio",
     "db:generate": "tsx scripts/executar-prisma.ts generate",
     "check:no-json-storage": "node scripts/verificar-sem-banco-json.mjs",
-    "test": "vitest run",
+    "test": "vitest run --exclude \"frontend/**\"",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:frontend": "npm --prefix frontend run test --",

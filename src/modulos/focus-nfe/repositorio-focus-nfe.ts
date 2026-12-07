@@ -201,7 +201,7 @@ async function listarNfesPorPainel(
   return clientePrisma.nfeRecebida.findMany({
     where: {
       companyId,
-      statusEntrada: { in: statuses },
+      statusEntrada: { in: [...statuses] },
       ...tipoFiltro,
       ...dataFiltro,
       ...buscaFiltro,
@@ -262,7 +262,7 @@ async function contarCtesForaDoFiltroData(
     where: {
       companyId,
       tipoDocumento: 'cte',
-      statusEntrada: { in: statuses },
+      statusEntrada: { in: [...statuses] },
       OR: foraDoIntervalo,
     },
   })

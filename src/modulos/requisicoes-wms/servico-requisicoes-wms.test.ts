@@ -648,8 +648,7 @@ describe('servicoDeRequisicoesWms', () => {
       responsavelId: 'u2',
     })
 
-    expect(resultado.responsavelId).toBe('u2')
-    expect(resultado.status).toBe('atribuida')
+    expect(resultado).toMatchObject({ responsavelId: 'u2', status: 'atribuida' })
     expect(repositorioDeRequisicoesWms.atualizar).not.toHaveBeenCalled()
   })
 
@@ -706,8 +705,7 @@ describe('servicoDeRequisicoesWms', () => {
     const primeiro = await servicoDeRequisicoesWms.bipar('c1', 'req-1', 'eu', {
       valor: '7891234567890',
     })
-    expect(primeiro.qtdExecutada).toBe(1)
-    expect(primeiro.conferenciaOk).toBe(false)
+    expect(primeiro).toMatchObject({ qtdExecutada: 1, conferenciaOk: false })
 
     vi.mocked(repositorioDeRequisicoesWms.buscarPorId).mockResolvedValue({
       ...base,
@@ -716,8 +714,7 @@ describe('servicoDeRequisicoesWms', () => {
     const segundo = await servicoDeRequisicoesWms.bipar('c1', 'req-1', 'eu', {
       valor: '7891234567890',
     })
-    expect(segundo.qtdExecutada).toBe(2)
-    expect(segundo.conferenciaOk).toBe(true)
+    expect(segundo).toMatchObject({ qtdExecutada: 2, conferenciaOk: true })
     expect(repositorioDeRequisicoesWms.atualizar).toHaveBeenLastCalledWith(
       'c1',
       'req-1',

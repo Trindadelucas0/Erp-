@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AnaliseJson } from './tipos-analise.js'
 
 vi.mock('./repositorio-entrada-notas.js', () => ({
   repositorioEntradaNotas: {
@@ -425,8 +426,9 @@ describe('Status pós-lançamento — "Aguardando chegada" (NFe 55 com produto)'
     expect(fake.getEstado().finalidadeEntrada).toBe(null)
     expect(fake.getEstado().statusEntrada).toBe('em_analise')
     expect(detalhe.nota.statusEntrada).toBe('em_analise')
-    expect(detalhe.nota.analise?.cadastro?.status).toBe('bloqueante')
-    expect(String(detalhe.nota.analise?.cadastro?.bloqueios?.[0] ?? '')).toMatch(/finalidade/i)
+    const analise = detalhe.nota.analise as AnaliseJson | null
+    expect(analise?.cadastro?.status).toBe('bloqueante')
+    expect(String(analise?.cadastro?.bloqueios?.[0] ?? '')).toMatch(/finalidade/i)
   })
 
   it('só Revenda no cadastro sem finalidade → pré-marca revenda e segue o fluxo', async () => {
@@ -440,7 +442,8 @@ describe('Status pós-lançamento — "Aguardando chegada" (NFe 55 com produto)'
     expect(fake.getEstado().finalidadeEntrada).toBe('revenda')
     expect(fake.getEstado().statusEntrada).toBe('aguardando_chegada')
     expect(detalhe.nota.statusEntrada).toBe('aguardando_chegada')
-    expect(String(detalhe.nota.analise?.cadastro?.bloqueios?.[0] ?? '')).not.toMatch(/finalidade/i)
+    const analise = detalhe.nota.analise as AnaliseJson | null
+    expect(String(analise?.cadastro?.bloqueios?.[0] ?? '')).not.toMatch(/finalidade/i)
   })
 
   it('só Consumo no cadastro sem finalidade → pré-marca uso_consumo e entra no dossiê', async () => {

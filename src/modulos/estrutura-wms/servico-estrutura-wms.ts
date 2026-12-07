@@ -333,9 +333,6 @@ async function moverNivel(
   })
   if (novoPaiId) {
     const pai = await repositorioDeEstruturaWms.buscarPorId(companyId, novoPaiId)
-    if (!pai || pai.companyId === undefined) {
-      /* company already scoped */
-    }
     if (!pai) throw new ErroDaAplicacao('Nível pai não encontrado', 404)
   }
 

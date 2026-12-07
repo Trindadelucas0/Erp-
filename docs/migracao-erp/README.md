@@ -37,3 +37,4 @@ Em 04/12/2026, a origem está limpa em `D:\Area de Trabalho\erp-frontend-`, bran
 - [Banco independente](08-banco-de-dados.md)
 - [Linha de base e problemas](12-registro-de-bugs.md)
 - [Status de retomada](17-status-atual.md)
+- [Validação das 90 rotas](18-validacao-rotas.md)
