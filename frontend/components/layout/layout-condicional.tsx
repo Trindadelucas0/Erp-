@@ -11,7 +11,7 @@ const LayoutPrincipal = dynamic(
   { ssr: false }
 )
 
-const ROTAS_SEM_LAYOUT = ['/login']
+const ROTAS_SEM_LAYOUT = ['/login', '/terminal-ponto', '/comprovante-ponto']
 const PREFIXOS_SEM_LAYOUT = ['/portal-fornecedor', '/receber-pagamento/totem', '/orcamento-cliente/', '/admissao/']
 
 type Props = {

@@ -9,6 +9,7 @@ import { repositorioDePermissoes } from '../permissoes/repositorio-permissoes.js
 import { repositorioDeEmpresas } from '../empresas/repositorio-empresas.js'
 import {
   montarPaginasPermitidasParaUsuario,
+  PAGINAS_PONTO_PROPRIO,
   usuarioEhAdmin,
 } from '../../compartilhado/paginas/registro-de-paginas.js'
 import { paginaPossuiAbasNoCatalogo } from '../../compartilhado/paginas/registro-de-abas.js'
@@ -69,14 +70,16 @@ async function buscarPerfilDoUsuarioLogado(idDoUsuario: string) {
   const roleIds = usuario.roles.map(
     (item) => (item as { roleId: string }).roleId ?? item.role.id
   )
-  const [chavesPaginasDosPapeis, linhasAbas] = await Promise.all([
+  const [chavesPaginasDosPapeis, linhasAbas, temVinculoPonto] = await Promise.all([
     repositorioDeAcessoTelas.buscarPaginasPorRoleIds(roleIds),
     repositorioDeAcessoTelas.buscarAbasPorRoleIds(roleIds),
+    clientePrisma.funcionarioAcesso.findFirst({ where: { userId: idDoUsuario }, select: { funcionarioId: true } }),
   ])
   const paginasPermitidas = montarPaginasPermitidasParaUsuario(
     ehAdmin,
     chavesPaginasDosPapeis
   )
+  if (temVinculoPonto) paginasPermitidas.push(...PAGINAS_PONTO_PROPRIO)
   let abasPorPagina: Record<string, string[]> = {}
   if (!ehAdmin) {
     abasPorPagina = montarAbasPorPaginaDaUniao(linhasAbas)

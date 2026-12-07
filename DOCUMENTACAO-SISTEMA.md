@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.44.0 — Contratação
-**Última atualização:** 07/12/2026 (Pessoas → Contratação e Aprovações pendentes)
+**Versão do sistema:** 1.45.0 — Controle de ponto
+**Última atualização:** 07/12/2026 (Pessoas → Controle de ponto, Terminal e Comprovantes)
 
 ## 1. Modo correção de bug
 
@@ -10,6 +10,8 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 ## 2. Versões
 
 ### 2.1 Histórico
+
+- **1.45.0 — Controle de ponto (07/12/2026).** Funcionários vinculados registram ponto com seu login no Terminal e consultam comprovantes. A gestão consulta o espelho a partir de jornadas e feriados e grava ajustes com motivo, preservando os originais.
 
 - **1.44.0 — Contratação (07/12/2026).** O RH gera um convite, confere a ficha e os documentos do contratado e aprova o vínculo. A liberação de acesso ao ERP ocorre em **Aprovações pendentes**.
 
@@ -326,6 +328,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+**Pessoas → Controle de ponto.** Se o funcionário já tem usuário mas ainda não está vinculado, o administrador seleciona o funcionário e usa **Vincular acesso do funcionário**. No **Terminal de ponto**, o funcionário entra com o próprio login e clica em **Registrar ponto**. Abra **Meus comprovantes de ponto** para consultar, imprimir ou salvar em PDF. Em **Controle de ponto**, selecione o funcionário e o período, clique em **Consultar** e abra **Ver marcações e ajustes** para revisar um dia.
+
 **Pessoas → Contratação.** Selecione a empresa, clique em **Nova contratação** e informe CPF, cargo, jornada e data de admissão. Use **Gerar link de admissão** e envie o link ao contratado. Na lista, escolha **Conferir**, revise a ficha e os documentos e clique em **Aprovar admissão** ou **Devolver para correção**. Ao devolver, compartilhe o novo link. Um administrador usa **Pessoas → Aprovações pendentes**, seleciona um papel e clica em **Liberar acesso**. O papel define as permissões do ERP e o cargo define o vínculo de trabalho.
 
 **Logística → Minha missão.** Selecione a empresa, registre os saldos por endereço e assuma uma venda paga na fila. Leia o endereço, o código e a quantidade de cada item. Informe os volumes e a área de expedição para enviar à **Conferência de separação**. Outro operador assume a conferência e registra as leituras. Com as quantidades corretas, confirme a saída em **Entregas** ou a retirada no balcão ou no **Totem de retirada**. Consulte o resultado em **Indicadores de separação**.
@@ -366,8 +370,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.44.0 — Contratação |
-| Última atualização | 07/12/2026 (Pessoas → Contratação e Aprovações pendentes) |
+| Versão do sistema  | 1.45.0 — Controle de ponto |
+| Última atualização | 07/12/2026 (Pessoas → Controle de ponto, Terminal e Comprovantes) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -646,8 +650,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.42.0 | Entregas | Agendamento, saída, confirmação de entrega e retirada no balcão ou totem. | `/entregas`, `/totem-retirada` |
 | 1.43.0 | Minha missão | Separação por endereço e lote, conferência cega e indicadores. | `/separacao/missao`, `/separacao/conferencia`, `/separacao/indicadores` |
 | 1.44.0 | Contratação | Convite de admissão, conferência de documentos e liberação de acesso pelo administrador. | `/pessoas/contratacao`, `/admissao/[token]`, `/aprovacoes-pendentes` |
+| 1.45.0 | Controle de ponto | Marcações pessoais, comprovantes, espelho e ajustes auditados. | `/pessoas/controle-ponto`, `/terminal-ponto`, `/comprovante-ponto` |
 
-**Versão vigente:** 1.44.0 — Contratação.
+**Versão vigente:** 1.45.0 — Controle de ponto.
 
 ### Endereços em desenvolvimento local
 
@@ -858,6 +863,8 @@ flowchart LR
 
 
 ### 3.6 Roteiro rápido sintoma → onde olhar
+
+Se o Terminal informar que o usuário precisa de vínculo, o administrador vincula o login ao cadastro de Funcionário da empresa ativa em **Controle de ponto**. Para conferir um horário ajustado, abra **Ver marcações e ajustes** no dia da marcação. Ver §6.35 e `src/modulos/ponto/`.
 
 Se o link de **Admissão** não abrir, confira em **Contratação** se ele expirou, foi renovado ou a ficha já foi enviada. Se o colaborador ainda não conseguir entrar no ERP após a aprovação, confira a decisão em **Aprovações pendentes**. Ver §6.34 e `src/modulos/admissao-rh/`.
 
@@ -1093,6 +1100,15 @@ Pontos fixos:
 **Backlog (fora do escopo atual):** ao aprovar o pedido, gerar previsão financeira e painel de previsão de entrega/reposição para vendedores.
 
 ### 3.8 Mapa comercial (apresentação a cliente)
+
+```mermaid
+flowchart LR
+  TV[Vincular funcionário ao login da empresa] --> TM[Registrar ponto no Terminal]
+  TM --> TC[Consultar e imprimir comprovante]
+  TM --> TE[Consultar espelho do dia]
+  TE --> TA[Informar motivo e registrar ajuste se necessário]
+  TA --> TH[Histórico conserva a marcação original e o ajuste]
+```
 
 ```mermaid
 flowchart LR
@@ -5067,7 +5083,7 @@ Legado API
 
 ### 6.24 Pessoas → Jornadas — `/pessoas/jornadas`
 
-**Objetivo:** cadastrar escalas de trabalho da empresa ativa para uso no cadastro de funcionários e, futuramente, ponto e folha. O vínculo com Funcionários foi integrado na versão 1.36.0; ainda não há cálculo de pagamento.
+**Objetivo:** cadastrar escalas de trabalho da empresa ativa para uso em Funcionários e Controle de ponto. A escala define o previsto no espelho. Folha e cálculo de pagamento continuam pendentes.
 
 **Resumo visual:** Pessoas → Jornadas → **+ Nova jornada** → dias e períodos → carga calculada → compensação → **Cadastrar jornada**. Clique numa linha para editar ou excluir. A tela consulta `GET /jornadas`; as ações usam `POST`, `PUT /:id` e `DELETE /:id`.
 
@@ -5275,6 +5291,22 @@ O vínculo trabalhista nasce ao aprovar a ficha. O acesso ao ERP nasce em uma se
 Permissões de RH em **Configurações → Geral → Papéis** com `admissao-rh:view`, `admissao-rh:create`, `admissao-rh:edit` e `admissao-rh:approve`, além do acesso à página Contratação. A decisão sobre o login exige administrador. O PostgreSQL guarda estado, vínculos, metadados e histórico. Os anexos ficam em armazenamento protegido com acesso autorizado por empresa. A ficha não realiza envio externo ao eSocial. Benefícios, campos bancários, parametrização trabalhista completa e integração com folha continuam como diferenças da origem.
 
 **Onde olhar no código.** `frontend/app/pessoas/contratacao/`, `frontend/app/admissao/[token]/`, `frontend/app/aprovacoes-pendentes/`, `src/modulos/admissao-rh/`, `src/modulos/funcionarios/criar-funcionario-no-banco.ts`.
+
+### 6.35 Pessoas → Controle de ponto, Terminal de ponto e Comprovantes
+
+O Terminal usa o login do colaborador associado ao Funcionário da empresa. O horário da marcação vem do servidor PostgreSQL e é exibido no fuso de Brasília.
+
+| Tela | Campo ou ação | Quem usa | Regra e destino |
+| --- | --- | --- | --- |
+| Controle de ponto | Funcionário, Data inicial e Data final | Gestão | Consulta até 62 dias civis por vez. O espelho exibe jornada, folgas de feriados, horas pareadas e marcações em aberto. |
+| Controle de ponto | Vincular acesso do funcionário | Administrador | Associa usuário ativo da empresa a funcionário ativo. Uma associação por funcionário e por usuário na empresa. |
+| Terminal de ponto | Registrar ponto | Funcionário vinculado | Cria registro sequencial da empresa. Repetir a mesma operação devolve o original. Uma nova ação gera novo registro. |
+| Controle de ponto | Desconsiderar e Incluir marcação | Gestão autorizada | Motivo obrigatório. Ajustes ficam em registros próprios, com autor e data. A inclusão respeita o vínculo e o horário atual. |
+| Comprovantes | Abrir comprovante e Imprimir ou salvar em PDF | Funcionário ou gestão autorizada | Dados da marcação original, identificação na data do registro e código de integridade. |
+
+O PostgreSQL bloqueia alterações e exclusões das marcações originais e dos ajustes. O espelho usa o calendário da empresa e a jornada atualmente vinculada ao funcionário. Leituras no mesmo minuto ficam no histórico e entram uma vez nas horas consideradas. O funcionário só consulta os próprios comprovantes. A gestão usa `ponto:view` e `ponto:edit`, mais acesso à página. A implantação cobre registro interno por sessão, espelho e comprovante de marcação. Integração com leitor biométrico, arquivos fiscais de ponto, abonos e cálculo de folha seguem pendentes de implementação e homologação.
+
+**Onde olhar no código.** `frontend/app/terminal-ponto/`, `frontend/app/comprovante-ponto/`, `frontend/app/pessoas/controle-ponto/`, `src/modulos/ponto/`, `prisma/schema.prisma`.
 
 ## 7. Regras de negócio consolidadas
 
