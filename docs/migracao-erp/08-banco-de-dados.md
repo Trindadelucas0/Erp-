@@ -71,3 +71,9 @@ O arquivo versionado `.main2-db-guard` permite `erp_main2`, `erp_main2_test` e a
 **MIG-005G (07/12/2026).** A migration 136 registra ofertas de missão no PostgreSQL e exige uma única oferta aberta por operador e por venda. Preserve o histórico e as missões existentes na reversão.
 
 **MIG-007B.** A migration 137 cria linhas de pagamento fiscal e valor de troco por nota. Preserva as notas anteriores e seus meios de pagamento.
+
+**MIG-006B.** A migration 138 acrescenta o vínculo entre crédito de devolução e pagamento da próxima compra. Os títulos existentes permanecem no formato original.
+
+**MIG-005I.** A migration 139 identifica o lote e a caixa de cada missão de venda. Missões anteriores continuam individuais.
+
+**MIG-005J.** A migration 140 incorpora pedidos adicionais a uma mesma convocação. Ofertas existentes mantêm um único pedido.

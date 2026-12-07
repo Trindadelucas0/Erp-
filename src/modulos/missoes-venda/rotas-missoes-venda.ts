@@ -5,7 +5,7 @@ import { middlewareDeAutenticacao } from '../../infraestrutura/autenticacao/midd
 import { middlewareDeAutorizacao, middlewareDeAutorizacaoQualquer } from '../../infraestrutura/autenticacao/middleware-de-autorizacao.js'
 import { middlewareEmpresaAtiva } from '../../infraestrutura/autenticacao/middleware-empresa-ativa.js'
 import { repositorioDePermissoes } from '../permissoes/repositorio-permissoes.js'
-import { buscarConvocacao, detalharMissao, esquemaAcaoMissao, executarAcaoMissao, indicadoresMissoes, listarMissoes, responderConvocacao } from './missoes-venda.js'
+import { assumirLote, buscarConvocacao, detalharMissao, esquemaAcaoMissao, esquemaLoteSeparacao, executarAcaoMissao, indicadoresMissoes, listarMissoes, responderConvocacao } from './missoes-venda.js'
 
 const numeroPagina = z.coerce.number().int().min(1).max(100_000).default(1)
 const parametros = z.object({ id: z.string().uuid() })
@@ -26,9 +26,17 @@ export async function rotasMissoesVenda(app: FastifyInstance) {
   const podeSupervisionar = (req: FastifyRequest) =>
     repositorioDePermissoes.usuarioPossuiPermissao(req.idDoUsuario!, 'missoes:edit')
   const convocar = { preHandler: [...auth, middlewareDeAutorizacaoQualquer('missoes:view', 'missoes:edit')], bodyLimit: 1024 }
-  app.post('/missao/convocacoes', convocar, (req, reply) => {
+  app.post('/missao/lotes', convocar, (req, reply) => {
+    const entrada = esquemaLoteSeparacao.safeParse(req.body)
+    if (!entrada.success) throw new ErroDaAplicacao('Selecione de dois a cinco pedidos diferentes.', 400)
     reply.header('Cache-Control', 'private, no-store')
-    return buscarConvocacao(empresa(req), req.idDoUsuario!)
+    return assumirLote(empresa(req), req.idDoUsuario!, entrada.data)
+  })
+  app.post('/missao/convocacoes', convocar, (req, reply) => {
+    const dados = z.object({ agrupar: z.boolean().default(false) }).strict().safeParse(req.body ?? {})
+    if (!dados.success) throw new ErroDaAplicacao('Preferência de convocação inválida.', 400)
+    reply.header('Cache-Control', 'private, no-store')
+    return buscarConvocacao(empresa(req), req.idDoUsuario!, dados.data.agrupar)
   })
   app.post('/missao/convocacoes/:id', convocar, (req) => {
     const id = parametros.safeParse(req.params)

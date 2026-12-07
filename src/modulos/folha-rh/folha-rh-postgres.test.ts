@@ -40,6 +40,12 @@ it.skipIf(!executar)('guarda salários e contracheques, confere permissões e li
     const remun = { cargoId: cargo.id, vigencia: '2026-11', valor: '2500,00' }
     expect((await req('PUT', '/salarios', remun, operador.token, outra)).statusCode).toBe(404)
     expect((await req('PUT', '/salarios', remun)).json()).toMatchObject({ valor: '2500' })
+    const gerar = '/contracheques/gerar'
+    const previa = { funcionarioId: funcionario.id, competencia: '2026-01', pagamentoEm: '2026-02-05', dependentes: 0, comissaoConferida: '0' }
+    expect((await req('POST', gerar, previa, empregado.token)).statusCode).toBe(403)
+    expect((await req('POST', gerar, { ...previa, pagamentoEm: '2026-02-30' })).statusCode).toBe(400)
+    expect((await req('POST', gerar, previa, operador.token, outra)).statusCode).toBe(404)
+    expect((await req('POST', gerar, previa)).statusCode).toBe(409)
     const pessoal = '/meus-contracheques?competencia=' + competencia
     const gestao = '/contracheques?competencia=' + competencia
     expect((await req('GET', gestao, undefined, empregado.token)).statusCode).toBe(403)

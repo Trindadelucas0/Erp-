@@ -11,17 +11,18 @@ import { extrairMensagemApi } from '@/lib/extrair-mensagem-api'
 import { clienteHttp } from '@/services/api'
 
 type Contexto = 'missao' | 'conferencia'
-type Venda = { id: string; numero: number; status: string; minha: boolean }
+type Venda = { id: string; numero: number; status: string; minha: boolean; loteId?: string | null; caixaLote?: number | null }
 type Item = {
   id: string; produto: string; quantidade: string; separada: string; enderecoLido: boolean
   endereco?: string; lote?: string
 }
 type Detalhe = {
   status: string; numero: number; area?: string; volumes?: number; itens?: Item[]
+  loteId?: string; caixaLote?: number
   contagem?: { produtoId: string; produto: string; quantidade: string }[]
 }
 type Fila = { vendas: Venda[]; total: number; tamanho: number }
-type Convocacao = { id: string; venceEm: string; venda: { id: string; numero: number } }
+type Convocacao = { id: string; venceEm: string; venda: { id: string; numero: number }; outrosPedidos: { venda: { id: string; numero: number } }[] }
 type Corpo = { acao: string; itemId?: string; codigo?: string; quantidade?: string; motivo?: string; area?: string; volumes?: number }
 export const estadosMissao: Record<string, string> = {
   disponivel: 'Disponível', separando: 'Em separação', pausada: 'Pausada', falta: 'Falta registrada',
@@ -97,7 +98,11 @@ function Conteudo({ contexto }: { contexto: Contexto }) {
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [disponivel, setDisponivel] = useState(false)
+  const [agrupar, setAgrupar] = useState(false)
   const [convocacao, setConvocacao] = useState<Convocacao | null>(null)
+  const [selecionadasLote, setSelecionadasLote] = useState<string[]>([])
+  const [avisoLote, setAvisoLote] = useState('')
+  const tentativaLote = useRef<{ assinatura: string; id: string } | null>(null)
   const [motivo, setMotivo] = useState<{ acao: 'pausar' | 'falta' | 'reabrir'; itemId?: string }>()
   const envio = useRef(false)
   const leituraPendente = useRef<{ corpo: string; operacaoId: string } | null>(null)
@@ -128,7 +133,7 @@ function Conteudo({ contexto }: { contexto: Contexto }) {
     async function consultar() {
       try {
         const { data } = await clienteHttp.post<{ convocacao: Convocacao | null }>(
-          base + '/convocacoes', {}, { signal: controle.signal },
+          base + '/convocacoes', { agrupar }, { signal: controle.signal },
         )
         if (!controle.signal.aborted && !envio.current) setConvocacao(data.convocacao)
       } catch (falha) {
@@ -139,7 +144,7 @@ function Conteudo({ contexto }: { contexto: Contexto }) {
     }
     void consultar()
     return () => { controle.abort(); clearTimeout(timer) }
-  }, [disponivel, conferencia, base, id])
+  }, [disponivel, conferencia, base, id, agrupar])
 
   function selecionar(venda?: Venda) {
     setAberta(venda)
@@ -160,6 +165,29 @@ function Conteudo({ contexto }: { contexto: Contexto }) {
       setRevisao((r) => r + 1)
     } catch (falha) {
       setErro(extrairMensagemApi(falha, 'Não foi possível responder à convocação.'))
+    } finally {
+      envio.current = false
+      setOcupado(false)
+    }
+  }
+
+  async function iniciarLote() {
+    if (envio.current || selecionadasLote.length < 2) return
+    const assinatura = selecionadasLote.join(',')
+    if (tentativaLote.current?.assinatura !== assinatura) tentativaLote.current = { assinatura, id: crypto.randomUUID() }
+    envio.current = true
+    setOcupado(true)
+    setErro('')
+    setAvisoLote('')
+    try {
+      await clienteHttp.post(base + '/lotes', { operacaoId: tentativaLote.current.id, vendasIds: selecionadasLote })
+      tentativaLote.current = null
+      setAvisoLote('Lote iniciado. Abra cada pedido e mantenha os produtos na caixa indicada.')
+      setSelecionadasLote([])
+      setPagina(1)
+      setRevisao((r) => r + 1)
+    } catch (falha) {
+      setErro(extrairMensagemApi(falha, 'Não foi possível iniciar a separação em lote.'))
     } finally {
       envio.current = false
       setOcupado(false)
@@ -199,16 +227,26 @@ function Conteudo({ contexto }: { contexto: Contexto }) {
   return <main className="min-w-0 space-y-4">
     <TituloPagina caminho={'Separação > ' + titulos[contexto]}>{titulos[contexto]}</TituloPagina>
     {erro && <p role="alert" className="break-words text-destructive">{erro}</p>}
+    {avisoLote && <p role="status">{avisoLote}</p>}
     <div className="flex flex-wrap gap-2">
       <Button variant="outline" disabled={ocupado} onClick={() => { setErro(''); setRevisao((r) => r + 1) }}>Atualizar</Button>
-      {!conferencia && !aberta && <Button type="button" variant="outline" disabled={ocupado}
-        aria-pressed={disponivel} onClick={() => { setErro(''); setDisponivel((v) => !v) }}>
-        {disponivel ? 'Pausar convocação' : 'Receber convocação'}
-      </Button>}
+      {!conferencia && !aberta && <>
+        <Button type="button" variant="outline" disabled={ocupado}
+          aria-pressed={disponivel} onClick={() => { setErro(''); setDisponivel((v) => !v) }}>
+          {disponivel ? 'Pausar convocação' : 'Receber convocação'}
+        </Button>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={agrupar} disabled={ocupado || disponivel || !!convocacao}
+            onChange={(e) => setAgrupar(e.target.checked)} /> Agrupar pedidos pequenos na convocação
+        </label>
+      </>}
       {aberta && <Button variant="outline" disabled={ocupado} onClick={() => selecionar()}>Voltar à fila</Button>}
     </div>
     {!conferencia && !aberta && convocacao && <CardPadrao titulo="Convocação de separação">
       <p>Venda {convocacao.venda.numero} · responda até {new Date(convocacao.venceEm).toLocaleTimeString('pt-BR')}</p>
+      {convocacao.outrosPedidos.length > 0 && <p>
+        O lote inclui também {convocacao.outrosPedidos.map(({ venda }) => 'venda ' + venda.numero).join(', ')}.
+      </p>}
       <div className="mt-2 flex flex-wrap gap-2">
         <Button type="button" disabled={ocupado} onClick={() => void responder(true)}>Aceitar missão</Button>
         <Button type="button" variant="outline" disabled={ocupado} onClick={() => void responder(false)}>Recusar missão</Button>
@@ -216,11 +254,30 @@ function Conteudo({ contexto }: { contexto: Contexto }) {
     </CardPadrao>}
     {!conferencia && !aberta && disponivel && !convocacao && <p role="status">Buscando missão disponível…</p>}
     {!aberta && <CardPadrao titulo={conferencia ? 'Fila de conferência' : 'Fila de separação'}>
+      {!conferencia && !!fila?.vendas.some((v) => v.status === 'disponivel') && !disponivel && !convocacao &&
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <Button type="button" disabled={ocupado || selecionadasLote.length < 2} onClick={() => void iniciarLote()}>
+            Iniciar lote ({selecionadasLote.length}/5)
+          </Button>
+          <span className="text-sm">Selecione entre dois e cinco pedidos disponíveis.</span>
+        </div>}
       {!fila && <p role="status">Carregando fila…</p>}
       {fila?.vendas.length === 0 && <p>Nenhum pedido nesta fila.</p>}
       <ul className="space-y-2">
         {fila?.vendas.map((venda) => <li key={venda.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2">
-          <div><p className="font-medium">Venda {venda.numero}</p><p className="text-sm">{estadosMissao[venda.status]}</p></div>
+          <div>
+            <p className="font-medium">Venda {venda.numero}</p>
+            <p className="text-sm">{estadosMissao[venda.status]}
+              {venda.loteId && venda.caixaLote && ` · Lote ${venda.loteId.slice(0, 8)} · Caixa ${venda.caixaLote}`}
+            </p>
+          </div>
+          {!conferencia && venda.status === 'disponivel' && !disponivel && !convocacao && <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={selecionadasLote.includes(venda.id)}
+              aria-label={'Incluir venda ' + venda.numero + ' no lote'}
+              disabled={ocupado || (selecionadasLote.length >= 5 && !selecionadasLote.includes(venda.id))}
+              onChange={(e) => setSelecionadasLote((ids) => e.target.checked ? [...ids, venda.id] : ids.filter((id) => id !== venda.id))} />
+            Incluir no lote
+          </label>}
           <Button disabled={ocupado} onClick={() => {
             if (venda.status === 'disponivel') void executar({ acao: 'assumir' }, venda)
             else if (venda.status === 'conferencia') void executar({ acao: 'iniciar-conferencia' }, venda)
@@ -236,6 +293,7 @@ function Conteudo({ contexto }: { contexto: Contexto }) {
     </CardPadrao>}
     {aberta && !detalhe && !erro && <p role="status">Carregando pedido…</p>}
     {detalhe && <CardPadrao titulo={'Venda ' + detalhe.numero} descricao={estadosMissao[detalhe.status]}>
+      {detalhe.loteId && detalhe.caixaLote && <p className="font-medium">Lote {detalhe.loteId.slice(0, 8)} · Caixa {detalhe.caixaLote}</p>}
       {detalhe.area && <p>{detalhe.area} · {detalhe.volumes} {detalhe.volumes === 1 ? 'volume' : 'volumes'}</p>}
       {conferencia && detalhe.status === 'conferindo' && <div className="space-y-4">
         <FormularioLeitura acao="conferir" bloqueado={ocupado} executar={executar} />

@@ -11,6 +11,7 @@ datasource db {
 }
 
 model Company {
+  lotesSeparacao LoteSeparacaoVenda[]
   turnosCaixa TurnoCaixa[]
   comissoesVendas ComissaoVendasRegra[]
   configuracaoEmissaoFiscal  FiscalEmissaoConfig?
@@ -499,6 +500,7 @@ model ContaPagarCodigoSeq {
 }
 
 model ContaPagar {
+  usosCreditoCliente CreditoClienteUso[]
   devolucaoVenda      DevolucaoVenda?
   id                 String                   @id @default(uuid())
   companyId          String
@@ -2814,6 +2816,7 @@ model OrcamentoHistorico {
 
 /// Venda já paga no caixa. Não é pedido de venda e não guarda preço.
 model VendaCaixa {
+  itensConvocacaoWms ConvocacaoMissaoVendaItem[]
   convocacoesWms    ConvocacaoMissaoVenda[]
   pagamentos        PagamentoVendaCaixa[]
   operacaoCaixaId   String?
@@ -2873,6 +2876,7 @@ model TurnoCaixa {
 }
 
 model PagamentoVendaCaixa {
+  usosCreditoCliente CreditoClienteUso[]
   id                String @id @default(uuid())
   companyId         String
   vendaId           String
@@ -2889,8 +2893,21 @@ model PagamentoVendaCaixa {
   contaReceber      ContaReceber @relation(fields: [companyId, contaReceberId], references: [companyId, id], onDelete: Restrict)
 
   @@unique([companyId, vendaId, ordem])
+  @@unique([companyId, id])
   @@unique([companyId, contaReceberId])
   @@index([companyId, turnoId])
+}
+
+model CreditoClienteUso {
+  companyId   String
+  pagamentoId String
+  pagamento   PagamentoVendaCaixa @relation(fields: [companyId, pagamentoId], references: [companyId, id], onDelete: Restrict)
+  tituloId    String
+  titulo      ContaPagar @relation(fields: [companyId, tituloId], references: [companyId, id], onDelete: Restrict)
+  valor       Decimal @db.Decimal(18, 2)
+
+  @@id([companyId, pagamentoId, tituloId])
+  @@index([companyId, tituloId])
 }
 
 model ConvocacaoMissaoVenda {
@@ -2903,10 +2920,38 @@ model ConvocacaoMissaoVenda {
   criadaEm    DateTime @default(now())
   venceEm     DateTime
   encerradaEm DateTime?
+  outrosPedidos ConvocacaoMissaoVendaItem[]
 
+  @@unique([companyId, id])
   @@index([companyId, separadorId, encerradaEm])
   @@index([companyId, vendaId, estado])
   @@index([companyId, estado, venceEm])
+}
+
+model ConvocacaoMissaoVendaItem {
+  companyId   String
+  convocacaoId String
+  convocacao   ConvocacaoMissaoVenda @relation(fields: [companyId, convocacaoId], references: [companyId, id], onDelete: Cascade)
+  vendaId      String
+  venda        VendaCaixa @relation(fields: [companyId, vendaId], references: [companyId, id], onDelete: Restrict)
+  caixa        Int
+
+  @@id([companyId, convocacaoId, vendaId])
+  @@unique([companyId, convocacaoId, caixa])
+  @@index([companyId, vendaId])
+}
+
+model LoteSeparacaoVenda {
+  id           String @id @default(uuid())
+  companyId    String
+  company      Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  separadorId  String
+  operacaoId   String
+  criadoEm     DateTime @default(now())
+  missoes      MissaoVenda[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, operacaoId])
 }
 
 model MissaoVenda {
@@ -2916,6 +2961,9 @@ model MissaoVenda {
   status       String
   separadorId  String
   conferenteId String?
+  loteId       String?
+  lote         LoteSeparacaoVenda? @relation(fields: [companyId, loteId], references: [companyId, id], onDelete: Restrict)
+  caixaLote    Int?
   volumes      Int?
   area         String? @db.VarChar(80)
   createdAt    DateTime @default(now())
@@ -2924,6 +2972,7 @@ model MissaoVenda {
   eventos      MissaoVendaEvento[]
 
   @@unique([companyId, vendaId])
+  @@unique([companyId, loteId, caixaLote])
   @@index([companyId, status, createdAt])
 }
 

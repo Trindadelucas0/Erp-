@@ -71,7 +71,7 @@ it.skipIf(!executar)('recebe uma devolução uma vez e alinha financeiro, estoqu
     expect(ficha.itens[0]).not.toHaveProperty('valor')
     expect((await request(rota, vendedor)).statusCode).toBe(403)
     const bip = { itemId: ficha.itens[0].id, codigo: 'SKU-1', quantidade: '2', operacaoId: randomUUID() }
-    const receber = { operacaoId: randomUUID(), planoFinanceiroId: plano.id,
+    const receber = { operacaoId: randomUUID(), planoFinanceiroId: plano.id, restituicao: 'credito',
       vencimento: data.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }) }
     expect((await request(rota + '/receber', conferente, receber)).statusCode).toBe(409)
     expect((await request(rota + '/bipar', conferente, bip)).statusCode).toBe(204)
@@ -85,7 +85,7 @@ it.skipIf(!executar)('recebe uma devolução uma vez e alinha financeiro, estoqu
     expect(recebidas.map((r) => r.statusCode)).toEqual([200, 200])
     expect(recebidas[0].json().contaPagarId).toBe(recebidas[1].json().contaPagarId)
     const conta = await db.contaPagar.findFirstOrThrow({ where: { companyId }, include: { parcelas: true } })
-    expect(conta).toMatchObject({ pessoaId: cliente.id, origem: 'devolucao_venda' })
+    expect(conta).toMatchObject({ pessoaId: cliente.id, origem: 'devolucao_venda', tipo: 'credito' })
     expect(conta.valorTotal.toNumber()).toBe(20)
     expect(conta.parcelas).toHaveLength(1)
     expect(await db.contaPagar.count({ where: { companyId } })).toBe(1)

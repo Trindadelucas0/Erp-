@@ -16,6 +16,7 @@ const moeda = z.string().trim().regex(/^\d{1,12}(?:[.,]\d{1,2})?$/)
   .transform((valor) => new Prisma.Decimal(valor.replace(',', '.')))
 const positivo = moeda.refine((v) => v.gt(0))
 const formas = z.discriminatedUnion('forma', [
+  z.object({ forma: z.literal('credito_cliente'), valor: positivo }).strict(),
   z.object({ forma: z.literal('dinheiro'), valor: positivo, valorEntregue: positivo }).strict(),
   z.object({ forma: z.literal('pix'), valor: positivo, contaId: id }).strict(),
   z.object({ forma: z.literal('cartao_credito'), valor: positivo, cartaoId: id, parcelas: z.number().int().min(1).max(48) }).strict(),
@@ -36,6 +37,56 @@ const somar = (valores: Prisma.Decimal[]) => valores.reduce((soma, valor) => som
 const diaCivil = (instante: Date) => new Date(instante.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }) + 'T00:00:00.000Z')
 const dataFutura = (dia: Date, dias: number) => new Date(dia.getTime() + dias * 86400000)
 const selecaoPlano = (companyId: string) => ({ companyId, tipo: 'receita', ativo: true, children: { none: {} } } as const)
+const titulosCredito = (companyId: string, pessoaId: string) => ({
+  companyId, pessoaId, tipo: 'credito', origem: 'devolucao_venda', status: { in: ['aberto', 'parcial'] },
+} satisfies Prisma.ContaPagarWhereInput)
+
+async function creditosDisponiveis(tx: Tx, companyId: string, pessoaId: string) {
+  return tx.contaPagar.findMany({ where: titulosCredito(companyId, pessoaId), orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: { id: true, parcelas: { where: { numeroParcela: 1, status: { in: ['aberta', 'parcial'] } },
+      select: { id: true, valor: true, valorPago: true },
+    } },
+  })
+}
+
+async function pessoaDoOrcamento(tx: Tx, companyId: string, orcamento: { cnpj: string; clienteCodigo: string }) {
+  const documento = normalizarDocumento(orcamento.cnpj || orcamento.clienteCodigo)
+  if (!documento) return null
+  return tx.pessoa.findFirst({
+    where: { companyId, ativo: true, papeis: { some: { papel: 'cliente' } }, OR: [{ cnpj: documento }, { cpf: documento }] },
+    select: { id: true },
+  })
+}
+
+export async function consultarCreditoCaixa(companyId: string, orcamentoId: string) {
+  const orcamento = await repositorioDeOrcamentos.buscarPorId(companyId, orcamentoId)
+  if (!orcamento) throw new ErroDaAplicacao('Orçamento não encontrado.', 404)
+  const pessoa = await pessoaDoOrcamento(db, companyId, orcamento)
+  const titulos = pessoa ? await creditosDisponiveis(db, companyId, pessoa.id) : []
+  return { saldo: somar(titulos.flatMap((t) => t.parcelas.map((p) => p.valor.minus(p.valorPago)))) }
+}
+
+async function consumirCredito(tx: Tx, companyId: string, pessoaId: string | undefined, pagamentoId: string, valor: Prisma.Decimal, pagoEm: Date) {
+  if (!pessoaId) throw new ErroDaAplicacao('Cadastre o cliente antes de usar o crédito.', 409)
+  let restante = valor
+  for (const titulo of await creditosDisponiveis(tx, companyId, pessoaId)) {
+    if (restante.isZero()) break
+    const parcela = titulo.parcelas[0]
+    if (!parcela || parcela.valor.lte(parcela.valorPago)) continue
+    const usado = Prisma.Decimal.min(restante, parcela.valor.minus(parcela.valorPago))
+    const pago = parcela.valorPago.plus(usado)
+    const quitado = pago.eq(parcela.valor)
+    const alterada = await tx.contaPagarParcela.updateMany({
+      where: { id: parcela.id, valorPago: parcela.valorPago, contaPagar: titulosCredito(companyId, pessoaId) },
+      data: { valorPago: pago, status: quitado ? 'paga' : 'parcial', pagoEm: quitado ? pagoEm : null },
+    })
+    if (!alterada.count) throw new ErroDaAplicacao('O saldo de crédito mudou. Consulte o orçamento novamente.', 409)
+    await tx.contaPagar.update({ where: { id: titulo.id }, data: { status: quitado ? 'pago' : 'parcial' } })
+    await tx.creditoClienteUso.create({ data: { companyId, tituloId: titulo.id, pagamentoId, valor: usado } })
+    restante = restante.minus(usado)
+  }
+  if (!restante.isZero()) throw new ErroDaAplicacao('O cliente não possui saldo suficiente.', 409)
+}
 
 async function contaAtiva(tx: Tx, companyId: string, id: string, tipo: 'caixa' | 'bancaria') {
   const conta = await tx.contaEmpresa.findFirst({ where: { companyId, id, ativo: true, tipo }, select: { id: true } })
@@ -127,6 +178,7 @@ async function criarTitulo(tx: Tx, dados: {
   let vencimentos = [dia]
   let observacao = 'Recebimento por Pix no caixa'
   if (pagamento.forma === 'pix') contaId = await contaAtiva(tx, companyId, pagamento.contaId, 'bancaria')
+  if (pagamento.forma === 'credito_cliente') observacao = 'Compensação com crédito de devolução do cliente'
   if (pagamento.forma === 'dinheiro') {
     if (!turnoId) throw new ErroDaAplicacao('Abra o turno do caixa antes de receber dinheiro.', 409)
     if (pagamento.valorEntregue.lt(pagamento.valor)) throw new ErroDaAplicacao('Valor entregue abaixo da parte em dinheiro.', 400)
@@ -159,7 +211,7 @@ async function criarTitulo(tx: Tx, dados: {
       parcelas: { create: vencimentos.map((vencimento, i) => {
         const valor = parcelas[i]
         return { numeroParcela: i + 1, vencimento, valor, valorPago: recebido ? valor : zero,
-          status: recebido ? 'paga' : 'aberta', baixas: recebido ? { create: {
+          status: recebido ? 'paga' : 'aberta', baixas: recebido && pagamento.forma !== 'credito_cliente' ? { create: {
             companyId, usuarioId, contaEmpresaId: contaId, pagoEm: data, valorPrincipal: valor, observacao,
           } } : undefined,
         }
@@ -204,11 +256,7 @@ export async function receberNoCaixa(
     const turno = pagamentos.some((p) => p.forma === 'dinheiro')
       ? await tx.turnoCaixa.findFirst({ where: { companyId, operadorId: usuarioId, fechadoEm: null }, select: { id: true } })
       : null
-    const documento = normalizarDocumento(orcamento.cnpj || orcamento.clienteCodigo)
-    const pessoa = documento ? await tx.pessoa.findFirst({
-      where: { companyId, papeis: { some: { papel: 'cliente' } }, OR: [{ cnpj: documento }, { cpf: documento }] },
-      select: { id: true },
-    }) : null
+    const pessoa = await pessoaDoOrcamento(tx, companyId, orcamento)
     const itens = agruparItensVenda(await Promise.all(orcamento.itens.filter((i) => i.codigo.trim() || i.descricao.trim()).map(async (i) => {
       const sku = normalizarSkuProduto(i.codigo)
       const produto = sku && await tx.produto.findFirst({ where: { companyId, sku }, select: { id: true } })
@@ -233,11 +281,12 @@ export async function receberNoCaixa(
       const titulo = await criarTitulo(tx, { companyId, usuarioId, orcamentoNumero: orcamento.numero,
         pessoaId: pessoa?.id ?? null, planoId, data,
       }, pagamento, turno?.id ?? null)
-      await tx.pagamentoVendaCaixa.create({ data: {
+      const parte = await tx.pagamentoVendaCaixa.create({ data: {
         companyId, vendaId: venda.id, ordem, forma: pagamento.forma, valor: pagamento.valor,
         valorEntregue: pagamento.forma === 'dinheiro' ? pagamento.valorEntregue : null,
         turnoId: pagamento.forma === 'dinheiro' ? turno?.id : null, ...titulo,
       } })
+      if (pagamento.forma === 'credito_cliente') await consumirCredito(tx, companyId, pessoa?.id, parte.id, pagamento.valor, data)
       if (pagamentos.length === 1 && (titulo.cartaoPagamentoId || pagamento.forma === 'dinheiro')) {
         await tx.vendaCaixa.update({ where: { id: venda.id }, data: {
           cartaoPagamentoId: titulo.cartaoPagamentoId,

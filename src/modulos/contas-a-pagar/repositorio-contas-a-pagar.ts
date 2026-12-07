@@ -896,11 +896,14 @@ export const repositorioDeContasAPagar = {
             contaPagar: { companyId },
           },
           include: {
-            contaPagar: { select: { id: true, codigo: true, status: true } },
+            contaPagar: { select: { id: true, codigo: true, status: true, tipo: true, origem: true } },
           },
         })
         if (!parcela) {
           throw new ErroBaixa(`Parcela não encontrada: ${item.parcelaId}`)
+        }
+        if (parcela.contaPagar.tipo === 'credito' && parcela.contaPagar.origem === 'devolucao_venda') {
+          throw new ErroBaixa('Crédito de devolução é compensado no Caixa do cliente.')
         }
         if (parcela.status === 'paga' || parcela.status === 'cancelada') {
           throw new ErroBaixa(`Parcela ${parcela.id} não está aberta para baixa`)

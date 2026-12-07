@@ -1,6 +1,6 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.50.6 — Contracheques
+**Versão do sistema:** 1.50.10 — Contracheques
 **Última atualização:** 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução)
 
 ## 1. Modo correção de bug
@@ -11,6 +11,10 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.50.10 — Contracheques (07/12/2026).** A convocação opcional agrupa pedidos pequenos e mantém uma caixa por pedido.
+- **1.50.9 — Contracheques (07/12/2026).** Geração de rascunho mensal para vínculo integral e ponto regular, com salário, descontos de 2026 e vale-transporte.
+- **1.50.8 — Contracheques (07/12/2026).** Minha missão separa de dois a cinco pedidos no mesmo lote, com caixa identificada por pedido.
+- **1.50.7 — Contracheques (07/12/2026).** A devolução pode gerar crédito para próxima compra e o Caixa compensa esse saldo no recebimento.
 - **1.50.6 — Contracheques (07/12/2026).** Minha missão e Conferência leem o código de barras da embalagem e calculam a quantidade em unidades.
 - **1.50.5 — Contracheques (07/12/2026).** A NF-e do pedido usa os meios de pagamento do Caixa e registra o troco.
 - **1.50.4 — Contracheques (07/12/2026).** Minha missão apresenta ofertas ao separador disponível e registra aceite, recusa e vencimento.
@@ -112,6 +116,14 @@ flowchart LR
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
 
 ### 3.8 Mapa comercial
+
+**Convocação com agrupamento:** marque a opção no coletor antes de receber a convocação. Confira os pedidos oferecidos, aceite e use a caixa indicada em cada venda.
+
+**Contracheque mensal:** informe os dados de pagamento, gere o rascunho com salário e descontos, revise os lançamentos e libere ao funcionário.
+
+**Separação em lote:** selecione pedidos disponíveis, inicie o lote e use a caixa mostrada em cada pedido. Envie cada caixa para conferência.
+
+**Crédito de devolução:** confirme a devolução, escolha crédito para próxima compra e use o saldo no Caixa do cliente. O ERP compensa dos créditos mais antigos primeiro.
 
 **Separação e conferência:** leia o produto ou a embalagem cadastrada. O ERP converte a leitura em unidades antes de atualizar a contagem.
 
@@ -381,6 +393,14 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+- Para receber lotes no coletor, marque **Agrupar pedidos pequenos na convocação** antes de clicar **Receber convocação**. Confira todos os pedidos da oferta antes de aceitar.
+
+- Em **Pessoas → Contracheques**, selecione o funcionário e o mês encerrado. Informe **Data de pagamento**, **Dependentes para IRRF** e **Remuneração variável conferida**. Clique **Gerar rascunho**, confira os valores e libere somente após a revisão.
+
+- Em **Minha missão**, selecione de dois a cinco pedidos disponíveis e clique em **Iniciar lote**. Abra cada pedido e use a caixa indicada. A conferência e a expedição continuam por pedido.
+
+- Em **Confirmar devolução**, com os itens conferidos, escolha **Crédito para próxima compra** no destino da restituição. Em **Receber pagamento**, escolha **Crédito do cliente** para usar parte ou todo o saldo disponível no orçamento do mesmo cliente.
+
 - Em **Minha missão** ou **Conferência de separação**, leia o código da embalagem cadastrada em **Produtos** e informe a quantidade de embalagens. O ERP a converte em unidades. Uma embalagem de seis unidades lida uma vez registra seis unidades.
 
 - Em **Notas fiscais → Emissão**, escolha o pedido pago e confira **Pagamentos registrados no Caixa**. Se houver Pix, informe se foi estático ou dinâmico. Ao preparar o rascunho, o ERP confere o total fiscal, os pagamentos e o troco.
@@ -448,7 +468,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.50.6 — Contracheques |
+| Versão do sistema  | 1.50.10 — Contracheques |
 | Última atualização | 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -740,8 +760,12 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.50.4 | Contracheques | Convocação no coletor com resposta e histórico no PostgreSQL. | `/separacao/missao` |
 | 1.50.5 | Contracheques | NF-e de pedido com pagamento dividido e troco. | `/notas-fiscais/emissao` |
 | 1.50.6 | Contracheques | Leitura de embalagens na separação e na conferência. | `/separacao/missao`, `/separacao/conferencia` |
+| 1.50.7 | Contracheques | Crédito de devolução usado no Caixa. | `/confirmar-devolucao`, `/receber-pagamento` |
+| 1.50.8 | Contracheques | Separação em lote com uma caixa por pedido. | `/separacao/missao` |
+| 1.50.9 | Contracheques | Cálculo de rascunho mensal para revisão do RH. | `/pessoas/contra-cheques` |
+| 1.50.10 | Contracheques | Agrupamento de pedidos pequenos na convocação do WMS. | `/separacao/missao` |
 
-**Versão vigente:** 1.50.6 — Contracheques.
+**Versão vigente:** 1.50.10 — Contracheques.
 
 ### Endereços em desenvolvimento local
 
@@ -5379,9 +5403,11 @@ Legado API
 
 ### 6.33 Logística → Minha missão, Conferência de separação e Indicadores de separação
 
+**Iniciar lote:** reserva de dois a cinco pedidos na mesma transação, com caixa numerada por pedido. Recusa vendas já assumidas, convocadas ou sem saldo, e preserva as reservas se a transação inteira puder ser confirmada. Usa `POST /missoes-wms/missao/lotes` e `LoteSeparacaoVenda`. Ao marcar **Agrupar pedidos pequenos na convocação**, a oferta pode incluir até três pedidos de até três linhas cada. A oferta expira em conjunto, e o aceite confirma todas as reservas na mesma transação.
+
 A leitura usa SKU, barras unitárias ou código da embalagem master do catálogo da empresa. Código ambíguo ou multiplicador inválido bloqueia a leitura. A conferência segue cega e recebe unidades já convertidas de cada leitura. Ver `resolverCodigoLeitura` em `src/modulos/missoes-venda/missoes-venda.ts`.
 
-Um pedido convertido e pago com todas as requisições disponíveis pode ser assumido em **Minha missão**. O botão **Receber convocação** consulta a fila a cada 10 segundos enquanto o coletor está disponível. A oferta é exclusiva por 45 segundos. A prioridade é comparada entre os 30 pedidos mais antigos e a ordem de pagamento desempata. O aceite reserva o estoque na mesma transação da missão. A recusa devolve o pedido à fila, e a próxima consulta libera as ofertas expiradas. O histórico fica no PostgreSQL. As convocações tratam um pedido por vez. O servidor reserva os produtos com controle de estoque em endereços e lotes confirmados. Requisições já iniciadas continuam na fila de separação individual. Uma vez assumido por missão, o pedido sai da fila individual.
+Um pedido convertido e pago com todas as requisições disponíveis pode ser assumido em **Minha missão**. O botão **Receber convocação** consulta a fila a cada 10 segundos enquanto o coletor está disponível. A oferta é exclusiva por 45 segundos. A prioridade é comparada entre os 30 pedidos mais antigos e a ordem de pagamento desempata. O aceite reserva o estoque na mesma transação da missão. A recusa devolve o pedido à fila, e a próxima consulta libera as ofertas expiradas. O histórico fica no PostgreSQL. As convocações tratam um pedido por vez ou formam lote conforme a opção do operador. O servidor reserva os produtos com controle de estoque em endereços e lotes confirmados. Requisições já iniciadas continuam na fila de separação individual. Uma vez assumido por missão, o pedido sai da fila individual.
 
 | Tela | Campo ou ação | Quem preenche | Regra e destino |
 | --- | --- | --- | --- |
@@ -5487,9 +5513,11 @@ As consultas usam a empresa ativa validada na sessão. As permissões são indep
 | Contracheques | Liberar contracheque | Exige permissão de aprovação e confirma a revisão exibida. Cada liberação tem um registro de auditoria. | `POST /folha-rh/contracheques/:id/liberar` |
 | Meus contracheques | Competência, Imprimir | Consulta o documento liberado do próprio vínculo para a empresa da sessão. | `GET /folha-rh/meus-contracheques` |
 
-O RH lança os valores já conferidos. Geração automática de folha, regras de adicionais e tributos, integração de ponto, benefícios e comissões, e reabertura formal de documentos seguem pendentes.
+A geração de rascunho mensal usa salário vigente, ponto, vale-transporte aprovado e remuneração variável conferida. Aplica as tabelas de INSS e IRRF de 2026. Férias, ponto irregular, mês parcial, desligamento e adicional de risco exigem lançamento conferido pelo RH. A geração preserva rascunhos existentes e a liberação continua exigindo aprovação. Ver `POST /folha-rh/contracheques/gerar` e `src/modulos/folha-rh/gerar-previa-folha.ts`. Reabertura formal, cálculo automático dos casos especiais e vigências posteriores a 2026 seguem pendentes.
 
 ### 6.41 Caixa → Turno e pagamento dividido
+
+**Crédito do cliente:** o saldo vem de títulos de crédito de devolução do mesmo cliente e empresa. O Caixa consome do mais antigo para o mais novo, vincula cada compensação à parte de pagamento e grava tudo na transação da venda. A modalidade não gera movimento de caixa. A NF-e usa crédito em loja para essa parte. Consultar `GET /receber-pagamento/orcamentos/:id/credito` e `CreditoClienteUso`.
 
 | Ação | Regra | Onde olhar no código |
 |---|---|---|
@@ -5498,7 +5526,7 @@ O RH lança os valores já conferidos. Geração automática de folha, regras de
 | Conferir cartão | O título em aberto registra o líquido após as taxas do cartão. Usa o prazo configurado para a primeira parcela e intervalos de 30 dias para as seguintes. | `src/modulos/vendas-caixa/recebimento-caixa.ts` |
 | Fechar turno | O operador confirma o valor contado. O ERP guarda a diferença e vincula as baixas em dinheiro à carteira escolhida. | `POST /receber-pagamento/caixa/turnos/:id/fechar` |
 
-Repetir a chave de pagamento com os mesmos dados devolve o resultado anterior. Um orçamento pago não pode gerar nova venda. O Pix é confirmado pelo operador após conferir a conta. O cartão exige a aprovação na maquininha. O boleto mantém seu fluxo anterior. Crédito do cliente e integração bancária de boleto ainda aguardam conclusão. A emissão com múltiplos meios segue a ficha §6.37.
+Repetir a chave de pagamento com os mesmos dados devolve o resultado anterior. Um orçamento pago não pode gerar nova venda. O Pix é confirmado pelo operador após conferir a conta. O cartão exige a aprovação na maquininha. O boleto mantém seu fluxo anterior. A integração bancária de boleto ainda aguarda conclusão. Crédito de devolução é compensado no Caixa, sem baixa em dinheiro ou banco. A emissão com múltiplos meios segue a ficha §6.37.
 
 ## 7. Regras de negócio consolidadas
 

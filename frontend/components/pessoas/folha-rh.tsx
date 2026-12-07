@@ -190,7 +190,25 @@ export function ContrachequesRh() {
         </div>}
       </CardPadrao>
     </article>}
-    {!meus && edita && funcionario && !registro?.liberadoEm && <CardPadrao titulo={registro ? 'Editar rascunho' : 'Novo contracheque'} className="print:hidden">
+    {!meus && edita && funcionario && !registro && <CardPadrao titulo="Gerar rascunho mensal" className="print:hidden">
+      <form className="grid items-end gap-3 sm:grid-cols-2" onSubmit={(e) => {
+        e.preventDefault()
+        const campos = new FormData(e.currentTarget)
+        const variavel = String(campos.get('comissaoConferida')).trim()
+        void gravar(() => clienteHttp.post(base + '/contracheques/gerar', {
+          funcionarioId, competencia: mes, pagamentoEm: campos.get('pagamentoEm'),
+          dependentes: Number(campos.get('dependentes')), comissaoConferida: Number(variavel.replace(',', '.')) === 0 ? '0' : variavel,
+        }), 'Rascunho mensal gerado para revisão.')
+      }}>
+        <InputPadrao rotulo="Data de pagamento" name="pagamentoEm" type="date" required disabled={ocupado} />
+        <InputPadrao rotulo="Dependentes para IRRF" name="dependentes" type="number" min={0} max={20} defaultValue={0} required disabled={ocupado} />
+        <InputPadrao rotulo="Remuneração variável conferida" name="comissaoConferida" inputMode="decimal" defaultValue="0"
+          pattern="[0-9]{1,10}([,.][0-9]{1,2})?" required disabled={ocupado} />
+        <Button type="submit" disabled={ocupado}>Gerar rascunho</Button>
+      </form>
+      <p className="mt-2 text-sm text-muted-foreground">Cálculo para o mês integral com ponto regular. Revise os lançamentos antes de liberar.</p>
+    </CardPadrao>}
+    {!meus && edita && funcionario && !registro?.liberadoEm && <CardPadrao titulo={registro ? 'Editar rascunho' : 'Lançar contracheque manualmente'} className="print:hidden">
       <Editor key={mes + ':' + funcionario.id + ':' + (registro?.revisao ?? 0)} registro={registro} referencia={funcionario.referencia} ocupado={ocupado}
         salvar={(linhas) => void gravar(() => clienteHttp.put(base + '/contracheques', {
           funcionarioId, competencia: mes, revisao: registro?.revisao, linhas,

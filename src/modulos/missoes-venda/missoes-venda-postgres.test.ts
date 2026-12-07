@@ -160,11 +160,40 @@ it.skipIf(!executar)('separa por endereço, confere às cegas e baixa estoque um
     expect(await db.estoquePosicaoMovimento.count({ where: { companyId, posicaoId: posicao.id } })).toBe(2)
     expect((await solicitar('/missoes-wms/indicadores', conferente)).json().eventos).toContainEqual({ acao: 'expedir', quantidade: 1 })
     expect((await solicitar('/missoes-wms/indicadores', conferente, undefined, outra)).json().eventos).toEqual([])
+
+    await db.requisicaoWms.updateMany({ where: { companyId, vendaCaixaId: segundo.id }, data: { status: 'cancelada' } })
+    const semReserva = await db.produto.create({ data: { companyId, nomeVenda: 'Serviço', marca: 'Teste',
+      sku: 'SERV-01', controlaEstoque: false,
+    } })
+    const pequenos = []
+    for (const numero of [3, 4]) {
+      const data = new Date()
+      const orcamento = await db.orcamento.create({ data: { companyId, data, numero: 'O-' + numero,
+        pedidoVenda: { create: { companyId, data, numero: 'P-' + numero, clienteNome: 'Teste' } },
+      } })
+      pequenos.push(await db.vendaCaixa.create({ data: {
+        companyId, numero, clienteNome: 'Teste', orcamentoId: orcamento.id,
+        itens: { create: { produtoId: semReserva.id, quantidade: 1 } },
+        requisicoes: { create: { companyId, numero, produtoId: semReserva.id, quantidade: 1, prioridade: 3,
+          tipoOperacao: 'separacao', status: 'disponivel',
+        } },
+      } }))
+    }
+    const servidorLote = (await solicitar(chamar, conferente, { agrupar: true })).json().convocacao
+    expect(servidorLote.outrosPedidos).toHaveLength(1)
+    const secundario = servidorLote.outrosPedidos[0].venda.id
+    expect(await status('/missoes-wms/missao/' + secundario, separador, { acao: 'assumir' })).toBe(409)
+    const aceitar = chamar + '/' + servidorLote.id
+    expect(await Promise.all([status(aceitar, conferente, { aceitar: true }), status(aceitar, conferente, { aceitar: true })])).toEqual([200, 200])
+    const lote = await db.loteSeparacaoVenda.findFirstOrThrow({ where: { companyId }, include: { missoes: { orderBy: { caixaLote: 'asc' } } } })
+    expect(lote.missoes.map((m) => m.caixaLote)).toEqual([1, 2])
+    expect(new Set(lote.missoes.map((m) => m.vendaId))).toEqual(new Set(pequenos.map((p) => p.id)))
   } finally {
     await app.close()
     const filtro = { companyId: { in: empresas } }
     await db.convocacaoMissaoVenda.deleteMany({ where: filtro })
     await db.missaoVenda.deleteMany({ where: filtro })
+    await db.loteSeparacaoVenda.deleteMany({ where: filtro })
     await db.vendaCaixa.deleteMany({ where: filtro })
     await db.pedidoVenda.deleteMany({ where: filtro })
     await db.produto.deleteMany({ where: filtro })
