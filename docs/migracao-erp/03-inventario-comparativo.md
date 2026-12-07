@@ -1,15 +1,64 @@
 # Inventário comparativo atual de rotas
 
-Referência: `cliente/design` (`519979d`). A comparação exclui `/`, que redireciona. A origem tem 89 rotas e a árvore com Dashboard tem 88. Ainda faltam duas rotas da origem. O destino mantém `/relatorios-financeiros`. A presença de uma rota é conferida separadamente da paridade funcional.
+Referência: `cliente/design` (`519979d`). A comparação exclui `/`, que redireciona. A origem tem 89 rotas e a main2 tem as 89 rotas da origem e mais uma rota própria, totalizando 90. O destino mantém `/relatorios-financeiros`. A presença de uma rota é conferida separadamente da paridade funcional.
 
 | Grupo | Rotas ausentes no destino | Estado |
 |---|---|---|
-| Pessoas/RH | `/pessoas/contra-cheques`, `/pessoas/salarios` | Contratação, ponto interno, programação de férias e vale-transporte estão no destino. Biometria, arquivos oficiais de ponto, folha e complementos permanecem pendentes. |
+| Pessoas/RH | — | Salários de referência, contracheques com lançamentos conferidos, contratação, ponto interno, férias e vale-transporte estão no destino. Biometria, arquivos oficiais e cálculo automático da folha seguem pendentes. |
 | Vendas e logística | — | Devoluções recebe venda expedida, concilia estoque, lote e reembolso. Na separação, convocação automática, lote de pedidos, leitura por embalagem, metas e produtividade detalhada permanecem pendentes. Emissão fiscal na saída e na devolução segue pendente. |
 | Fiscal | — | Existem emissão limitada à homologação, nota avulsa, entrada por XML e registro de apuração por competência. Homologação real, apuração automática, cancelamento fiscal, cenários tributários adicionais e emissão na saída seguem pendentes. |
-| Relatórios | `/dashboard`, `/relatorios/comissao`, `/relatorios/vendas` | ROTAS INTEGRADAS: pedidos, devoluções, contas e missões no PostgreSQL. Paridade de indicadores e faixas de comissão pendente. |
+| Relatórios | — | ROTAS INTEGRADAS: pedidos, devoluções, contas e missões no PostgreSQL. Paridade de indicadores e faixas de comissão pendente. |
 
 Rotas compartilhadas com mudanças relevantes na origem incluem `/clientes`, `/configuracoes`, `/funcionarios`, `/notas-fiscais/emissao`, `/notas-fiscais/manual`, `/orcamentos`, `/pedidos-venda/[id]`, `/pessoas/cargos`, `/pessoas/desempenho`, `/produtos`, `/receber-pagamento`, `/separacao` e `/totem-retirada`, além das 17 telas já registradas no inventário anterior. A origem não possui `/relatorios-financeiros`; a rota permanece preservada na `main2` até substituição funcional explícita.
+
+## Telas novas em relação à branch main
+
+Com a main2 em execução, entre em [localhost:3334/login](http://localhost:3334/login), selecione a empresa e abra os links abaixo com um usuário autorizado.
+
+### Comercial e logística
+
+- Sugestão de compras — [/sugestao-compras](http://localhost:3334/sugestao-compras)
+- Entregas — [/entregas](http://localhost:3334/entregas)
+- Totem de retirada — [/totem-retirada](http://localhost:3334/totem-retirada)
+- Devoluções de venda — [/devolucoes-venda](http://localhost:3334/devolucoes-venda)
+- Confirmar devolução — [/confirmar-devolucao](http://localhost:3334/confirmar-devolucao)
+- Saldo por endereço — [/saldos-endereco](http://localhost:3334/saldos-endereco)
+- Minha missão — [/separacao/missao](http://localhost:3334/separacao/missao)
+- Conferência de separação — [/separacao/conferencia](http://localhost:3334/separacao/conferencia)
+- Indicadores de separação — [/separacao/indicadores](http://localhost:3334/separacao/indicadores)
+- Orçamento público — `/orcamento-cliente/[token]`. Use o link completo gerado em **Orçamentos → Link do cliente**.
+
+### Fiscal
+
+- Emissão de NF-e — [/notas-fiscais/emissao](http://localhost:3334/notas-fiscais/emissao)
+- Nota fiscal manual — [/notas-fiscais/manual](http://localhost:3334/notas-fiscais/manual)
+- Apuração fiscal — [/notas-fiscais/apuracao](http://localhost:3334/notas-fiscais/apuracao)
+
+### Pessoas
+
+- Funcionários — [/funcionarios](http://localhost:3334/funcionarios)
+- Cargos — [/pessoas/cargos](http://localhost:3334/pessoas/cargos)
+- Jornadas — [/pessoas/jornadas](http://localhost:3334/pessoas/jornadas)
+- Feriados — [/pessoas/feriados](http://localhost:3334/pessoas/feriados)
+- Desempenho — [/pessoas/desempenho](http://localhost:3334/pessoas/desempenho)
+- Contratação — [/pessoas/contratacao](http://localhost:3334/pessoas/contratacao)
+- Admissão — `/admissao/[token]`. Use o link completo gerado em **Pessoas → Contratação**.
+- Aprovações pendentes — [/aprovacoes-pendentes](http://localhost:3334/aprovacoes-pendentes)
+- Controle de ponto — [/pessoas/controle-ponto](http://localhost:3334/pessoas/controle-ponto)
+- Terminal de ponto — [/terminal-ponto](http://localhost:3334/terminal-ponto)
+- Comprovante de ponto — [/comprovante-ponto](http://localhost:3334/comprovante-ponto)
+- Férias — [/pessoas/ferias](http://localhost:3334/pessoas/ferias)
+- Vale-transporte — [/pessoas/vale-transporte](http://localhost:3334/pessoas/vale-transporte)
+- Salários — [/pessoas/salarios](http://localhost:3334/pessoas/salarios)
+- Contracheques — [/pessoas/contra-cheques](http://localhost:3334/pessoas/contra-cheques)
+
+### Relatórios
+
+- Dashboard — [/dashboard](http://localhost:3334/dashboard)
+- Vendas — [/relatorios/vendas](http://localhost:3334/relatorios/vendas)
+- Comissão de vendas — [/relatorios/comissao](http://localhost:3334/relatorios/comissao)
+- DRE — [/relatorios/dre](http://localhost:3334/relatorios/dre)
+- Relatório de estoque — [/relatorios/estoque](http://localhost:3334/relatorios/estoque)
 
 ## Delta incorporado ao recorte em 04/12/2026
 

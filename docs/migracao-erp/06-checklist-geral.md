@@ -45,3 +45,5 @@ MIG-003B não inclui o cálculo automático de proposta de limites da origem. Es
 MIG-001: a restauração de uma cópia do ERP local em `erp_main2` foi concluída e validada; o banco anterior foi preservado para reversão. Restam credencial exclusiva, validação integral dos serviços e homologação antes de marcar a unidade integrada. Esta cópia não altera a situação das 18 telas novas.
 
 **MIG-010C.** Rotas Dashboard, Vendas e Comissão ligadas à empresa ativa, com regra de comissão relacional e auditada. Paridade dos indicadores e faixas de comissão na unidade MIG-010.
+
+**MIG-008H.** Salários e Contracheques disponíveis com lançamento conferido, cálculo do líquido, liberação e impressão. Automatização da folha e paridade das regras da origem pendentes.

@@ -29,6 +29,9 @@ export const MODULOS_DO_SISTEMA = {
   'admissao-rh': 'Contratação e admissão',
   ponto: 'Controle de ponto',
   'beneficios-rh': 'Férias e vale-transporte',
+  'salarios-rh': 'Salários',
+  'contracheques-rh': 'Meus contracheques',
+  'folha-rh': 'Gestão de contracheques',
   'fiscal-emissao': 'Emissão fiscal e apuração',
   configuracoes: 'Configurações',
 } as const

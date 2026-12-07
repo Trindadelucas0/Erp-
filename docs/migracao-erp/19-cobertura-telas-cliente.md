@@ -1,6 +1,6 @@
 # Cobertura das telas do cliente na main2
 
-Conferência inicial em 03/12/2026, atualizada em 04/12/2026 para a origem `D:\Area de Trabalho\erp-frontend-`, `cliente/design` em `519979d` (89 rotas `page.tsx`). Destino `main2` em `21c03f7`, com 64 rotas. Faltam 26 rotas da origem; `/relatorios-financeiros` existe somente na `main2` e será preservada. **Página copiada sem API Fastify, PostgreSQL, autorização e fluxo conectado não conta como integrada.**
+Em 07/12/2026, a comparação entre `cliente/design` em `519979d` e a `main2` confirmou as 89 rotas da origem, mais a rota `/relatorios-financeiros` preservada no destino. As 33 rotas novas em relação à `main` estão no [guia de navegação](03-inventario-comparativo.md#telas-novas-em-relação-à-branch-main). A tabela registra o que cada fluxo faz e as diferenças que ainda afetam o uso.
 
 ## Recorte completo desta rodada
 
@@ -10,24 +10,24 @@ Esta rodada não se limita ao commit `519979d`. Ela cobre o estado completo da o
 
 | Tela | Estado na main2 | Dependência funcional principal |
 | --- | --- | --- |
-| Dashboard | Pendente | Vendas, devoluções, contas, compras e separação |
-| Confirmar devolução | Pendente | Venda e devolução com efeitos no estoque e financeiro |
-| Devoluções de vendas | Pendente | Venda, estoque, financeiro e fiscal |
-| Entregas | Pendente | Pedido, separação, retirada e entrega |
+| Dashboard | Vendas, devoluções, títulos pendentes e missões no PostgreSQL. Indicadores adicionais da origem pendentes. | Vendas, devoluções, contas, compras e separação |
+| Confirmar devolução | Conferência de venda expedida, fotos protegidas, registro de qualidade e recebimento único. | Venda e devolução com efeitos no estoque e financeiro |
+| Devoluções de vendas | Recebimento transacional com posição, estoque e título de reembolso. Crédito, boleto e documento fiscal da devolução pendentes. | Venda, estoque, financeiro e fiscal |
+| Entregas | Vendas pagas, separação e registro de entrega. Emissão fiscal na saída pendente. | Pedido, separação, retirada e entrega |
 | Funcionários | MIG-008B na main2: cadastro base com CPF compartilhado, Cargo/Jornada e admissão/desligamento; acesso, dados bancários, múltiplas empresas e benefícios da origem pendentes | Pessoas, cargo, acesso, ponto e folha |
-| Sugestão de compras | MIG-004A na main2: cálculo, tela e rascunho no PostgreSQL; MIG-004B (abatimento de devoluções) pendente | Produto, estoque, histórico, fornecedor e parâmetros de compras |
-| Totem de retirada | Pendente | Pedido de retirada, pagamento e disparo de separação |
-| Notas fiscais — Emissão | Pendente | Venda, fiscal e integração de emissão |
-| Notas fiscais — Entrada manual | Pendente | Entrada, itens, CFOP e financeiro |
-| Notas fiscais — Apuração | Pendente | Notas de entrada/saída e créditos fiscais |
-| Pessoas — Cargos | MIG-008A na main2: cadastro de RH no PostgreSQL; vínculos com Funcionários e Desempenho manual integrados; Salários e acesso por cargo da origem pendentes; Papéis de acesso preservados | Permissões, usuários, métricas, salário e logística |
-| Pessoas — Contracheques | Pendente | Funcionários, ponto, salário e benefícios |
-| Pessoas — Contratação | Pendente | Funcionários, documentos e aprovação |
-| Pessoas — Controle de ponto | Pendente | Funcionários, jornadas e feriados |
+| Sugestão de compras | MIG-004A na main2: cálculo, tela e rascunho no PostgreSQL; recebimentos de devolução abatidos da venda líquida | Produto, estoque, histórico, fornecedor e parâmetros de compras |
+| Totem de retirada | Sessão e código de uso único para pedidos pagos. A saída física usa a separação. | Pedido de retirada, pagamento e disparo de separação |
+| Notas fiscais — Emissão | Emissão configurada para homologação, com rascunho e tentativas no banco. Transmissão real ainda não verificada. | Venda, fiscal e integração de emissão |
+| Notas fiscais — Entrada manual | Entrada avulsa e importação de XML passam pelo fluxo fiscal existente. | Entrada, itens, CFOP e financeiro |
+| Notas fiscais — Apuração | Registro por competência de valores conferidos. Apuração automática pendente. | Notas de entrada/saída e créditos fiscais |
+| Pessoas — Cargos | MIG-008A na main2: cadastro de RH no PostgreSQL; vínculos com Funcionários e Desempenho manual integrados; salário de referência por cargo disponível; acesso por cargo da origem pendente; Papéis de acesso preservados | Permissões, usuários, métricas, salário e logística |
+| Pessoas — Contracheques | Lançamentos conferidos pelo RH, soma no servidor, liberação auditada e impressão. Geração automática pendente. | Funcionários, ponto, salário e benefícios |
+| Pessoas — Contratação | Convite revogável, fichas, anexos protegidos e aprovação. Dados bancários e benefícios da origem ainda precisam ser reconciliados. | Funcionários, documentos e aprovação |
+| Pessoas — Controle de ponto | Batidas e ajustes auditados no PostgreSQL. Biometria e arquivos oficiais pendentes. | Funcionários, jornadas e feriados |
 | Pessoas — Desempenho | MIG-008C na main2: metas e lançamentos manuais por mês no PostgreSQL; indicadores de ponto da origem pendentes | Cargos, métricas, ponto e lançamentos |
-| Pessoas — Férias | Pendente | Funcionários, ponto e folha |
-| Pessoas — Jornadas | MIG-011A na main2: cadastro no PostgreSQL e vínculo com Funcionários; ponto e folha pendentes | Funcionários, ponto e feriados |
-| Pessoas — Salários | Pendente | Cargos, funcionários e folha |
+| Pessoas — Férias | Períodos e programação no banco. Faltas exigem conferência do RH e a integração com folha segue pendente. | Funcionários, ponto e folha |
+| Pessoas — Jornadas | MIG-011A na main2: cadastro no PostgreSQL e vínculo com Funcionários; apuração automática para a folha pendente | Funcionários, ponto e feriados |
+| Pessoas — Salários | Valor de referência por cargo e vigência no PostgreSQL. Regras de adicionais e valores legais da origem pendentes. | Cargos, funcionários e folha |
 
 ## 17 telas existentes alteradas
 
