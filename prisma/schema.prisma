@@ -11,6 +11,7 @@ datasource db {
 }
 
 model Company {
+  comissoesVendas ComissaoVendasRegra[]
   configuracaoEmissaoFiscal  FiscalEmissaoConfig?
   notasFiscaisEmissao        NotaFiscalEmissao[]
   apuracoesFiscais           ApuracaoFiscalCompetencia[]
@@ -2453,6 +2454,19 @@ model FeriasProgramacao {
 
   @@unique([companyId, periodoId, operacaoId])
   @@index([companyId, periodoId, inicio])
+}
+
+model ComissaoVendasRegra {
+  id          String @id @default(uuid())
+  companyId   String
+  company     Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  vendedorId  String
+  competencia String @db.VarChar(7)
+  percentual  Decimal @db.Decimal(7, 4)
+  atualizadoPor String
+  atualizadoEm DateTime @updatedAt
+
+  @@unique([companyId, vendedorId, competencia])
 }
 
 model PontoSequencia {

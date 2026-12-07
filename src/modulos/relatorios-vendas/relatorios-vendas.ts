@@ -1,0 +1,255 @@
+import { Prisma } from '@prisma/client'
+import { z } from 'zod'
+import { clientePrisma } from '../../compartilhado/banco-dados/cliente-prisma.js'
+import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
+
+type Db = Prisma.TransactionClient
+const zero = new Prisma.Decimal(0)
+const diaMs = 86400000
+const civil = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+const dia = (d: string) => new Date(d + 'T00:00:00Z')
+const instante = (d: string) => new Date(d + 'T03:00:00Z')
+const somarDias = (d: string, n: number) => new Date(dia(d).getTime() + n * diaMs).toISOString().slice(0, 10)
+const data = z.string().regex(/^20\d\d-\d\d-\d\d$/).refine((v) =>
+  Number.isFinite(dia(v).getTime()) && dia(v).toISOString().slice(0, 10) === v)
+export const periodoVendas = z.object({ inicio: data, fim: data }).refine((v) =>
+  v.inicio <= v.fim && dia(v.fim).getTime() - dia(v.inicio).getTime() <= 366 * diaMs)
+export const competenciaComissao = z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/)
+export const regraComissao = z.object({
+  vendedorId: z.string().trim().min(1).max(40),
+  percentual: z.string().regex(/^\d{1,3}([.,]\d{1,4})?$/)
+    .transform((v) => new Prisma.Decimal(v.replace(',', '.'))).refine((v) => v.lte(100)),
+}).strict()
+
+const selectItem = {
+  id: true, codigo: true, descricao: true, quantidade: true, total: true, precoUnitario: true, produtoId: true,
+  produto: { select: { companyId: true, precoCusto: true, flagComissao: true } },
+} as const
+const selectPedido = {
+  id: true, numero: true, clienteNome: true, clienteCodigo: true, data: true, total: true, descontoTotal: true,
+  condicaoPagamento: true, orcamento: { select: { vendedorId: true } }, itens: { select: selectItem },
+} satisfies Prisma.PedidoVendaSelect
+
+async function consultarMovimento(db: Db, companyId: string, inicio: string, fim: string) {
+  const ate = somarDias(fim, 1)
+  const pedidos = await db.pedidoVenda.findMany({
+    where: { companyId, orcamento: { companyId }, data: { gte: dia(inicio), lt: dia(ate) } },
+    select: selectPedido, orderBy: [{ data: 'desc' }, { id: 'asc' }],
+  })
+  const devolucoes = await consultarDevolucoes(db, companyId, inicio, ate)
+  return { pedidos, devolucoes }
+}
+
+function consultarDevolucoes(db: Db, companyId: string, inicio: string, ate: string) {
+  return db.devolucaoVenda.findMany({
+    where: { companyId, status: 'recebida', recebidaEm: { gte: instante(inicio), lt: instante(ate) },
+      venda: { companyId, orcamento: { companyId, pedidoVenda: { is: { companyId } } } } },
+    select: {
+      recebidaEm: true, valorTotal: true, itens: { select: { quantidade: true, valor: true, pedidoItem: { select: selectItem } } },
+      venda: { select: { status: true, clienteNome: true, orcamento: {
+        select: { vendedorId: true, pedidoVenda: { select: {
+          clienteCodigo: true, clienteNome: true, condicaoPagamento: true, descontoTotal: true,
+        } } },
+      } } },
+    },
+  })
+}
+
+type Movimento = Awaited<ReturnType<typeof consultarMovimento>>
+const grupo = (mapa: Map<string, { nome: string; valor: Prisma.Decimal; quantidade: Prisma.Decimal }>, id: string, nome: string, valor: Prisma.Decimal, quantidade: Prisma.Decimal) => {
+  const atual = mapa.get(id)
+  mapa.set(id, { nome, valor: (atual?.valor ?? zero).plus(valor), quantidade: (atual?.quantidade ?? zero).plus(quantidade) })
+}
+const linhas = (mapa: Parameters<typeof grupo>[0]) => [...mapa].map(([id, v]) => ({ id, ...v })).sort((a, b) => b.valor.comparedTo(a.valor))
+
+export async function vendasDoPeriodo(companyId: string, { inicio, fim }: z.output<typeof periodoVendas>) {
+  return clientePrisma.$transaction(async (tx) => {
+    const { pedidos, devolucoes } = await consultarMovimento(tx, companyId, inicio, fim)
+    const vendedores = await nomesVendedores(tx, companyId, [
+      ...pedidos.map((p) => p.orcamento.vendedorId), ...devolucoes.map((d) => d.venda.orcamento?.vendedorId ?? ''),
+    ])
+    const porDia = new Map<string, { nome: string; valor: Prisma.Decimal; quantidade: Prisma.Decimal }>()
+    const porVendedor = new Map(porDia)
+    const porCliente = new Map(porDia)
+    const porPagamento = new Map(porDia)
+    const porProduto = new Map(porDia)
+    let bruto = zero
+    let descontos = zero
+    let devolvido = zero
+    let unidades = zero
+    let custo = zero
+    let baseItens = zero
+    let custoCompleto = true
+    const custoItem = (item: { produto: { companyId: string; precoCusto: Prisma.Decimal | null } | null }, qtd: Prisma.Decimal) => {
+      if (item.produto?.companyId !== companyId || !item.produto.precoCusto?.gt(0)) custoCompleto = false
+      else custo = custo.plus(item.produto.precoCusto.mul(qtd))
+    }
+    for (const p of pedidos) {
+      const data = p.data.toISOString().slice(0, 10)
+      const vendedor = p.orcamento.vendedorId
+      const pagamento = p.condicaoPagamento || 'Sem condição registrada'
+      bruto = bruto.plus(p.total)
+      descontos = descontos.plus(p.descontoTotal)
+      grupo(porDia, data, data, p.total, new Prisma.Decimal(1))
+      grupo(porVendedor, vendedor, vendedores.get(vendedor)!, p.total, new Prisma.Decimal(1))
+      grupo(porCliente, p.clienteCodigo || p.clienteNome, p.clienteNome, p.total, new Prisma.Decimal(1))
+      grupo(porPagamento, pagamento, pagamento, p.total, new Prisma.Decimal(1))
+      for (const i of p.itens) {
+        unidades = unidades.plus(i.quantidade)
+        baseItens = baseItens.plus(i.total)
+        descontos = descontos.plus(Prisma.Decimal.max(0, i.precoUnitario.mul(i.quantidade).toDecimalPlaces(2).minus(i.total)))
+        grupo(porProduto, i.produtoId || i.codigo || i.id, i.descricao, i.total, i.quantidade)
+        custoItem(i, i.quantidade)
+      }
+    }
+    for (const d of devolucoes) {
+      const data = civil(d.recebidaEm!)
+      const vendedor = d.venda.orcamento?.vendedorId ?? ''
+      devolvido = devolvido.plus(d.valorTotal)
+      grupo(porDia, data, data, d.valorTotal.negated(), zero)
+      grupo(porVendedor, vendedor, vendedores.get(vendedor)!, d.valorTotal.negated(), zero)
+      const pedido = d.venda.orcamento?.pedidoVenda
+      if (pedido) {
+        const pagamento = pedido.condicaoPagamento || 'Sem condição registrada'
+        grupo(porCliente, pedido.clienteCodigo || pedido.clienteNome, pedido.clienteNome, d.valorTotal.negated(), zero)
+        grupo(porPagamento, pagamento, pagamento, d.valorTotal.negated(), zero)
+      }
+      for (const { pedidoItem: item, quantidade, valor } of d.itens) {
+        unidades = unidades.minus(quantidade)
+        baseItens = baseItens.minus(valor)
+        grupo(porProduto, item.produtoId || item.codigo || item.id, item.descricao, valor.negated(), quantidade.negated())
+        custoItem(item, quantidade.negated())
+      }
+    }
+    return {
+      bruto, descontos, devolvido, liquido: bruto.minus(devolvido), unidades, quantidadePedidos: pedidos.length,
+      ticketMedio: pedidos.length ? bruto.div(pedidos.length).toDecimalPlaces(2) : zero,
+      margem: custoCompleto && pedidos.length > 0 ? baseItens.minus(custo).toDecimalPlaces(2) : null,
+      porDia: linhas(porDia).sort((a, b) => a.id.localeCompare(b.id)), porVendedor: linhas(porVendedor), porProduto: linhas(porProduto),
+      porCliente: linhas(porCliente), porPagamento: linhas(porPagamento),
+      pedidos: pedidos.map(({ id, numero, data, clienteNome, orcamento, total }) =>
+        ({ id, numero, data, clienteNome, total, vendedor: vendedores.get(orcamento.vendedorId) })),
+    }
+  }, { isolationLevel: 'RepeatableRead', timeout: 15000 })
+}
+
+async function nomesVendedores(db: Db, companyId: string, ids: string[]) {
+  const unicos = [...new Set(ids)]
+  const membros = await db.userCompany.findMany({
+    where: { companyId, userId: { in: unicos } }, select: { userId: true, user: { select: { name: true } } },
+  })
+  const mapa = new Map<string, string>(unicos.map((id) => [id, id ? 'Vendedor ' + id : 'Sem vendedor']))
+  for (const m of membros) mapa.set(m.userId, m.user.name)
+  return mapa
+}
+
+export async function calcularComissaoVendas(companyId: string, competencia: string) {
+  const inicio = competencia + '-01'
+  const fim = instante(inicio)
+  fim.setUTCMonth(fim.getUTCMonth() + 1)
+  return clientePrisma.$transaction(async (tx) => {
+    const vendas = await tx.vendaCaixa.findMany({
+      where: { companyId, pagaEm: { gte: instante(inicio), lt: fim }, status: 'paga',
+        orcamento: { companyId, pedidoVenda: { is: { companyId } } } },
+      select: { orcamento: { select: { vendedorId: true, pedidoVenda: { select: { descontoTotal: true, itens: { select: selectItem } } } } } },
+    })
+    const devolucoes = await consultarDevolucoes(tx, companyId, inicio, fim.toISOString().slice(0, 10))
+    const regras = await tx.comissaoVendasRegra.findMany({ where: { companyId, competencia } })
+    const elegivel = (i: { produto: { companyId: string; flagComissao: boolean } | null }) =>
+      i.produto?.companyId === companyId && i.produto.flagComissao
+    const valores = new Map<string, { base: Prisma.Decimal; devolvido: Prisma.Decimal }>()
+    let semVendedor = 0
+    let outrosDescontos = 0
+    function atual(id: string) {
+      const v = valores.get(id) ?? { base: zero, devolvido: zero }
+      valores.set(id, v)
+      return v
+    }
+    for (const { orcamento } of vendas) {
+      if (!orcamento?.pedidoVenda) continue
+      if (!orcamento.vendedorId) { semVendedor++; continue }
+      if (orcamento.pedidoVenda.descontoTotal.gt(0)) { outrosDescontos++; continue }
+      const v = atual(orcamento.vendedorId)
+      for (const i of orcamento.pedidoVenda.itens) if (elegivel(i)) v.base = v.base.plus(i.total)
+    }
+    for (const d of devolucoes) {
+      const identificador = d.venda.orcamento?.vendedorId
+      const pedido = d.venda.orcamento?.pedidoVenda
+      if (!identificador || !pedido || d.venda.status !== 'paga' || pedido.descontoTotal.gt(0)) continue
+      const v = atual(identificador)
+      for (const i of d.itens) if (elegivel(i.pedidoItem)) v.devolvido = v.devolvido.plus(i.valor)
+    }
+    const nomes = await nomesVendedores(tx, companyId, [...valores.keys()])
+    const percentuais = new Map(regras.map((r) => [r.vendedorId, r.percentual]))
+    const vendedores = [...valores].map(([id, { base, devolvido }]) => {
+      const percentual = percentuais.get(id) ?? null
+      const liquido = base.minus(devolvido)
+      return { id, nome: nomes.get(id), base, devolvido, liquido, percentual,
+        comissao: percentual === null ? null : Prisma.Decimal.max(0, liquido).mul(percentual).div(100).toDecimalPlaces(2) }
+    }).sort((a, b) => (a.nome ?? '').localeCompare(b.nome ?? ''))
+    return { vendedores, semVendedor, outrosDescontos }
+  }, { isolationLevel: 'RepeatableRead', timeout: 15000 })
+}
+
+export async function gravarComissaoVendas(companyId: string, usuarioId: string, competencia: string, entrada: z.output<typeof regraComissao>) {
+  await clientePrisma.$transaction(async (tx) => {
+    const { vendedorId, percentual } = entrada
+    const vinculo = await tx.orcamento.findFirst({ where: { companyId, vendedorId }, select: { id: true } })
+    if (!vinculo) throw new ErroDaAplicacao('Vendedor não encontrado nos orçamentos desta empresa.', 404)
+    const where = { companyId_vendedorId_competencia: { companyId, vendedorId, competencia } }
+    const anterior = await tx.comissaoVendasRegra.findUnique({ where })
+    const registro = await tx.comissaoVendasRegra.upsert({
+      where, create: { companyId, vendedorId, competencia, percentual, atualizadoPor: usuarioId },
+      update: { percentual, atualizadoPor: usuarioId },
+    })
+    await tx.logDeAuditoria.create({ data: {
+      usuarioId, entidade: 'ComissaoVendasRegra', entidadeId: registro.id, acao: 'salvar_percentual',
+      valoresAntes: anterior ? { percentual: anterior.percentual.toString() } : undefined,
+      valoresDepois: { percentual: percentual.toString(), competencia },
+    } })
+  })
+}
+
+function somarVendas(m: Movimento, de: string, ate: string) {
+  const pedidos = m.pedidos.filter((p) => p.data >= dia(de) && p.data <= dia(ate))
+  const devolucoes = m.devolucoes.filter((v) => v.recebidaEm! >= instante(de) && v.recebidaEm! < instante(somarDias(ate, 1)))
+  const bruto = pedidos.reduce((s, p) => s.plus(p.total), zero)
+  const devolvido = devolucoes.reduce((s, d) => s.plus(d.valorTotal), zero)
+  return { bruto, devolvido, liquido: bruto.minus(devolvido), pedidos: pedidos.length }
+}
+
+export async function dashboardVendas(companyId: string, hoje = civil(new Date())) {
+  const inicioAno = hoje.slice(0, 4) + '-01-01'
+  return clientePrisma.$transaction(async (tx) => {
+    const movimento = await consultarMovimento(tx, companyId, inicioAno, hoje)
+    const ultimoDia = dia(somarDias(hoje, 7))
+    const vencimento = dia(hoje)
+    const temSaldo = { in: ['aberta', 'parcial'] }
+    const receber = await tx.contaReceberParcela.findMany({
+      where: { status: temSaldo, contaReceber: { companyId, status: { in: ['aberto','parcial'] } } },
+      select: { valor: true, valorPago: true, vencimento: true },
+    })
+    const pagar = await tx.contaPagarParcela.findMany({
+      where: { status: temSaldo, contaPagar: { companyId, status: { in: ['aberto','parcial'] } } },
+      select: { valor: true, valorPago: true, vencimento: true },
+    })
+    function pendencias(itens: typeof receber) {
+      const saldo = (p: typeof receber[number]) => Prisma.Decimal.max(0, p.valor.minus(p.valorPago))
+      return {
+        emAberto: itens.reduce((s, p) => s.plus(saldo(p)), zero),
+        vencidas: itens.filter((p) => p.vencimento < vencimento).reduce((s, p) => s.plus(saldo(p)), zero),
+        venceHoje: itens.filter((p) => p.vencimento.getTime() === vencimento.getTime()).reduce((s, p) => s.plus(saldo(p)), zero),
+        proximosDias: itens.filter((p) => p.vencimento > vencimento && p.vencimento <= ultimoDia).reduce((s, p) => s.plus(saldo(p)), zero),
+      }
+    }
+    const missoesAbertas = await tx.missaoVenda.count({ where: { companyId, status: { not: 'expedida' } } })
+    const expedidas = await tx.missaoVendaEvento.count({
+      where: { companyId, acao: 'expedir',
+        createdAt: { gte: instante(hoje.slice(0, 7) + '-01'), lt: instante(somarDias(hoje, 1)) } },
+    })
+    return { hoje, vendas: {
+      dia: somarVendas(movimento, hoje, hoje), mes: somarVendas(movimento, hoje.slice(0, 7) + '-01', hoje),
+      ano: somarVendas(movimento, inicioAno, hoje),
+    }, pagar: pendencias(pagar), receber: pendencias(receber), missoesAbertas, expedidas }
+  }, { isolationLevel: 'RepeatableRead', timeout: 15000 })
+}

@@ -99,7 +99,7 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
   {
     id: 'relatorios',
     rotulo: 'Relatórios',
-    chaves: ['relatorio-estoque', 'relatorio-dre'],
+    chaves: ['dashboard', 'relatorio-vendas', 'comissao-vendas', 'relatorio-estoque', 'relatorio-dre'],
   },
   {
     id: 'pessoas',

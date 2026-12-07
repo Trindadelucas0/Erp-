@@ -1,6 +1,6 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.48.0 — Devoluções de venda
+**Versão do sistema:** 1.49.0 — Dashboard
 **Última atualização:** 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução)
 
 ## 1. Modo correção de bug
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.49.0 — Dashboard (07/12/2026).** Painel comercial, Relatório de vendas e Comissão consultam vendas e devoluções persistidas por empresa.
 - **1.48.0 — Devoluções de venda (07/12/2026).** Vendas registra solicitações e outro operador confere os itens na logística. O recebimento atualiza posição, estoque e reembolso em uma transação. A Sugestão de compras abate os itens efetivamente recebidos.
 
 - **1.47.0 — Emissão de NF-e (07/12/2026).** O fiscal pode preparar NF-e de pedido pago e NF-e avulsa, enviar e consultar em homologação, importar XML de entrada e registrar valores da escrituração por competência.
@@ -104,6 +105,15 @@ flowchart LR
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
 
 ### 3.8 Mapa comercial
+
+```mermaid
+flowchart LR
+  Dashboard[Abrir Dashboard] --> Vendas[Conferir vendas do dia, mês e ano]
+  Dashboard --> Financeiro[Conferir contas abertas e vencidas]
+  Dashboard --> Separacao[Acompanhar a separação]
+  Relatorio[Abrir Relatórios e Vendas] --> Periodo[Escolher período e agrupamento]
+  Comissao[Abrir Relatórios e Comissão] --> Competencia[Escolher mês e configurar percentual por vendedor]
+```
 
 **Pessoas → Feriados:** o responsável abre o ano, confere os feriados nacionais e pontos facultativos, acrescenta os estaduais ou municipais e marca **Folga** ou **Trabalha** em cada data. **Salvar calendário** grava a decisão para a empresa ativa. Essas datas serão usadas na apuração do ponto e dos benefícios quando os respectivos módulos forem integrados.
 
@@ -334,6 +344,10 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+- Abra **Dashboard** para conferir vendas brutas, devoluções, saldo de títulos e missões da empresa ativa.
+- Em **Relatórios → Vendas**, informe início e fim e escolha o agrupamento. A margem estimada usa o custo atual dos itens cadastrados.
+- Em **Relatórios → Comissão**, escolha o mês. Com permissão de edição, informe o percentual do vendedor e salve. O ERP calcula sobre os produtos com comissão em vendas pagas, deduz devoluções elegíveis e destaca vendas deixadas fora do cálculo.
+
 **Vendas → Devoluções de venda.** Clique em **Nova devolução**, escolha uma venda expedida, informe itens e motivo e clique em **Solicitar**. Outro operador abre **Logística → Confirmar devolução**, registra as leituras, a condição, a foto e o endereço de cada item. Escolha plano financeiro e vencimento e clique em **Confirmar recebimento**. O título de reembolso fica em **Financeiro → Contas a Pagar**.
 
 **Notas fiscais.** Em **Emissão de NF-e**, cadastre inscrição estadual, município do emitente e série de homologação. Escolha um pedido pago, confirme destinatário, CFOP e tributação. Salve o rascunho e use **Enviar em homologação** com uma conta de testes da Focus ativa. Para nota avulsa ou entrada por XML, abra **Nota fiscal manual**. Em **Apuração fiscal**, escolha a competência e grave os valores conferidos na escrituração.
@@ -384,7 +398,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.48.0 — Devoluções de venda |
+| Versão do sistema  | 1.49.0 — Dashboard |
 | Última atualização | 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -668,8 +682,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.46.0 | Férias | Programação e saldo de férias, linhas, tarifas, declarações e aprovações de vale-transporte. | `/pessoas/ferias`, `/pessoas/vale-transporte` |
 | 1.47.0 | Emissão de NF-e | Rascunhos fiscais, Focus em homologação, entrada por XML e registro de apuração. | `/notas-fiscais/emissao`, `/notas-fiscais/manual`, `/notas-fiscais/apuracao` |
 | 1.48.0 | Devoluções de venda | Solicitação, conferência, quarentena, retorno ao estoque e título de reembolso. | `/devolucoes-venda`, `/confirmar-devolucao` |
+| 1.49.0 | Dashboard | Painel de vendas, financeiro e separação, relatório de vendas e comissão. | `/dashboard`, `/relatorios/vendas`, `/relatorios/comissao` |
 
-**Versão vigente:** 1.48.0 — Devoluções de venda.
+**Versão vigente:** 1.49.0 — Dashboard.
 
 ### Endereços em desenvolvimento local
 
@@ -5390,6 +5405,17 @@ Em **Confirmar devolução**, outro operador lê código e quantidade, classific
 A Sugestão de compras desconta devoluções no mês do recebimento. Permanecem pendentes a nota de devolução automática, a devolução antes da expedição e os fluxos de boleto, crédito ou pedido com tratamento fiscal adicional.
 
 **Onde olhar no código.** `frontend/app/devolucoes-venda/`, `frontend/app/confirmar-devolucao/`, `src/modulos/devolucoes-venda/`, `src/modulos/sugestao-compras/servico-sugestao-compras.ts`.
+
+### 6.39 Dashboard, Relatório de vendas e Comissão
+
+| Tela | Campo | Regra | Onde olhar no código |
+|---|---|---|---|
+| Dashboard | Vendas do dia, mês e ano | Pedidos convertidos e devoluções recebidas. | `src/modulos/relatorios-vendas/relatorios-vendas.ts` |
+| Dashboard | Financeiro e separação | Saldo por vencimento de parcelas em aberto e missões. | `dashboardVendas` |
+| Relatório de vendas | Período e agrupamento | Até 367 dias. A margem é estimada pelo custo cadastrado e fica indisponível com custo ausente. | `vendasDoPeriodo` |
+| Comissão | Competência e percentual | Percentual por vendedor e mês, com auditoria. Venda paga com desconto geral fica destacada fora do cálculo até existir rateio aprovado. | `calcularComissaoVendas`, `gravarComissaoVendas` |
+
+As consultas usam a empresa ativa validada na sessão. As permissões são independentes para painel, relatório, leitura de comissão e edição. Comissão exibe apuração e fica disponível para conferência. Faixas progressivas, pagamento e vínculo com a folha seguem pendentes.
 
 ## 7. Regras de negócio consolidadas
 
