@@ -185,8 +185,8 @@ export function mapearContaPagar(
  * commit (include + parcelas) e estoura o timeout interativo padrão (5s) sob
  * contenção — ex.: gerar títulos NFe+CT-e na consolidação / resolver divergência.
  */
-async function alocarProximoCodigo(companyId: string): Promise<string> {
-  const row = await clientePrisma.contaPagarCodigoSeq.upsert({
+export async function alocarProximoCodigo(companyId: string, db: Pick<Prisma.TransactionClient, 'contaPagarCodigoSeq'> = clientePrisma): Promise<string> {
+  const row = await db.contaPagarCodigoSeq.upsert({
     where: { companyId },
     create: { companyId, proximo: 2 },
     update: { proximo: { increment: 1 } },

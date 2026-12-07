@@ -12,6 +12,8 @@ export const MODULOS_DO_SISTEMA = {
   produtos: 'Produtos',
   compras: 'Compras',
   vendas: 'Vendas',
+  'devolucao-venda': 'Devoluções de venda',
+  'conferir-devolucao': 'Conferência de devoluções',
   estoque: 'Estoque',
   expedicao: 'Entregas e balcão',
   retirada: 'Totem de retirada',

@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.47.0 — Emissão de NF-e
-**Última atualização:** 07/12/2026 (Notas fiscais → Emissão, Nota fiscal manual e Apuração)
+**Versão do sistema:** 1.48.0 — Devoluções de venda
+**Última atualização:** 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução)
 
 ## 1. Modo correção de bug
 
@@ -10,6 +10,8 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 ## 2. Versões
 
 ### 2.1 Histórico
+
+- **1.48.0 — Devoluções de venda (07/12/2026).** Vendas registra solicitações e outro operador confere os itens na logística. O recebimento atualiza posição, estoque e reembolso em uma transação. A Sugestão de compras abate os itens efetivamente recebidos.
 
 - **1.47.0 — Emissão de NF-e (07/12/2026).** O fiscal pode preparar NF-e de pedido pago e NF-e avulsa, enviar e consultar em homologação, importar XML de entrada e registrar valores da escrituração por competência.
 
@@ -332,6 +334,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+**Vendas → Devoluções de venda.** Clique em **Nova devolução**, escolha uma venda expedida, informe itens e motivo e clique em **Solicitar**. Outro operador abre **Logística → Confirmar devolução**, registra as leituras, a condição, a foto e o endereço de cada item. Escolha plano financeiro e vencimento e clique em **Confirmar recebimento**. O título de reembolso fica em **Financeiro → Contas a Pagar**.
+
 **Notas fiscais.** Em **Emissão de NF-e**, cadastre inscrição estadual, município do emitente e série de homologação. Escolha um pedido pago, confirme destinatário, CFOP e tributação. Salve o rascunho e use **Enviar em homologação** com uma conta de testes da Focus ativa. Para nota avulsa ou entrada por XML, abra **Nota fiscal manual**. Em **Apuração fiscal**, escolha a competência e grave os valores conferidos na escrituração.
 
 **Pessoas → Férias.** Escolha o funcionário e o período aquisitivo. Use **Conferir faltas** e registre a referência usada. Clique em **Programar férias**, informe a data, dias, abono e descanso semanal e confirme a concordância quando fracionar. Programe a comunicação ao funcionário e registre a data quando já realizada.
@@ -380,8 +384,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.47.0 — Emissão de NF-e |
-| Última atualização | 07/12/2026 (Notas fiscais → Emissão, Nota fiscal manual e Apuração) |
+| Versão do sistema  | 1.48.0 — Devoluções de venda |
+| Última atualização | 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -663,8 +667,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.45.0 | Controle de ponto | Marcações pessoais, comprovantes, espelho e ajustes auditados. | `/pessoas/controle-ponto`, `/terminal-ponto`, `/comprovante-ponto` |
 | 1.46.0 | Férias | Programação e saldo de férias, linhas, tarifas, declarações e aprovações de vale-transporte. | `/pessoas/ferias`, `/pessoas/vale-transporte` |
 | 1.47.0 | Emissão de NF-e | Rascunhos fiscais, Focus em homologação, entrada por XML e registro de apuração. | `/notas-fiscais/emissao`, `/notas-fiscais/manual`, `/notas-fiscais/apuracao` |
+| 1.48.0 | Devoluções de venda | Solicitação, conferência, quarentena, retorno ao estoque e título de reembolso. | `/devolucoes-venda`, `/confirmar-devolucao` |
 
-**Versão vigente:** 1.47.0 — Emissão de NF-e.
+**Versão vigente:** 1.48.0 — Devoluções de venda.
 
 ### Endereços em desenvolvimento local
 
@@ -875,6 +880,8 @@ flowchart LR
 
 
 ### 3.6 Roteiro rápido sintoma → onde olhar
+
+Se uma devolução não puder ser recebida, confira a leitura e a condição de todos os itens, o endereço WMS, o cadastro do cliente, o plano de despesa e o vencimento. Ver §6.38 e `src/modulos/devolucoes-venda/`.
 
 Se uma nota não puder ser enviada, confira a situação do rascunho, a configuração do emitente e a conta de homologação da Focus. Para erro de destinatário no XML de entrada, confira o CNPJ da empresa ativa e o arquivo original. Ver §6.37 e `src/modulos/notas-fiscais/`.
 
@@ -1116,6 +1123,15 @@ Pontos fixos:
 **Backlog (fora do escopo atual):** ao aprovar o pedido, gerar previsão financeira e painel de previsão de entrega/reposição para vendedores.
 
 ### 3.8 Mapa comercial (apresentação a cliente)
+
+```mermaid
+flowchart LR
+  DV[Escolher venda expedida] --> DS[Informar itens, quantidade e motivo]
+  DS --> DC[Outro operador confere e fotografa]
+  DC --> DR[Endereço de revenda ou quarentena]
+  DR --> DF[Confirmar recebimento e criar reembolso]
+  DF --> DP[Contas a Pagar e estoque atualizados]
+```
 
 ```mermaid
 flowchart LR
@@ -5364,6 +5380,16 @@ A gestão exige acesso à página e `beneficios-rh:view`, `beneficios-rh:edit` p
 As rotas exigem sessão, empresa ativa e as permissões `fiscal-emissao:view`, `fiscal-emissao:create`, `fiscal-emissao:edit` ou `fiscal-emissao:approve` conforme a ação. Habilitar a emissão exige token de homologação válido. Não houve teste de transmissão real sem credencial própria.
 
 **Onde olhar no código.** `frontend/app/notas-fiscais/`, `src/modulos/notas-fiscais/`, `src/modulos/focus-nfe/cliente-focus-nfe.ts`, `src/modulos/entrada-notas/servico-pipeline-entrada.ts`.
+
+### 6.38 Devoluções de venda e Confirmar devolução
+
+Em **Devoluções de venda**, selecione uma venda expedida paga por dinheiro, Pix ou cartão, informe quantidades e motivo. Cada solicitação em aberto reduz o saldo disponível para novas solicitações. O cancelamento anterior ao recebimento libera o saldo e mantém histórico.
+
+Em **Confirmar devolução**, outro operador lê código e quantidade, classifica o item e anexa uma foto de até 3 MB. Produtos de revenda voltam a endereço ativo. Avarias vão para endereço bloqueado de quarentena, com bloqueio da quantidade no estoque geral. A confirmação exige plano de despesa e vencimento, e gera título para o cliente cadastrado quando houver valor a reembolsar. A transação guarda estado e histórico, lança o estoque e atualiza o lote. A fila de logística omite valores. As fotos ficam protegidas por sessão, empresa e permissão.
+
+A Sugestão de compras desconta devoluções no mês do recebimento. Permanecem pendentes a nota de devolução automática, a devolução antes da expedição e os fluxos de boleto, crédito ou pedido com tratamento fiscal adicional.
+
+**Onde olhar no código.** `frontend/app/devolucoes-venda/`, `frontend/app/confirmar-devolucao/`, `src/modulos/devolucoes-venda/`, `src/modulos/sugestao-compras/servico-sugestao-compras.ts`.
 
 ## 7. Regras de negócio consolidadas
 

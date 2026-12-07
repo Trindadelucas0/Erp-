@@ -1,11 +1,11 @@
 # Inventário comparativo atual de rotas
 
-Referência: `cliente/design` (`519979d`). A comparação exclui `/`, que redireciona. A origem tem 89 rotas e a árvore após a unidade fiscal tem 83. Ainda faltam sete rotas da origem. O destino mantém `/relatorios-financeiros`. A presença de uma rota é conferida separadamente da paridade funcional.
+Referência: `cliente/design` (`519979d`). A comparação exclui `/`, que redireciona. A origem tem 89 rotas e a árvore com Devoluções tem 85. Ainda faltam cinco rotas da origem. O destino mantém `/relatorios-financeiros`. A presença de uma rota é conferida separadamente da paridade funcional.
 
 | Grupo | Rotas ausentes no destino | Estado |
 |---|---|---|
 | Pessoas/RH | `/pessoas/contra-cheques`, `/pessoas/salarios` | Contratação, ponto interno, programação de férias e vale-transporte estão no destino. Biometria, arquivos oficiais de ponto, folha e complementos permanecem pendentes. |
-| Vendas e logística | `/confirmar-devolucao`, `/devolucoes-venda` | As três rotas de separação existem com fila manual, alocação por posição, conferência cega e indicadores de eventos. Na comparação com a origem, convocação automática, lote de pedidos, leitura por embalagem, metas e produtividade detalhada permanecem pendentes. A emissão fiscal na saída também segue pendente. |
+| Vendas e logística | — | Devoluções recebe venda expedida, concilia estoque, lote e reembolso. Na separação, convocação automática, lote de pedidos, leitura por embalagem, metas e produtividade detalhada permanecem pendentes. Emissão fiscal na saída e na devolução segue pendente. |
 | Fiscal | — | Existem emissão limitada à homologação, nota avulsa, entrada por XML e registro de apuração por competência. Homologação real, apuração automática, cancelamento fiscal, cenários tributários adicionais e emissão na saída seguem pendentes. |
 | Relatórios | `/dashboard`, `/relatorios/comissao`, `/relatorios/vendas` | PENDENTE: métricas dependem de dados operacionais persistidos. Estoque e DRE já estão integrados. |
 

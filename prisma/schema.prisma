@@ -497,6 +497,7 @@ model ContaPagarCodigoSeq {
 }
 
 model ContaPagar {
+  devolucaoVenda      DevolucaoVenda?
   id                 String                   @id @default(uuid())
   companyId          String
   company            Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -534,6 +535,7 @@ model ContaPagar {
   parcelas ContaPagarParcela[]
   anexos   ContaPagarAnexo[]
 
+  @@unique([companyId, id])
   @@unique([companyId, codigo])
   @@index([companyId, status])
   @@index([companyId, tipo])
@@ -2659,6 +2661,7 @@ model ApuracaoFiscalCompetencia {
 }
 
 model PedidoVendaItem {
+  itensDevolvidos     DevolucaoVendaItem[]
   id                 String      @id @default(uuid())
   pedidoVendaId      String
   pedidoVenda        PedidoVenda @relation(fields: [pedidoVendaId], references: [id], onDelete: Cascade)
@@ -2713,6 +2716,7 @@ model OrcamentoHistorico {
 
 /// Venda já paga no caixa. Não é pedido de venda e não guarda preço.
 model VendaCaixa {
+  devolucoes        DevolucaoVenda[]
   id                String           @id @default(uuid())
   companyId         String
   company           Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -2807,6 +2811,70 @@ model MissaoVendaEvento {
 
   @@unique([companyId, vendaId, operacaoId])
   @@index([companyId, createdAt, acao])
+}
+
+model DevolucaoVenda {
+  id              String @id @default(uuid())
+  companyId       String
+  vendaId         String
+  venda           VendaCaixa @relation(fields: [companyId, vendaId], references: [companyId, id], onDelete: Restrict)
+  status          String @db.VarChar(20)
+  motivo          String @db.VarChar(300)
+  valorTotal      Decimal @db.Decimal(18, 2)
+  contaPagarId    String?
+  contaPagar      ContaPagar? @relation(fields: [companyId, contaPagarId], references: [companyId, id], onDelete: Restrict)
+  operacaoId      String
+  hashSolicitacao String @db.VarChar(64)
+  recebimentoId   String?
+  solicitadaPor   String
+  conferenteId    String?
+  recebidaEm      DateTime?
+  criadaEm        DateTime @default(now())
+  itens           DevolucaoVendaItem[]
+  eventos         DevolucaoVendaEvento[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, contaPagarId])
+  @@unique([companyId, operacaoId])
+  @@index([companyId, vendaId, status])
+  @@index([companyId, status, criadaEm])
+}
+
+model DevolucaoVendaItem {
+  id              String @id @default(uuid())
+  companyId       String
+  devolucaoId     String
+  devolucao       DevolucaoVenda @relation(fields: [companyId, devolucaoId], references: [companyId, id], onDelete: Cascade)
+  pedidoItemId    String
+  pedidoItem      PedidoVendaItem @relation(fields: [pedidoItemId], references: [id], onDelete: Restrict)
+  quantidade      Decimal @db.Decimal(18, 4)
+  conferida       Decimal @db.Decimal(18, 4) @default(0)
+  valor           Decimal @db.Decimal(18, 2)
+  condicao        String? @db.VarChar(16)
+  fotoId          String?
+  fotoTipo        String? @db.VarChar(30)
+  fotoBytes       Int?
+  destinoCodigo   String? @db.VarChar(120)
+  lote            String? @db.VarChar(80)
+
+  @@unique([companyId, devolucaoId, pedidoItemId])
+  @@index([companyId, pedidoItemId])
+}
+
+model DevolucaoVendaEvento {
+  id            String @id @default(uuid())
+  companyId     String
+  devolucaoId   String
+  devolucao     DevolucaoVenda @relation(fields: [companyId, devolucaoId], references: [companyId, id], onDelete: Cascade)
+  operacaoId    String?
+  hashOperacao  String? @db.VarChar(64)
+  usuarioId     String
+  acao          String @db.VarChar(20)
+  observacao    String? @db.VarChar(300)
+  criadaEm      DateTime @default(now())
+
+  @@unique([companyId, devolucaoId, operacaoId])
+  @@index([companyId, devolucaoId, criadaEm])
 }
 
 model ExpedicaoVenda {
