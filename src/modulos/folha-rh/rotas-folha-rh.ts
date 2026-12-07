@@ -7,25 +7,44 @@ import { middlewareDeAutenticacao } from '../../infraestrutura/autenticacao/midd
 import { middlewareDeAutorizacao } from '../../infraestrutura/autenticacao/middleware-de-autorizacao.js'
 import { middlewareEmpresaAtiva } from '../../infraestrutura/autenticacao/middleware-empresa-ativa.js'
 import { gerarPreviaFolha } from './gerar-previa-folha.js'
+import { gerarPreviaRescisao } from './gerar-previa-rescisao.js'
 
 const id = z.string().uuid()
 const competencia = z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/)
 const valor = z.string().regex(/^\d{1,10}([.,]\d{1,2})?$/)
   .transform((s) => new Prisma.Decimal(s.replace(',', '.'))).refine((s) => s.gt(0))
+const valorOuZero = z.string().regex(/^\d{1,10}([.,]\d{1,2})?$/).transform((s) => new Prisma.Decimal(s.replace(',', '.')))
+const tipo = z.enum(['mensal', 'rescisao'])
 const salario = z.object({ cargoId: id, vigencia: competencia, valor }).strict()
 const linha = z.object({ tipo: z.enum(['provento', 'desconto']), descricao: z.string().trim().min(2).max(150), valor }).strict()
 const rascunho = z.object({
   funcionarioId: id, competencia, revisao: z.number().int().positive().max(2147483646).optional(),
+  tipo: tipo.default('mensal'),
   linhas: z.array(linha).min(1).max(80),
 }).strict()
 const publicar = z.object({ revisao: z.number().int().positive().max(2147483646) }).strict()
-const previa = z.object({
-  funcionarioId: id, competencia, dependentes: z.number().int().min(0).max(20),
-  pagamentoEm: z.string().regex(/^2026-\d{2}-\d{2}$/).refine((s) => {
+const pagamentoEm = z.string().regex(/^2026-\d{2}-\d{2}$/).refine((s) => {
     const d = new Date(s + 'T00:00:00Z')
     return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === s
-  }),
-  comissaoConferida: z.union([z.literal('0').transform(() => new Prisma.Decimal(0)), valor]),
+})
+const explicacao = { funcionarioId: id, competencia, dependentes: z.number().int().min(0).max(20), pagamentoEm }
+const inteira = (limite: number) => z.number().int().min(0).max(limite)
+const previa = z.object({ ...explicacao, comissaoConferida: valorOuZero,
+  adicionais: z.object({ minutosFalta: inteira(45000), reflexos: valorOuZero,
+    feriasAntecipadas: valorOuZero, inssFeriasRetido: valorOuZero, irrfFeriasRetido: valorOuZero, baseFerias: valorOuZero,
+  }).strict().optional(),
+}).strict()
+const rescisao = z.object({ ...explicacao,
+  motivo: z.enum(['dispensa', 'pedido', 'acordo', 'justa_causa', 'fim_contrato']),
+  aviso: z.enum(['trabalhado', 'indenizado', 'descontado', 'dispensado', 'inaplicavel']),
+  diasAviso: inteira(90), diasSaldo: inteira(30), diasFeriasAdquiridas: inteira(360), diasFeriasEmDobro: inteira(360),
+  diasDireitoFerias: inteira(30), avosFerias: inteira(12), avosDecimo: inteira(12), mediaVariavel: valorOuZero,
+  valoresMes: valorOuZero, descontosFolha: valorOuZero, adiantamento13: valorOuZero, adiantamentoMensal: valorOuZero,
+  baseMultaFgts: valorOuZero, observacao: z.string().trim().min(5).max(500),
+}).strict()
+const regraFolha = z.object({ vigencia: competencia, divisorHoras: z.number().int().min(1).max(220),
+  extraUtil: valorOuZero.refine((v) => v.gte(50) && v.lte(500)), extraDescanso: valorOuZero.refine((v) => v.gte(100) && v.lte(500)),
+  baseInsalubridade: valorOuZero,
 }).strict()
 const periodo = z.object({ competencia }).strict()
 const comLinhas = { linhas: { orderBy: { ordem: 'asc' as const } } }
@@ -46,7 +65,7 @@ function conflito() {
 }
 
 async function salvarRascunho(companyId: string, usuarioId: string, entrada: z.output<typeof rascunho>, referencia?: Prisma.InputJsonObject) {
-  const { funcionarioId, competencia, linhas, revisao } = entrada
+  const { funcionarioId, competencia, linhas, revisao, tipo } = entrada
   const proventos = linhas.filter((l) => l.tipo === 'provento').reduce((s, l) => s.plus(l.valor), new Prisma.Decimal(0))
   const descontos = linhas.filter((l) => l.tipo === 'desconto').reduce((s, l) => s.plus(l.valor), new Prisma.Decimal(0))
   if (proventos.lte(0) || descontos.gt(proventos)) {
@@ -62,8 +81,10 @@ async function salvarRascunho(companyId: string, usuarioId: string, entrada: z.o
       (funcionario.dataDesligamento && funcionario.dataDesligamento.slice(0, 7) < competencia)) {
       throw new ErroDaAplicacao('A competência está fora do vínculo do funcionário.', 400)
     }
-    const where = { companyId_funcionarioId_competencia: { companyId, funcionarioId, competencia } }
+    if (tipo === 'rescisao' && !funcionario.dataDesligamento?.startsWith(competencia)) throw conflito()
+    const where = { companyId_funcionarioId_competencia_tipo: { companyId, funcionarioId, competencia, tipo } }
     const anterior = await tx.contrachequeRh.findUnique({ where })
+    if (tipo === 'rescisao' && !anterior && !referencia) throw conflito()
     if (anterior?.liberadoEm || anterior?.revisao !== revisao) throw conflito()
     const totais = { proventos, descontos, liquido: proventos.minus(descontos) }
     const registro = anterior
@@ -71,7 +92,7 @@ async function salvarRascunho(companyId: string, usuarioId: string, entrada: z.o
         where: { id: anterior.id, companyId, revisao, liberadoEm: null }, data: { ...totais, revisao: { increment: 1 } },
       })
       : await tx.contrachequeRh.create({ data: {
-        companyId, funcionarioId, competencia, ...totais, nomeFuncionario: funcionario.pessoa.nome.slice(0, 300),
+        companyId, funcionarioId, competencia, tipo, ...totais, nomeFuncionario: funcionario.pessoa.nome.slice(0, 300),
         nomeCargo: funcionario.cargo.nome.slice(0, 300),
       } })
     if (anterior) await tx.contrachequeRhLinha.deleteMany({ where: { companyId, contrachequeId: registro.id } })
@@ -79,7 +100,7 @@ async function salvarRascunho(companyId: string, usuarioId: string, entrada: z.o
     await tx.logDeAuditoria.create({ data: {
       usuarioId, entidade: 'ContrachequeRh', entidadeId: registro.id,
       acao: referencia ? 'gerar_rascunho' : anterior ? 'editar_rascunho' : 'criar_rascunho',
-      valoresDepois: { competencia, revisao: registro.revisao, ...(referencia ? { referencia } : {}) },
+      valoresDepois: { competencia, tipo, revisao: registro.revisao, ...(referencia ? { referencia } : {}) },
     } })
     return tx.contrachequeRh.findUniqueOrThrow({ where, include: comLinhas })
   }).catch((e: unknown) => {
@@ -94,11 +115,24 @@ export async function rotasFolhaRh(app: FastifyInstance) {
   app.addHook('onRequest', async (_req, reply) => { reply.header('Cache-Control', 'private, no-store') })
   app.get('/salarios', acesso('salarios-rh:view'), async (req) => {
     const companyId = empresa(req)
-    const [cargos, salarios] = await Promise.all([
+    const [cargos, salarios, regras] = await Promise.all([
       db.cargo.findMany({ where: { companyId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: 'asc' } }),
       db.salarioCargoRh.findMany({ where: { companyId }, orderBy: [{ vigencia: 'desc' }, { cargoId: 'asc' }] }),
+      db.regraFolhaRh.findMany({ where: { companyId }, orderBy: { vigencia: 'desc' } }),
     ])
-    return { cargos, salarios }
+    return { cargos, salarios, regras }
+  })
+  app.put('/salarios/regra-folha', { ...acesso('salarios-rh:edit'), bodyLimit: 2048 }, (req) => {
+    const companyId = empresa(req)
+    const regra = validar(regraFolha, req.body)
+    return db.$transaction(async (tx) => {
+      const registro = await tx.regraFolhaRh.upsert({ where: { companyId_vigencia: { companyId, vigencia: regra.vigencia } },
+        create: { companyId, ...regra }, update: regra })
+      await tx.logDeAuditoria.create({ data: { usuarioId: req.idDoUsuario!, entidade: 'RegraFolhaRh', entidadeId: companyId,
+        acao: 'gravar_vigencia', valoresDepois: { vigencia: regra.vigencia, divisorHoras: regra.divisorHoras,
+          extraUtil: regra.extraUtil.toString(), extraDescanso: regra.extraDescanso.toString(), baseInsalubridade: regra.baseInsalubridade.toString() } } })
+      return registro
+    })
   })
   app.put('/salarios', { ...acesso('salarios-rh:edit'), bodyLimit: 2048 }, async (req) => {
     const companyId = empresa(req)
@@ -126,7 +160,7 @@ export async function rotasFolhaRh(app: FastifyInstance) {
       db.funcionario.findMany({
         where: { companyId, pessoa: { companyId }, cargo: { companyId }, dataAdmissao: { lt: mes + '-32' },
           OR: [{ dataDesligamento: null }, { dataDesligamento: { gte: mes + '-01' } }] },
-        select: { id: true, cargoId: true, pessoa: { select: { nome: true } }, cargo: { select: { nome: true } } },
+        select: { id: true, cargoId: true, dataDesligamento: true, pessoa: { select: { nome: true } }, cargo: { select: { nome: true } } },
         orderBy: { pessoa: { nome: 'asc' } },
       }),
       db.salarioCargoRh.findMany({ where: { companyId, vigencia: { lte: mes } }, orderBy: { vigencia: 'desc' } }),
@@ -135,6 +169,7 @@ export async function rotasFolhaRh(app: FastifyInstance) {
     for (const s of salarios) if (!porCargo.has(s.cargoId)) porCargo.set(s.cargoId, s.valor)
     return { registros, funcionarios: funcionarios.map((f) => ({
       id: f.id, nome: f.pessoa.nome, cargo: f.cargo.nome, referencia: porCargo.get(f.cargoId) ?? null,
+      dataDesligamento: f.dataDesligamento?.startsWith(mes) ? f.dataDesligamento : null,
     })) }
   })
   app.put('/contracheques', { ...acesso('folha-rh:edit'), bodyLimit: 65536 }, (req) =>
@@ -144,7 +179,15 @@ export async function rotasFolhaRh(app: FastifyInstance) {
     const dados = validar(previa, req.body)
     const { linhas, referencia } = await gerarPreviaFolha(companyId, dados)
     return salvarRascunho(companyId, req.idDoUsuario!, {
-      funcionarioId: dados.funcionarioId, competencia: dados.competencia, linhas,
+      funcionarioId: dados.funcionarioId, competencia: dados.competencia, tipo: 'mensal', linhas,
+    }, referencia)
+  })
+  app.post('/contracheques/gerar-rescisao', { ...acesso('folha-rh:edit'), bodyLimit: 4096 }, async (req) => {
+    const companyId = empresa(req)
+    const dados = validar(rescisao, req.body)
+    const { linhas, referencia } = await gerarPreviaRescisao(companyId, dados)
+    return salvarRascunho(companyId, req.idDoUsuario!, {
+      funcionarioId: dados.funcionarioId, competencia: dados.competencia, tipo: 'rescisao', linhas,
     }, referencia)
   })
   app.post('/contracheques/:id/liberar', { ...acesso('folha-rh:approve'), bodyLimit: 1024 }, async (req) => {
@@ -176,7 +219,7 @@ export async function rotasFolhaRh(app: FastifyInstance) {
       where: { companyId, competencia: mes, liberadoEm: { not: null },
         funcionario: { acesso: { companyId, userId: req.idDoUsuario! } } },
       select: {
-        id: true, competencia: true, nomeFuncionario: true, nomeCargo: true, liberadoEm: true,
+        id: true, tipo: true, competencia: true, nomeFuncionario: true, nomeCargo: true, liberadoEm: true,
         proventos: true, descontos: true, liquido: true,
         linhas: { ...comLinhas.linhas, select: { id: true, tipo: true, descricao: true, valor: true } },
       },

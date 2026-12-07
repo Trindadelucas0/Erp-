@@ -1,6 +1,6 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.50.11 — Contracheques
+**Versão do sistema:** 1.50.12 — Contracheques
 **Última atualização:** 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução)
 
 ## 1. Modo correção de bug
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.50.12 — Contracheques (07/12/2026).** Folha mensal calcula admissão em mês parcial, adicionais de risco, faltas, horas extras e férias conferidas. Rescisão tem rascunho separado. A rolagem horizontal de Usuários, Configurações, Guardar mercadorias e Feriados fica dentro das tabelas.
 - **1.50.11 — Contracheques (07/12/2026).** Devolução de compra paga com crédito recompõe a parte proporcional no saldo do cliente e encaminha o restante ao reembolso.
 - **1.50.10 — Contracheques (07/12/2026).** A convocação opcional agrupa pedidos pequenos e mantém uma caixa por pedido.
 - **1.50.9 — Contracheques (07/12/2026).** Geração de rascunho mensal para vínculo integral e ponto regular, com salário, descontos de 2026 e vale-transporte.
@@ -121,6 +122,8 @@ flowchart LR
 **Convocação com agrupamento:** marque a opção no coletor antes de receber a convocação. Confira os pedidos oferecidos, aceite e use a caixa indicada em cada venda.
 
 **Contracheque mensal:** informe os dados de pagamento, gere o rascunho com salário e descontos, revise os lançamentos e libere ao funcionário.
+
+**Rescisão:** selecione o desligamento em **Contracheques**, informe motivo, aviso e os saldos apurados pelo RH. Gere e revise o demonstrativo separado antes da liberação.
 
 **Separação em lote:** selecione pedidos disponíveis, inicie o lote e use a caixa mostrada em cada pedido. Envie cada caixa para conferência.
 
@@ -399,6 +402,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 - Para receber lotes no coletor, marque **Agrupar pedidos pequenos na convocação** antes de clicar **Receber convocação**. Confira todos os pedidos da oferta antes de aceitar.
 
 - Em **Pessoas → Contracheques**, selecione o funcionário e o mês encerrado. Informe **Data de pagamento**, **Dependentes para IRRF** e **Remuneração variável conferida**. Clique **Gerar rascunho**, confira os valores e libere somente após a revisão.
+- Em **Pessoas → Salários → Regras da folha por vigência**, informe divisor e adicionais por competência. Para ponto divergente e férias use **Conferi as divergências de ponto e os dados de férias**. No mês de desligamento, selecione **Documento → Rescisão** e informe os dados conferidos antes de **Gerar rascunho de rescisão**.
 
 - Em **Minha missão**, selecione de dois a cinco pedidos disponíveis e clique em **Iniciar lote**. Abra cada pedido e use a caixa indicada. A conferência e a expedição continuam por pedido.
 
@@ -472,7 +476,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.50.11 — Contracheques |
+| Versão do sistema  | 1.50.12 — Contracheques |
 | Última atualização | 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -771,7 +775,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 
 | 1.50.11 | Contracheques | Restituição proporcional de compras pagas com crédito da loja, com histórico por título. | `/devolucoes-venda`, `/confirmar-devolucao` |
 
-**Versão vigente:** 1.50.11 — Contracheques.
+| 1.50.12 | Contracheques | Regras da folha por vigência, cálculo mensal com casos especiais e geração de rascunho de rescisão. | `/pessoas/salarios`, `/pessoas/contra-cheques` |
+
+**Versão vigente:** 1.50.12 — Contracheques.
 
 ### Endereços em desenvolvimento local
 
@@ -5517,11 +5523,15 @@ As consultas usam a empresa ativa validada na sessão. As permissões são indep
 | Tela | Campo ou ação | Regra | Onde olhar no código |
 |---|---|---|---|
 | Salários | Cargo, Vigência, Valor mensal em reais | Valor de referência por empresa, cargo e mês. A referência mais recente até a competência é exibida no rascunho. | `src/modulos/folha-rh/rotas-folha-rh.ts`, `SalarioCargoRh` |
-| Contracheques | Competência, Funcionário, Lançamentos | Um contracheque por vínculo e mês. O servidor totaliza proventos e descontos e rejeita revisões ultrapassadas ou líquido negativo. | `salvarRascunho`, `ContrachequeRh`, `ContrachequeRhLinha` |
+| Contracheques | Competência, Funcionário, Lançamentos | Um documento por tipo, vínculo e mês. O servidor totaliza proventos e descontos e rejeita revisões ultrapassadas ou líquido negativo. | `salvarRascunho`, `ContrachequeRh`, `ContrachequeRhLinha` |
+| Salários | Regras da folha por vigência | Divisor mensal, adicional de dia útil, adicional de descanso e base de insalubridade por empresa. | `PUT /folha-rh/salarios/regra-folha`, `RegraFolhaRh` |
+| Contracheques | Documento, Gerar rascunho de rescisão | Demonstrativo separado no mês do desligamento com motivo, aviso e quantidades conferidas pelo RH. | `POST /folha-rh/contracheques/gerar-rescisao`, `gerar-previa-rescisao.ts` |
 | Contracheques | Liberar contracheque | Exige permissão de aprovação e confirma a revisão exibida. Cada liberação tem um registro de auditoria. | `POST /folha-rh/contracheques/:id/liberar` |
 | Meus contracheques | Competência, Imprimir | Consulta o documento liberado do próprio vínculo para a empresa da sessão. | `GET /folha-rh/meus-contracheques` |
 
-A geração de rascunho mensal usa salário vigente, ponto, vale-transporte aprovado e remuneração variável conferida. Aplica as tabelas de INSS e IRRF de 2026. Férias, ponto irregular, mês parcial, desligamento e adicional de risco exigem lançamento conferido pelo RH. A geração preserva rascunhos existentes e a liberação continua exigindo aprovação. Ver `POST /folha-rh/contracheques/gerar` e `src/modulos/folha-rh/gerar-previa-folha.ts`. Reabertura formal, cálculo automático dos casos especiais e vigências posteriores a 2026 seguem pendentes.
+A geração mensal usa salário vigente, ponto, férias programadas, vale-transporte aprovado e remuneração variável conferida. Usa os dias civis da competência para ratear o salário no mês da admissão e os dias programados para férias. Divergências de ponto exigem que o RH confirme minutos de desconto e reflexos. Férias exigem base da competência e valores já adiantados ou retidos. Marcações incompletas, férias com abono ou trabalho registrado e adicional de risco simultâneo exigem conferência manual. O ERP preserva documentos liberados e registra a memória da geração na auditoria.
+
+A rescisão tem linhas separadas para saldo de salário, aviso, férias indenizadas, terço, 13º proporcional e deduções. Dias, avos, médias e valores pagos são entradas conferidas pelo RH. A multa estimada de FGTS consta na memória, separada do líquido. A geração usa as tabelas de 2026 e o fluxo local de revisão. Apuração de 13º anual, envio ao eSocial, emissão de guias, reabertura formal e competências posteriores a 2026 seguem fora dessa geração.
 
 ### 6.41 Caixa → Turno e pagamento dividido
 

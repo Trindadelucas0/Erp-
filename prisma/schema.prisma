@@ -11,6 +11,7 @@ datasource db {
 }
 
 model Company {
+  regrasFolhaRh RegraFolhaRh[]
   lotesSeparacao LoteSeparacaoVenda[]
   turnosCaixa TurnoCaixa[]
   comissoesVendas ComissaoVendasRegra[]
@@ -2285,6 +2286,7 @@ model ContrachequeRh {
   funcionarioId   String
   funcionario     Funcionario @relation(fields: [companyId, funcionarioId], references: [companyId, id], onDelete: Restrict)
   competencia     String   @db.VarChar(7)
+  tipo            String   @default("mensal") @db.VarChar(12)
   nomeFuncionario String   @db.VarChar(300)
   nomeCargo       String   @db.VarChar(300)
   proventos       Decimal  @db.Decimal(14, 2)
@@ -2297,8 +2299,21 @@ model ContrachequeRh {
   atualizadoEm    DateTime @updatedAt
 
   @@unique([companyId, id])
-  @@unique([companyId, funcionarioId, competencia])
+  @@unique([companyId, funcionarioId, competencia, tipo], map: "ContrachequeRh_competencia_tipo_key")
   @@index([companyId, competencia])
+}
+
+model RegraFolhaRh {
+  companyId String
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  vigencia String @db.VarChar(7)
+  divisorHoras Int
+  extraUtil Decimal @db.Decimal(6, 2)
+  extraDescanso Decimal @db.Decimal(6, 2)
+  baseInsalubridade Decimal @db.Decimal(14, 2)
+  atualizadoEm DateTime @updatedAt
+
+  @@id([companyId, vigencia])
 }
 
 model ContrachequeRhLinha {

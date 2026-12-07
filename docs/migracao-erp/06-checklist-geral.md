@@ -67,3 +67,7 @@ MIG-001: a restauração de uma cópia do ERP local em `erp_main2` foi concluíd
 **MIG-005J.** O coletor permite ofertas agrupadas para até três pedidos pequenos, com aceite e recusa em conjunto.
 
 **MIG-006C.** A devolução de venda paga com crédito calcula a restituição proporcional e recompõe os títulos de origem. A migration 141 acrescenta o vínculo entre devolução e crédito utilizado.
+
+**MIG-008J.** A folha mensal gera rascunho para admissão parcial, faltas, horas extras, adicional de risco e férias com informações conferidas pelo RH. O rascunho de rescisão registra motivo, aviso, férias indenizadas e verbas proporcionais separadamente.
+
+**MIG-007C.** O contrato de transmissão do Focus foi testado localmente com timeout, consulta, reenvio, rejeição e autorização. A transmissão real depende de uma empresa de homologação ativa.

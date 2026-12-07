@@ -7,7 +7,7 @@ it.skipIf(!executar)('guarda salários e contracheques, confere permissões e li
   await import('../../../scripts/carregar-url-do-banco.js')
   const { clientePrisma: db } = await import('../../compartilhado/banco-dados/cliente-prisma.js')
   const { criarServidor } = await import('../../infraestrutura/http/servidor.js')
-  const app = await criarServidor()
+  let app = await criarServidor()
   const empresas: string[] = []
   const usuarios: string[] = []
   try {
@@ -46,6 +46,26 @@ it.skipIf(!executar)('guarda salários e contracheques, confere permissões e li
     expect((await req('POST', gerar, { ...previa, pagamentoEm: '2026-02-30' })).statusCode).toBe(400)
     expect((await req('POST', gerar, previa, operador.token, outra)).statusCode).toBe(404)
     expect((await req('POST', gerar, previa)).statusCode).toBe(409)
+    const regra = { vigencia: '2026-01', divisorHoras: 220, extraUtil: '50', extraDescanso: '100', baseInsalubridade: '1621' }
+    expect((await req('PUT', '/salarios/regra-folha', regra, empregado.token)).statusCode).toBe(403)
+    expect((await req('PUT', '/salarios/regra-folha', { ...regra, extraUtil: '40' })).statusCode).toBe(400)
+    expect((await req('PUT', '/salarios/regra-folha', regra)).statusCode).toBe(200)
+    expect((await req('GET', '/salarios', undefined, operador.token, outra)).json().regras).toEqual([])
+    expect((await req('PUT', '/salarios', { ...remun, vigencia: '2026-01', valor: '3000' })).statusCode).toBe(200)
+    const { comissaoConferida: _, ...identificacao } = previa
+    const dadosRescisao = { ...identificacao, motivo: 'dispensa', aviso: 'indenizado', diasAviso: 30, diasSaldo: 15,
+      diasFeriasAdquiridas: 0, diasFeriasEmDobro: 0, diasDireitoFerias: 30, avosFerias: 1, avosDecimo: 1, mediaVariavel: '0',
+      valoresMes: '0', descontosFolha: '0', adiantamento13: '0', adiantamentoMensal: '0', baseMultaFgts: '500', observacao: 'Dias e verbas confirmados.' }
+    const gerarRescisao = '/contracheques/gerar-rescisao'
+    expect((await req('POST', gerarRescisao, dadosRescisao)).statusCode).toBe(409)
+    await db.funcionario.update({ where: { id: funcionario.id }, data: { dataDesligamento: '2026-01-15', tipoDesligamento: 'indenizado' } })
+    expect((await req('POST', gerarRescisao, dadosRescisao, operador.token, outra)).statusCode).toBe(404)
+    expect((await req('POST', gerarRescisao, { ...dadosRescisao, diasSaldo: 16 })).statusCode).toBe(409)
+    const rescisao = await req('POST', gerarRescisao, dadosRescisao)
+    expect(rescisao.statusCode).toBe(200)
+    expect(rescisao.json()).toMatchObject({ tipo: 'rescisao', liberadoEm: null, proventos: '5083.33', descontos: '131.25', liquido: '4952.08' })
+    expect((await req('POST', gerarRescisao, dadosRescisao)).statusCode).toBe(409)
+    await db.funcionario.update({ where: { id: funcionario.id }, data: { dataDesligamento: null, tipoDesligamento: null } })
     const pessoal = '/meus-contracheques?competencia=' + competencia
     const gestao = '/contracheques?competencia=' + competencia
     expect((await req('GET', gestao, undefined, empregado.token)).statusCode).toBe(403)
@@ -73,12 +93,16 @@ it.skipIf(!executar)('guarda salários e contracheques, confere permissões e li
     expect((await req('GET', pessoal, undefined, empregado.token)).json().registros).toMatchObject([{ id: registro.id, liquido: '2020' }])
     expect((await req('GET', pessoal, undefined, semVinculo.token)).json().registros).toEqual([])
     expect((await req('GET', pessoal, undefined, empregado.token, outra)).json().registros).toEqual([])
+    await app.close()
+    app = await criarServidor()
+    expect((await req('GET', pessoal, undefined, empregado.token)).json().registros).toMatchObject([{ id: registro.id, tipo: 'mensal', liquido: '2020' }])
   } finally {
     await app.close()
     const filtro = { companyId: { in: empresas } }
     await db.contrachequeRhLinha.deleteMany({ where: filtro })
     await db.contrachequeRh.deleteMany({ where: filtro })
     await db.salarioCargoRh.deleteMany({ where: filtro })
+    await db.regraFolhaRh.deleteMany({ where: filtro })
     await db.funcionario.deleteMany({ where: filtro })
     await db.cargo.deleteMany({ where: filtro })
     await db.pessoa.deleteMany({ where: filtro })

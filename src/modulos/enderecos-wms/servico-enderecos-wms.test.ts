@@ -119,7 +119,7 @@ describe('servicoDeEnderecosWms', () => {
     await expect(
       servicoDeEnderecosWms.criarEndereco(
         'company-001',
-        { andarId: 'andar-2', codigo: 'C', tipoEndereco: 'CH' },
+        { andarId: 'andar-2', codigo: 'C', tipoEndereco: 'CH', status: 'ativo' },
         'user-001'
       )
     ).rejects.toBeInstanceOf(ErroDaAplicacao)
@@ -130,7 +130,7 @@ describe('servicoDeEnderecosWms', () => {
     await expect(
       servicoDeEnderecosWms.criarEndereco(
         'company-001',
-        { andarId: 'andar-2', codigo: '05', tipoEndereco: 'CH' },
+        { andarId: 'andar-2', codigo: '05', tipoEndereco: 'CH', status: 'ativo' },
         'user-001'
       )
     ).rejects.toMatchObject({

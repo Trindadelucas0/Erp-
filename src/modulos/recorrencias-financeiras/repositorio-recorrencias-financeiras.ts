@@ -53,7 +53,7 @@ function mapear(registro: {
     nomeVenda: string
     sku: string | null
     unidade: string
-  }
+  } | null
 }) {
   return {
     id: registro.id,

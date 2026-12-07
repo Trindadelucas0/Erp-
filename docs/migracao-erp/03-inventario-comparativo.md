@@ -4,7 +4,7 @@ Referência: `cliente/design` (`519979d`). A comparação exclui `/`, que redire
 
 | Grupo | Rotas ausentes no destino | Estado |
 |---|---|---|
-| Pessoas/RH | — | Salários de referência, contratação, ponto interno, férias, vale-transporte e contracheques estão no destino. A folha gera rascunho para mês regular de 2026. Casos especiais, biometria e arquivos oficiais seguem pendentes. |
+| Pessoas/RH | — | Salários de referência, contratação, ponto interno, férias, vale-transporte e contracheques estão no destino. A folha gera rascunhos mensais e de rescisão em 2026. Veja a ficha oficial para as informações de conferência e as exceções. Biometria e arquivos oficiais seguem pendentes. |
 | Vendas e logística | — | Devoluções recebe venda expedida, concilia estoque e gera reembolso ou crédito para o Caixa. O coletor convoca por pedido ou em lote. Separação e conferência aceitam leituras por embalagem. Metas, produtividade detalhada e emissão fiscal na saída e na devolução seguem pendentes. |
 | Fiscal | — | Existem emissão limitada à homologação, nota avulsa, entrada por XML e registro de apuração por competência. Homologação real, apuração automática, cancelamento fiscal, cenários tributários adicionais e emissão na saída seguem pendentes. |
 | Relatórios | — | ROTAS INTEGRADAS: pedidos, devoluções, contas e missões no PostgreSQL. Percentual fixo e faixas progressivas disponíveis. Indicadores adicionais e condições de comissão por produto pendentes. |

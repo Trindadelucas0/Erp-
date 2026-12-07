@@ -33,7 +33,7 @@ describe('listarNfesPorPainel — Canceladas', () => {
 
   it('não filtra tipo no painel Em análise', async () => {
     await repositorioFocusNfe.listarNfesPorPainel('emp-1', { painel: 'analise' })
-    const where = vi.mocked(clientePrisma.nfeRecebida.findMany).mock.calls[0][0].where as Record<
+    const where = vi.mocked(clientePrisma.nfeRecebida.findMany).mock.calls[0][0]?.where as Record<
       string,
       unknown
     >

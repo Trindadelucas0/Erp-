@@ -163,11 +163,11 @@ function mesclarChegadaNaAnalise(
   return { ...base, chegada }
 }
 
-function decimalNum(v: { toNumber?: () => number } | number | null | undefined): number | null {
+function decimalNum(v: unknown): number | null {
   if (v == null) return null
   if (typeof v === 'number') return v
-  if (typeof v.toNumber === 'function') return v.toNumber()
-  return Number(v)
+  if (typeof v === 'object' && 'toNumber' in v && typeof v.toNumber === 'function') return v.toNumber()
+  return typeof v === 'string' ? Number(v) : null
 }
 
 /** Formata Date ou string ISO para `yyyy-mm-dd` (resposta detalhe / stub financeiro). */
@@ -864,7 +864,7 @@ async function sugerirParUnicoDocumentalNaNota(
 function parcelasFinanceirasDaNota(nota: {
   valorTotal: unknown
   parcelasFinanceiras: unknown
-}): Array<{ numeroDocumento: string | null; vencimento: string | null; valor: number }> {
+}): Array<{ numeroDocumento: string | null; vencimento: string | null; valor: number | null }> {
   if (Array.isArray(nota.parcelasFinanceiras) && nota.parcelasFinanceiras.length > 0) {
     return (nota.parcelasFinanceiras as Array<{
       numeroDocumento?: string | null
@@ -887,7 +887,7 @@ function financeiroDocumentalCompleto(nota: {
 }): boolean {
   if (!nota.planoFinanceiroId) return false
   const parcelas = parcelasFinanceirasDaNota(nota)
-  return parcelas.every((p) => Boolean(p.vencimento?.trim()) && p.valor > 0)
+  return parcelas.every((p) => Boolean(p.vencimento?.trim()) && (p.valor ?? 0) > 0)
 }
 
 function notaEhDocumentalSemEstoque(nota: {
@@ -1220,14 +1220,12 @@ async function analisarNotaDocumental(
     return await obterDetalhe(companyId, notaId, { jaRetentouVinculoCte: true })
   }
 
-  if (tipo !== 'cte') {
-    await sugerirParUnicoDocumentalNaNota(companyId, {
+  await sugerirParUnicoDocumentalNaNota(companyId, {
       id: nota.id,
       cfopEntradaId: nota.cfopEntradaId,
       planoFinanceiroId: nota.planoFinanceiroId,
       fornecedorPessoaId: cadastro.fornecedorPessoaId ?? nota.fornecedorPessoaId,
-    })
-  }
+  })
 
   analise.autoLancado = true
   await repositorioEntradaNotas.atualizarNota(notaId, {
@@ -2319,10 +2317,7 @@ async function obterDetalhe(
   ) {
     const syncRateio = await sincronizarRateioAposCadastro(companyId, notaId)
     if (syncRateio.bloqueiosPeso.length > 0) {
-      const analiseAtual = (nota.analiseJson as {
-        cadastro?: { status?: string; avisos?: string[]; bloqueios?: string[] }
-        [k: string]: unknown
-      } | null) ?? null
+      const analiseAtual = nota.analiseJson as AnaliseJson | null
       if (analiseAtual) {
         const bloqueios = [
           ...new Set([...(analiseAtual.cadastro?.bloqueios ?? []), ...syncRateio.bloqueiosPeso]),
@@ -4363,8 +4358,8 @@ function resolverTotalTransporteFrete(nota: {
   valorTotal: unknown
   xmlConteudo: string | null
   vinculosComoNfe?: Array<{
-    valorFrete: unknown
-    cteRecebida?: { valorTotal: unknown } | null
+    valorFrete?: unknown
+    cteRecebida?: { valorTotal?: unknown } | null
   }> | null
 }): number {
   if (nota.tipoDocumento === 'cte') {
@@ -4432,7 +4427,7 @@ async function salvarFinanceiroDocumental(
   if (!plano) throw new ErroDaAplicacao('Plano financeiro inválido ou inativo', 400)
 
   const parcelas = normalizarParcelasFinanceiroFrete(dados)
-  const valorNota = decimalNum(nota.valorTotal)
+  const valorNota = decimalNum(nota.valorTotal) ?? 0
   const soma = Math.round(parcelas.reduce((s, p) => s + p.valor, 0) * 100) / 100
   if (valorNota > 0 && Math.abs(soma - valorNota) > TOLERANCIA_PARCELAS_FRETE) {
     throw new ErroDaAplicacao(

@@ -207,7 +207,7 @@ function ConteudoFeriados() {
       </CardPadrao>
 
       <CardPadrao titulo="Lista de feriados" descricao="Nacionais (já vêm no sistema), pontos facultativos e os estaduais/municipais que você cadastrar.">
-        <div className="overflow-x-auto rounded-md border border-border">
+        <div className="relative overflow-x-auto rounded-md border border-border">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/50">

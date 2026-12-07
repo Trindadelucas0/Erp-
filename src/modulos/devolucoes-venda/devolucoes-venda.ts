@@ -47,7 +47,7 @@ const itensPedido = {
 } as const
 const vendaCampos = {
   id: true, numero: true, clienteNome: true, formaPagamento: true, status: true,
-  pagamentos: { select: { id: true, forma: true, valor: true } },
+  pagamentos: { select: { id: true, forma: true, valor: true, contaReceber: { select: { pessoaId: true } } } },
   expedicao: { select: { saiuEm: true } },
   orcamento: { select: { companyId: true, cnpj: true, pedidoVenda: {
     select: { companyId: true, numero: true, id: true, descontoTotal: true, totalSt: true, itens: { select: itensPedido, orderBy: { ordem: 'asc' } } },
@@ -107,11 +107,11 @@ export async function preverRestituicao(companyId: string, id: string) {
   }, { isolationLevel: 'RepeatableRead' })
 }
 
-async function restaurarCredito(tx: Db, companyId: string, devolucaoId: string, pagamentoId: string, valor: Prisma.Decimal) {
+async function restaurarCredito(tx: Db, companyId: string, devolucaoId: string, pagamentoId: string, pessoaId: string, valor: Prisma.Decimal) {
   let restante = valor
   const usos = await tx.creditoClienteUso.findMany({ where: { companyId, pagamentoId }, orderBy: { tituloId: 'asc' }, include: {
     restituicoes: { select: { valor: true } },
-    titulo: { select: { id: true, status: true, tipo: true, origem: true, parcelas: { where: { numeroParcela: 1 }, take: 1 } } },
+    titulo: { select: { id: true, status: true, tipo: true, origem: true, pessoaId: true, parcelas: { where: { numeroParcela: 1 }, take: 1 } } },
   } })
   for (const uso of usos) {
     if (restante.isZero()) break
@@ -119,7 +119,7 @@ async function restaurarCredito(tx: Db, companyId: string, devolucaoId: string, 
     const parte = Prisma.Decimal.min(restante, uso.valor.minus(jaRestituido))
     if (parte.lte(0)) continue
     const parcela = uso.titulo.parcelas[0]
-    if (!parcela || parcela.valorPago.lt(parte) || uso.titulo.tipo !== 'credito' || uso.titulo.origem !== 'devolucao_venda' ||
+    if (!parcela || parcela.valorPago.lt(parte) || uso.titulo.pessoaId !== pessoaId || uso.titulo.tipo !== 'credito' || uso.titulo.origem !== 'devolucao_venda' ||
         !['pago', 'parcial'].includes(uso.titulo.status)) throw conflito('O título de crédito original precisa ser conferido.')
     const pago = parcela.valorPago.minus(parte)
     await tx.contaPagarParcela.update({ where: { id: parcela.id, contaPagarId: uso.tituloId }, data: {
@@ -329,7 +329,7 @@ export async function classificarDevolucao(autor: AutorDevolucao, id: string, en
       })
       await evento(tx, autor, id, 'classificar', { observacao: item.pedidoItem.descricao.slice(0, 270) + ' · ' + entrada.condicao })
       return item.fotoId
-    })
+    }, { timeout: 20000 })
     if (antiga) await removerFotoDevolucao({ ...arquivo, fotoId: antiga })
   } catch (erro) {
     if (gravado) {
@@ -402,8 +402,10 @@ export async function confirmarDevolucao(autor: AutorDevolucao, id: string, entr
     if (pagamento && (entrada.creditoConferido === undefined || !credito.eq(entrada.creditoConferido) || entrada.restituicao === 'credito')) {
       throw conflito('A divisão da restituição mudou. Confira os valores atualizados antes de confirmar.')
     }
+    const pessoaOriginal = pagamento?.contaReceber.pessoaId
+    if (pagamento && !pessoaOriginal) throw conflito('Confira o cliente vinculado ao pagamento original.')
     await devolverEstoque(tx, autor, registro)
-    if (pagamento && credito.gt(0)) await restaurarCredito(tx, companyId, id, pagamento.id, credito)
+    if (pagamento && pessoaOriginal && credito.gt(0)) await restaurarCredito(tx, companyId, id, pagamento.id, pessoaOriginal, credito)
     let contaPagarId: string | null = null
     if (financeiro.gt(0)) {
       const vencimento = entrada.vencimento
@@ -414,8 +416,9 @@ export async function confirmarDevolucao(autor: AutorDevolucao, id: string, entr
         where: { id: entrada.planoFinanceiroId, companyId, ativo: true, tipo: 'despesa' }, select: { id: true },
       })
       if (!plano) throw conflito('Informe um plano de despesa ativo e a data de vencimento.')
-      const cliente = documento && await tx.pessoa.findFirst({
-        where: { companyId, OR: [{ cpf: documento }, { cnpj: documento }], papeis: { some: { papel: 'cliente' } } },
+      const cliente = (pessoaOriginal || documento) && await tx.pessoa.findFirst({
+        where: { companyId, ...(pessoaOriginal ? { id: pessoaOriginal } : { OR: [{ cpf: documento }, { cnpj: documento }] }),
+          papeis: { some: { papel: 'cliente' } } },
         select: { id: true },
       })
       if (!cliente) throw conflito('Cadastre o cliente do pedido com o CPF ou CNPJ antes de gerar o reembolso.')
