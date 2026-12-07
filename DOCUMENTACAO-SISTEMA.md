@@ -1,6 +1,6 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.49.0 — Dashboard
+**Versão do sistema:** 1.50.0 — Contracheques
 **Última atualização:** 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução)
 
 ## 1. Modo correção de bug
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.50.0 — Contracheques (07/12/2026).** Salários registra valores de referência por cargo e vigência. Contracheques recebe os valores conferidos, soma o líquido, libera e permite imprimir.
 - **1.49.0 — Dashboard (07/12/2026).** Painel comercial, Relatório de vendas e Comissão consultam vendas e devoluções persistidas por empresa.
 - **1.48.0 — Devoluções de venda (07/12/2026).** Vendas registra solicitações e outro operador confere os itens na logística. O recebimento atualiza posição, estoque e reembolso em uma transação. A Sugestão de compras abate os itens efetivamente recebidos.
 
@@ -105,6 +106,15 @@ flowchart LR
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
 
 ### 3.8 Mapa comercial
+
+```mermaid
+flowchart LR
+  Salario[Salvar valor de referência em Salários] --> Consulta[Consultar referência por cargo e mês]
+  Consulta --> Lancamentos[Registrar proventos e descontos conferidos]
+  Lancamentos --> Revisao[Conferir valor líquido do rascunho]
+  Revisao --> Liberar[Liberar contracheque]
+  Liberar --> Imprimir[Funcionário consulta e imprime seu contracheque]
+```
 
 ```mermaid
 flowchart LR
@@ -344,6 +354,9 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+- Em **Pessoas → Salários**, selecione o cargo, informe a vigência e salve o valor mensal de referência.
+- Em **Pessoas → Contracheques**, selecione a competência e o funcionário. Transcreva os proventos e descontos conferidos pela folha e salve o rascunho. Revise o valor líquido e confirme **Liberar contracheque**. O funcionário vinculado pode abrir **Meus contracheques** e imprimir o documento liberado.
+
 - Abra **Dashboard** para conferir vendas brutas, devoluções, saldo de títulos e missões da empresa ativa.
 - Em **Relatórios → Vendas**, informe início e fim e escolha o agrupamento. A margem estimada usa o custo atual dos itens cadastrados.
 - Em **Relatórios → Comissão**, escolha o mês. Com permissão de edição, informe o percentual do vendedor e salve. O ERP calcula sobre os produtos com comissão em vendas pagas, deduz devoluções elegíveis e destaca vendas deixadas fora do cálculo.
@@ -372,7 +385,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 **Compras → Sugestão de compras:** escolha a empresa ativa, abra **Compras → Sugestão de compras**, selecione o período e os filtros e clique em **Calcular sugestão**. Confira a aba **Resultado**, ajuste as quantidades e escolha o fornecedor do pedido. **Gerar pedido de compra** cria um rascunho; abra o número exibido para completar as condições e aprovar pelo fluxo normal. **Exportar planilha (CSV)** baixa o resultado. É necessário acesso à página e permissão de Compras; a criação do pedido exige `compras:create`. Enquanto Devoluções de vendas não estiver integrado, o histórico usado no cálculo contém apenas pedidos de venda.
 
-**Pessoas → Jornadas:** abra **Pessoas → Jornadas** e clique em **+ Nova jornada**. Escolha os dias, informe cada período de trabalho e intervalo, confira a carga calculada e escolha **Hora extra** ou **Banco de horas**. Clique em **Cadastrar jornada**. Para alterar, clique na linha da jornada. A jornada pode ser escolhida em **Cadastros → Funcionários**; cálculo de ponto e contracheque ainda não está disponível.
+**Pessoas → Jornadas:** abra **Pessoas → Jornadas** e clique em **+ Nova jornada**. Escolha os dias, informe cada período de trabalho e intervalo, confira a carga calculada e escolha **Hora extra** ou **Banco de horas**. Clique em **Cadastrar jornada**. Para alterar, clique na linha da jornada. A jornada pode ser escolhida em **Cadastros → Funcionários**; a apuração de ponto segue as regras da ficha de Controle de ponto. Contracheques recebe os lançamentos conferidos pelo RH.
 
 **Produtos → Compras → Reposição:** abra o cadastro do produto, entre na aba **Compras** e preencha **Estoque mínimo**, **Estoque máximo** e **Prazo de reposição (dias)** conforme necessário. Deixe em branco quando não houver regra específica. O máximo deve ser maior ou igual ao mínimo. Salve o produto; ao duplicá-lo, confira os valores copiados antes de salvar a cópia.
 
@@ -398,7 +411,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.49.0 — Dashboard |
+| Versão do sistema  | 1.50.0 — Contracheques |
 | Última atualização | 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -683,8 +696,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.47.0 | Emissão de NF-e | Rascunhos fiscais, Focus em homologação, entrada por XML e registro de apuração. | `/notas-fiscais/emissao`, `/notas-fiscais/manual`, `/notas-fiscais/apuracao` |
 | 1.48.0 | Devoluções de venda | Solicitação, conferência, quarentena, retorno ao estoque e título de reembolso. | `/devolucoes-venda`, `/confirmar-devolucao` |
 | 1.49.0 | Dashboard | Painel de vendas, financeiro e separação, relatório de vendas e comissão. | `/dashboard`, `/relatorios/vendas`, `/relatorios/comissao` |
+| 1.50.0 | Contracheques | Salários de referência e registro, liberação e impressão de contracheques conferidos. | `/pessoas/salarios`, `/pessoas/contra-cheques` |
 
-**Versão vigente:** 1.49.0 — Dashboard.
+**Versão vigente:** 1.50.0 — Contracheques.
 
 ### Endereços em desenvolvimento local
 
@@ -5416,6 +5430,17 @@ A Sugestão de compras desconta devoluções no mês do recebimento. Permanecem 
 | Comissão | Competência e percentual | Percentual por vendedor e mês, com auditoria. Venda paga com desconto geral fica destacada fora do cálculo até existir rateio aprovado. | `calcularComissaoVendas`, `gravarComissaoVendas` |
 
 As consultas usam a empresa ativa validada na sessão. As permissões são independentes para painel, relatório, leitura de comissão e edição. Comissão exibe apuração e fica disponível para conferência. Faixas progressivas, pagamento e vínculo com a folha seguem pendentes.
+
+### 6.40 Pessoas → Salários e Contracheques
+
+| Tela | Campo ou ação | Regra | Onde olhar no código |
+|---|---|---|---|
+| Salários | Cargo, Vigência, Valor mensal em reais | Valor de referência por empresa, cargo e mês. A referência mais recente até a competência é exibida no rascunho. | `src/modulos/folha-rh/rotas-folha-rh.ts`, `SalarioCargoRh` |
+| Contracheques | Competência, Funcionário, Lançamentos | Um contracheque por vínculo e mês. O servidor totaliza proventos e descontos e rejeita revisões ultrapassadas ou líquido negativo. | `salvarRascunho`, `ContrachequeRh`, `ContrachequeRhLinha` |
+| Contracheques | Liberar contracheque | Exige permissão de aprovação e confirma a revisão exibida. Cada liberação tem um registro de auditoria. | `POST /folha-rh/contracheques/:id/liberar` |
+| Meus contracheques | Competência, Imprimir | Consulta o documento liberado do próprio vínculo para a empresa da sessão. | `GET /folha-rh/meus-contracheques` |
+
+O RH lança os valores já conferidos. Geração automática de folha, regras de adicionais e tributos, integração de ponto, benefícios e comissões, e reabertura formal de documentos seguem pendentes.
 
 ## 7. Regras de negócio consolidadas
 

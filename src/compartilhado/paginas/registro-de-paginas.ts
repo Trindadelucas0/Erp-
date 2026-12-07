@@ -27,6 +27,8 @@ export const PAGINAS_VINCULAVEIS: readonly PaginaDoSistema[] = [
   { chave: 'controle-ponto', caminho: '/pessoas/controle-ponto', rotulo: 'Controle de ponto', modulo: 'ponto' },
   { chave: 'ferias', caminho: '/pessoas/ferias', rotulo: 'Férias', modulo: 'beneficios-rh' },
   { chave: 'vale-transporte', caminho: '/pessoas/vale-transporte', rotulo: 'Vale-transporte', modulo: 'beneficios-rh' },
+  { chave: 'salarios-rh', caminho: '/pessoas/salarios', rotulo: 'Salários', modulo: 'salarios-rh' },
+  { chave: 'contracheques-rh', caminho: '/pessoas/contra-cheques', rotulo: 'Contracheques', modulo: 'contracheques-rh' },
   { chave: 'emissao-fiscal', caminho: '/notas-fiscais/emissao', rotulo: 'Emissão de NF-e', modulo: 'fiscal-emissao' },
   { chave: 'nota-fiscal-manual', caminho: '/notas-fiscais/manual', rotulo: 'Nota fiscal manual', modulo: 'fiscal-emissao' },
   { chave: 'apuracao-fiscal', caminho: '/notas-fiscais/apuracao', rotulo: 'Apuração fiscal', modulo: 'fiscal-emissao' },

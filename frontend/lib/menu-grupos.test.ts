@@ -22,22 +22,29 @@ describe('GRUPOS_DO_MENU', () => {
       'contagens',
       'estoque',
       'enderecos-wms',
+      'saldos-endereco',
+      'entregas',
+      'totem-retirada',
+      'confirmar-devolucao',
       'requisicoes',
       'guardar-mercadorias',
       'separacao',
+      'separacao-missao',
+      'separacao-conferencia',
+      'separacao-indicadores',
     ])
   })
 
   it('Compras não contém contagens', () => {
     const compras = GRUPOS_DO_MENU.find((grupo) => grupo.id === 'compras')
-    expect(compras?.chaves).toEqual(['pedidos-compra', 'entrada-notas', 'auditoria-entradas'])
+    expect(compras?.chaves).toEqual(['pedidos-compra', 'sugestao-compras', 'entrada-notas', 'auditoria-entradas'])
     expect(compras?.chaves).not.toContain('contagens')
   })
 
   it('Vendas agrupa orçamentos e receber pagamento', () => {
     const vendas = GRUPOS_DO_MENU.find((grupo) => grupo.id === 'vendas')
     expect(vendas?.rotulo).toBe('Vendas')
-    expect(vendas?.chaves).toEqual(['orcamentos', 'pedidos-venda', 'receber-pagamento'])
+    expect(vendas?.chaves).toEqual(['orcamentos', 'pedidos-venda', 'receber-pagamento', 'devolucoes-venda'])
   })
 })
 

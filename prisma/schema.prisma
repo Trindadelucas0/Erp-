@@ -2188,6 +2188,7 @@ model CalendarioFeriados {
 }
 
 model Funcionario {
+  contracheques        ContrachequeRh[]
   registrosValeTransporte ValeTransporteRegistro[]
   periodosFerias          FeriasPeriodo[]
   marcacoesPonto       PontoMarcacao[]
@@ -2234,6 +2235,7 @@ model DesempenhoLancamento {
 }
 
 model Cargo {
+  salarios             SalarioCargoRh[]
   admissoes            AdmissaoRh[]
   funcionarios    Funcionario[]
   id              String    @id @default(uuid())
@@ -2254,6 +2256,53 @@ model Cargo {
   @@unique([companyId, id])
   @@unique([companyId, nome])
   @@index([companyId, ativo])
+}
+
+model SalarioCargoRh {
+  id           String   @id @default(uuid())
+  companyId    String
+  cargoId      String
+  cargo        Cargo    @relation(fields: [companyId, cargoId], references: [companyId, id], onDelete: Restrict)
+  vigencia     String   @db.VarChar(7)
+  valor        Decimal  @db.Decimal(14, 2)
+  atualizadoEm DateTime @updatedAt
+
+  @@unique([companyId, cargoId, vigencia])
+}
+
+model ContrachequeRh {
+  id              String   @id @default(uuid())
+  companyId       String
+  funcionarioId   String
+  funcionario     Funcionario @relation(fields: [companyId, funcionarioId], references: [companyId, id], onDelete: Restrict)
+  competencia     String   @db.VarChar(7)
+  nomeFuncionario String   @db.VarChar(300)
+  nomeCargo       String   @db.VarChar(300)
+  proventos       Decimal  @db.Decimal(14, 2)
+  descontos       Decimal  @db.Decimal(14, 2)
+  liquido         Decimal  @db.Decimal(14, 2)
+  revisao         Int      @default(1)
+  liberadoEm      DateTime?
+  liberadoPor     String?
+  linhas          ContrachequeRhLinha[]
+  atualizadoEm    DateTime @updatedAt
+
+  @@unique([companyId, id])
+  @@unique([companyId, funcionarioId, competencia])
+  @@index([companyId, competencia])
+}
+
+model ContrachequeRhLinha {
+  id              String @id @default(uuid())
+  companyId       String
+  contrachequeId  String
+  contracheque    ContrachequeRh @relation(fields: [companyId, contrachequeId], references: [companyId, id], onDelete: Restrict)
+  ordem           Int
+  tipo            String @db.VarChar(12)
+  descricao       String @db.VarChar(150)
+  valor           Decimal @db.Decimal(14, 2)
+
+  @@unique([companyId, contrachequeId, ordem])
 }
 
 model Jornada {

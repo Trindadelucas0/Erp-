@@ -2,6 +2,8 @@
 
 Atualizado em 07/12/2026.
 
+- MIG-008H: Salários e Contracheques guardam referências por cargo e vigência, rascunhos com lançamentos conferidos, liberação auditada e consulta pelo funcionário vinculado. Cálculo automático e regras trabalhistas avançadas da origem seguem pendentes.
+
 - MIG-010C: Dashboard, Relatório de vendas e Comissão usam vendas e devoluções do PostgreSQL. A comissão guarda o percentual por vendedor e mês. Regras avançadas e vínculo com a folha seguem pendentes.
 
 - MIG-006A: Devoluções de venda e Confirmar devolução usam PostgreSQL, fotos protegidas e recebimento único, com reembolso e posição de estoque. A Sugestão de compras deduz as devoluções recebidas. Emissão fiscal automática, crédito, boleto e devolução antes da expedição seguem pendentes.
@@ -30,7 +32,7 @@ Atualizado em 07/12/2026.
 
 - Branch de integração: `main2`, criada de `main` (`b99a08b`) em worktree isolado.
 - Origem fixada para o recorte atual: `cliente/design` (`519979d`), igual a `origin/cliente/design` e com worktree limpo em `D:\Area de Trabalho\erp-frontend-`.
-- O recorte inclui todos os commits anteriores e os 27 commits de `d9c48cb..519979d`. A árvore com MIG-010C tem 88 rotas ante 89 da origem e duas ausentes. `/relatorios-financeiros` permanece exclusiva do destino. A contagem exclui o redirecionamento `/`.
+- O recorte inclui todos os commits anteriores e os 27 commits de `d9c48cb..519979d`. A árvore com MIG-008H tem as 89 rotas da origem. `/relatorios-financeiros` permanece exclusiva do destino. A contagem exclui o redirecionamento `/`.
 - A origem segue sem `frontend/dados/db.json` ou `seed.json`; nenhum dado desse repositório será importado. A migração preserva e evolui o PostgreSQL isolado da `main2`.
 - Última unidade concluída: MIG-008D (Pessoas → Feriados). MIG-008A/B/C, MIG-011A, MIG-004A, MIG-003A/B/C e MIG-010A também estão integradas em seus escopos documentados. A comparação completa das 18 telas novas e 17 alteradas ainda tem pendências detalhadas em `19-cobertura-telas-cliente.md`.
 - MIG-003B aplicou a migration 113 nos bancos da main2; a automação de proposta de limites da origem continua pendente.
