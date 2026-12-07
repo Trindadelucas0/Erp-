@@ -13,6 +13,7 @@ type Props = {
   formaPagamento?: string | null
   numeroParcelas?: number | null
   valorRecebido?: number | null
+  pagamentos?: { forma: string; valor: string; valorEntregue: string | null }[]
   pago?: boolean
 }
 
@@ -22,6 +23,7 @@ export function ComprovanteRecebimento({
   formaPagamento,
   numeroParcelas,
   valorRecebido,
+  pagamentos = [],
   pago = false,
 }: Props) {
   const troco =
@@ -85,7 +87,13 @@ export function ComprovanteRecebimento({
         </div>
       </div>
 
-      {formaPagamento ? (
+      {pagamentos.length > 0 && <ul>
+        {pagamentos.map((p) => <li key={p.forma}>
+          {rotuloFormaParaComprovante(p.forma)} · {formatarMoeda(Number(p.valor))}
+          {p.valorEntregue !== null && ' · Troco: ' + formatarMoeda(Number(p.valorEntregue) - Number(p.valor))}
+        </li>)}
+      </ul>}
+      {formaPagamento && pagamentos.length === 0 ? (
         <p>
           Forma: <strong>{rotuloFormaParaComprovante(formaPagamento)}</strong>
           {formaPagamento === 'cartao_credito' && numeroParcelas && numeroParcelas > 1 ? (

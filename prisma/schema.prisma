@@ -11,6 +11,7 @@ datasource db {
 }
 
 model Company {
+  turnosCaixa TurnoCaixa[]
   comissoesVendas ComissaoVendasRegra[]
   configuracaoEmissaoFiscal  FiscalEmissaoConfig?
   notasFiscaisEmissao        NotaFiscalEmissao[]
@@ -621,6 +622,7 @@ model ContaReceberCodigoSeq {
 }
 
 model ContaReceber {
+  pagamentoVendaCaixa PagamentoVendaCaixa?
   id                String           @id @default(uuid())
   companyId         String
   company           Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -651,6 +653,7 @@ model ContaReceber {
   anexos   ContaReceberAnexo[]
 
   @@unique([companyId, codigo])
+  @@unique([companyId, id])
   @@index([companyId, status])
   @@index([companyId, tipo])
   @@index([pessoaId])
@@ -1390,6 +1393,7 @@ model Adquirente {
 
 /// Conta bancária ou caixa da empresa (Financeiro → Contas).
 model ContaEmpresa {
+  turnosCaixa TurnoCaixa[]
   id                    String                @id @default(uuid())
   companyId             String
   company               Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -1412,6 +1416,7 @@ model ContaEmpresa {
   updatedAt             DateTime              @updatedAt
 
   @@unique([companyId, nome])
+  @@unique([companyId, id])
   @@index([companyId, ativo])
   @@index([companyId, tipo])
 }
@@ -1513,6 +1518,7 @@ model ConciliacaoBancariaEvento {
 
 /// Taxas e prazos de uma bandeira+tipo sob uma adquirente. Bandeiras fixas no código.
 model CartaoPagamento {
+  pagamentosCaixa     PagamentoVendaCaixa[]
   id                   String                @id @default(uuid())
   companyId            String
   company              Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -1531,6 +1537,7 @@ model CartaoPagamento {
   updatedAt            DateTime              @updatedAt
 
   @@unique([companyId, adquirenteId, bandeira, tipo])
+  @@unique([companyId, id])
   @@index([companyId, ativo])
   @@index([adquirenteId])
 }
@@ -2779,6 +2786,9 @@ model OrcamentoHistorico {
 
 /// Venda já paga no caixa. Não é pedido de venda e não guarda preço.
 model VendaCaixa {
+  pagamentos        PagamentoVendaCaixa[]
+  operacaoCaixaId   String?
+  operacaoCaixaHash String? @db.VarChar(64)
   devolucoes        DevolucaoVenda[]
   id                String           @id @default(uuid())
   companyId         String
@@ -2808,10 +2818,50 @@ model VendaCaixa {
   @@unique([companyId, numero])
   @@unique([companyId, id])
   @@unique([companyId, orcamentoId])
+  @@unique([companyId, operacaoCaixaId])
   @@index([companyId, pagaEm])
   @@index([companyId, status])
   @@index([orcamentoId])
   @@index([cartaoPagamentoId])
+}
+
+model TurnoCaixa {
+  id                String @id @default(uuid())
+  companyId         String
+  company           Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  operadorId        String
+  numero            Int
+  carteiraId        String
+  carteira          ContaEmpresa @relation(fields: [companyId, carteiraId], references: [companyId, id], onDelete: Restrict)
+  valorAbertura     Decimal @db.Decimal(15, 2)
+  valorContado      Decimal? @db.Decimal(15, 2)
+  abertoEm          DateTime @default(now())
+  fechadoEm         DateTime?
+  pagamentos       PagamentoVendaCaixa[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, numero])
+}
+
+model PagamentoVendaCaixa {
+  id                String @id @default(uuid())
+  companyId         String
+  vendaId           String
+  venda             VendaCaixa @relation(fields: [companyId, vendaId], references: [companyId, id], onDelete: Restrict)
+  ordem             Int
+  forma             String @db.VarChar(22)
+  valor             Decimal @db.Decimal(15, 2)
+  valorEntregue      Decimal? @db.Decimal(15, 2)
+  cartaoPagamentoId String?
+  cartaoPagamento   CartaoPagamento? @relation(fields: [companyId, cartaoPagamentoId], references: [companyId, id], onDelete: Restrict)
+  turnoId           String?
+  turno             TurnoCaixa? @relation(fields: [companyId, turnoId], references: [companyId, id], onDelete: Restrict)
+  contaReceberId    String
+  contaReceber      ContaReceber @relation(fields: [companyId, contaReceberId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, vendaId, ordem])
+  @@unique([companyId, contaReceberId])
+  @@index([companyId, turnoId])
 }
 
 model MissaoVenda {

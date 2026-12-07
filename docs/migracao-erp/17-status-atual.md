@@ -2,6 +2,8 @@
 
 Atualizado em 07/12/2026.
 
+- MIG-005F: turno, dinheiro, Pix e cartão no Caixa. O recebimento usa PostgreSQL para venda, partes, financeiro e separação, com reenvio idempotente. Crédito do cliente, emissão de boleto e formas múltiplas no documento fiscal seguem pendentes.
+
 - O cadastro de fornecedor por nota consulta o emitente da empresa na API. A confirmação de orçamento foi desvinculada do armazenamento de sessão. O verificador de persistência bloqueia as duas gravações antigas.
 
 - Em 07/12/2026, todas as 133 migrations foram aplicadas desde o início num esquema vazio dentro de `erp_main2_test`. As migrations 132 e 133 foram aplicadas também nas duas bases locais da main2. As contagens comparadas antes e depois permaneceram iguais.

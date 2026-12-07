@@ -331,8 +331,8 @@ async function listar(companyId: string) {
   })
 }
 
-async function buscarPorId(companyId: string, id: string) {
-  const registro = await clientePrisma.orcamento.findFirst({
+async function buscarPorId(companyId: string, id: string, db: Prisma.TransactionClient = clientePrisma) {
+  const registro = await db.orcamento.findFirst({
     where: { id, companyId },
     include: includeOrcamento,
   })

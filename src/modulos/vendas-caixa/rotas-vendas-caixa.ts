@@ -11,6 +11,7 @@ import {
   esquemaReceberOrcamento,
 } from './esquema-vendas-caixa.js'
 import { servicoDeVendasCaixa } from './servico-vendas-caixa.js'
+import { abrirTurno, abrirTurnoSchema, consultarCaixa, fecharTurno, fecharTurnoSchema, receberCaixaSchema, receberNoCaixa } from './recebimento-caixa.js'
 
 function companyIdDaSessao(requisicao: FastifyRequest): string {
   const companyId = requisicao.empresaAtivaId
@@ -135,6 +136,26 @@ async function confirmarChamado(requisicao: FastifyRequest, resposta: FastifyRep
 
 export async function rotasDeVendasCaixa(aplicacao: FastifyInstance): Promise<void> {
   const auth = [middlewareDeAutenticacao, middlewareEmpresaAtiva]
+  const operarCaixa = { preHandler: [...auth, middlewareDeAutorizacao('vendas:create')], bodyLimit: 8192 }
+  const identidade = (req: FastifyRequest) => ({ companyId: companyIdDaSessao(req), usuarioId: usuarioIdDaSessao(req) })
+  aplicacao.get('/caixa', operarCaixa, async (req, reply) =>
+    reply.header('Cache-Control', 'private, no-store').send(await consultarCaixa(identidade(req))))
+  aplicacao.post('/caixa/turnos', operarCaixa, (req) => {
+    const dados = abrirTurnoSchema.safeParse(req.body)
+    if (!dados.success) throw new ErroDaAplicacao('Confira a carteira e o valor de abertura.', 400)
+    return abrirTurno(identidade(req), dados.data)
+  })
+  aplicacao.post('/caixa/turnos/:id/fechar', operarCaixa, (req) => {
+    const id = z.object({ id: z.string().uuid() }).safeParse(req.params)
+    const dados = fecharTurnoSchema.safeParse(req.body)
+    if (!id.success || !dados.success) throw new ErroDaAplicacao('Confira o turno e o valor contado.', 400)
+    return fecharTurno(identidade(req), id.data.id, dados.data.valorContado)
+  })
+  aplicacao.post('/orcamentos/:id/caixa', operarCaixa, (req) => {
+    const dados = receberCaixaSchema.safeParse(req.body)
+    if (!dados.success) throw new ErroDaAplicacao('Confira o plano de receita e as partes do pagamento.', 400)
+    return receberNoCaixa(identidade(req), idOrcamentoDaUrl(req), dados.data)
+  })
   aplicacao.get('/', { preHandler: [...auth, middlewareDeAutorizacao('vendas:view')] }, listar)
   aplicacao.get(
     '/a-receber',

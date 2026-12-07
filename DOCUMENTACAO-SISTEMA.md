@@ -1,6 +1,6 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.50.1 — Contracheques
+**Versão do sistema:** 1.50.2 — Contracheques
 **Última atualização:** 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução)
 
 ## 1. Modo correção de bug
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.50.2 — Contracheques (07/12/2026).** Receber pagamento registra turno, partes e títulos de dinheiro, Pix e cartão com separação em uma transação.
 - **1.50.1 — Contracheques (07/12/2026).** Cadastrar fornecedor a partir da nota consulta o emitente na API autorizada. A confirmação de orçamento também funciona sem gravar dados operacionais no navegador.
 - **1.50.0 — Contracheques (07/12/2026).** Salários registra valores de referência por cargo e vigência. Contracheques recebe os valores conferidos, soma o líquido, libera e permite imprimir.
 - **1.49.0 — Dashboard (07/12/2026).** Painel comercial, Relatório de vendas e Comissão consultam vendas e devoluções persistidas por empresa.
@@ -107,6 +108,16 @@ flowchart LR
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
 
 ### 3.8 Mapa comercial
+
+```mermaid
+flowchart LR
+  Abrir[Abrir turno para dinheiro] --> Orcamento[Escolher orçamento no Caixa]
+  Orcamento --> Partes[Informar formas e conferir valores]
+  Partes --> Receber[Receber pagamento]
+  Receber --> Financeiro[Registrar títulos e baixas]
+  Receber --> Separacao[Gerar ordem de separação]
+  Financeiro --> Fechar[Contar dinheiro e fechar turno]
+```
 
 ```mermaid
 flowchart LR
@@ -362,6 +373,10 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+- Em **Vendas → Receber pagamento**, abra o turno para receber dinheiro. Escolha a carteira da empresa e informe o valor inicial de troco.
+- Abra o orçamento, escolha o **Plano de receita** e informe uma ou até três formas distintas. Em dinheiro, informe o valor entregue. Em Pix, selecione a conta em que o valor foi recebido. Em cartão, selecione o cadastro que corresponde à transação aprovada na maquininha.
+- Clique em **Receber pagamento** quando a soma coincidir com o orçamento. Confira o comprovante e a ordem de separação. Ao fechar o turno, informe **Valor contado** para registrar a diferença e vincular as baixas em dinheiro à carteira.
+
 - No detalhe de **Entrada de Notas**, clique em **Cadastrar fornecedor**. Com acesso à nota e permissão para cadastrar, o formulário abre com o documento e o nome do emitente. Ao salvar, o ERP volta à nota e mantém a reanálise automática.
 
 - Em **Pessoas → Salários**, selecione o cargo, informe a vigência e salve o valor mensal de referência.
@@ -421,7 +436,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.50.1 — Contracheques |
+| Versão do sistema  | 1.50.2 — Contracheques |
 | Última atualização | 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -708,8 +723,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.49.0 | Dashboard | Painel de vendas, financeiro e separação, relatório de vendas e comissão. | `/dashboard`, `/relatorios/vendas`, `/relatorios/comissao` |
 | 1.50.0 | Contracheques | Salários de referência e registro, liberação e impressão de contracheques conferidos. | `/pessoas/salarios`, `/pessoas/contra-cheques` |
 | 1.50.1 | Contracheques | Navegação do cadastro de fornecedor e confirmação de orçamento sem persistência operacional no navegador. | `/fornecedores`, `/orcamentos/[id]` |
+| 1.50.2 | Contracheques | Turno e recebimento em até três meios, com títulos e separação. | `/receber-pagamento` |
 
-**Versão vigente:** 1.50.1 — Contracheques.
+**Versão vigente:** 1.50.2 — Contracheques.
 
 ### Endereços em desenvolvimento local
 
@@ -5452,6 +5468,17 @@ As consultas usam a empresa ativa validada na sessão. As permissões são indep
 | Meus contracheques | Competência, Imprimir | Consulta o documento liberado do próprio vínculo para a empresa da sessão. | `GET /folha-rh/meus-contracheques` |
 
 O RH lança os valores já conferidos. Geração automática de folha, regras de adicionais e tributos, integração de ponto, benefícios e comissões, e reabertura formal de documentos seguem pendentes.
+
+### 6.41 Caixa → Turno e pagamento dividido
+
+| Ação | Regra | Onde olhar no código |
+|---|---|---|
+| Abrir turno | Um turno aberto por operador e empresa. Exige carteira ativa e guarda o valor inicial para conferência do troco. | `POST /receber-pagamento/caixa/turnos`, `TurnoCaixa` |
+| Receber pagamento | De uma a três formas distintas. A API compara o total com o orçamento relido em transação, valida plano, conta, turno e cartão na empresa e grava venda, parcelas, baixas e separação. | `POST /receber-pagamento/orcamentos/:id/caixa`, `PagamentoVendaCaixa` |
+| Conferir cartão | O título em aberto registra o líquido após as taxas do cartão. Usa o prazo configurado para a primeira parcela e intervalos de 30 dias para as seguintes. | `src/modulos/vendas-caixa/recebimento-caixa.ts` |
+| Fechar turno | O operador confirma o valor contado. O ERP guarda a diferença e vincula as baixas em dinheiro à carteira escolhida. | `POST /receber-pagamento/caixa/turnos/:id/fechar` |
+
+Repetir a chave de pagamento com os mesmos dados devolve o resultado anterior. Um orçamento pago não pode gerar nova venda. O Pix é confirmado pelo operador após conferir a conta. O cartão exige a aprovação na maquininha. O boleto mantém seu fluxo anterior. Emissão fiscal com múltiplos meios, crédito do cliente e integração bancária de boleto ainda aguardam conclusão.
 
 ## 7. Regras de negócio consolidadas
 
