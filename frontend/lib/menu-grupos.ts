@@ -72,6 +72,9 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
       'requisicoes',
       'guardar-mercadorias',
       'separacao',
+      'separacao-missao',
+      'separacao-conferencia',
+      'separacao-indicadores',
     ],
   },
   {

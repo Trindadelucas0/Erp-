@@ -86,6 +86,7 @@ function whereListagem(
 
   return {
     companyId,
+    NOT: { tipoOperacao: 'separacao', vendaCaixa: { missao: { isNot: null } } },
     ...(filtro.status && !ignorarStatus ? { status: filtro.status } : {}),
     ...(filtro.tipo ? { tipoOperacao: filtro.tipo } : {}),
     ...(filtro.prioridade ? { prioridade: filtro.prioridade } : {}),
@@ -184,7 +185,7 @@ async function listar(companyId: string, filtro: FiltroRepoListagem) {
 
 async function buscarPorId(companyId: string, id: string) {
   return clientePrisma.requisicaoWms.findFirst({
-    where: { id, companyId },
+    where: { id, companyId, NOT: { tipoOperacao: 'separacao', vendaCaixa: { missao: { isNot: null } } } },
     include: includeFicha,
   })
 }

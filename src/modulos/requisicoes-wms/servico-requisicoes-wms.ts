@@ -5,6 +5,7 @@ import { repositorioDeEstoque } from '../estoque/repositorio-estoque.js'
 import { servicoDeEstoque } from '../estoque/servico-estoque.js'
 import { arredondarQtd, calcularQtdDisponivel } from '../estoque/tipos-estoque.js'
 import { repositorioDeRequisicoesWms } from './repositorio-requisicoes-wms.js'
+import { travarVendaMissao } from '../missoes-venda/missoes-venda.js'
 import {
   edicaoPermitida,
   statusAposAcao,
@@ -573,6 +574,14 @@ async function transicionar(params: {
       }
     }
     row = await repositorioDeRequisicoesWms.executarEmTransacao(async (tx) => {
+      if (atual.tipoOperacao === 'separacao' && atual.vendaCaixaId) {
+        await travarVendaMissao(tx, params.companyId, atual.vendaCaixaId)
+        const missao = await tx.missaoVenda.findUnique({
+          where: { companyId_vendaId: { companyId: params.companyId, vendaId: atual.vendaCaixaId } },
+          select: { vendaId: true },
+        })
+        if (missao) throw new ErroDaAplicacao('Continue a separação pela tela Minha missão.', 409)
+      }
       if (precisaKardexIniciar) {
         await aplicarReserva(tx, atual, params.usuarioId)
       }

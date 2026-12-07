@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.42.0 — Entregas
-**Última atualização:** 04/12/2026 (Logística → Entregas e Totem de retirada)
+**Versão do sistema:** 1.43.0 — Minha missão
+**Última atualização:** 07/12/2026 (Logística → Separação e conferência)
 
 ## 1. Modo correção de bug
 
@@ -10,6 +10,8 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 ## 2. Versões
 
 ### 2.1 Histórico
+
+- **1.43.0 — Minha missão (07/12/2026).** A separação por pedido reserva por endereço e lote. Outro operador faz a conferência cega, e Entregas ou Totem registra a saída física. Indicadores de separação consulta os eventos da empresa.
 
 - **1.42.0 — Entregas (04/12/2026):** Logística registra agendamento, saída, entrega e retirada de pedidos pagos e separados. O Totem de retirada confirma com um código de uso único.
 - **1.41.0 — Saldo por endereço (04/12/2026):** Logística → Saldo por endereço registra contagens por produto, endereço WMS e lote, com histórico de ajustes e controle da soma contra o estoque físico.
@@ -322,6 +324,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+**Logística → Minha missão.** Selecione a empresa, registre os saldos por endereço e assuma uma venda paga na fila. Leia o endereço, o código e a quantidade de cada item. Informe os volumes e a área de expedição para enviar à **Conferência de separação**. Outro operador assume a conferência e registra as leituras. Com as quantidades corretas, confirme a saída em **Entregas** ou a retirada no balcão ou no **Totem de retirada**. Consulte o resultado em **Indicadores de separação**.
+
 **Pessoas → Feriados:** escolha a empresa ativa e abra **Pessoas → Feriados**. Navegue para o ano desejado, confira os feriados e pontos facultativos, use **Adicionar feriado estadual ou municipal** para datas locais e escolha **Folga (não trabalha)** ou **Trabalha** em cada linha. Clique em **Salvar calendário** antes de trocar de ano. A tela exige permissão de Pessoas para editar; o calendário ainda não altera ponto, folha ou benefícios automaticamente.
 
 **Pessoas → Desempenho:** escolha a empresa ativa, abra **Pessoas → Desempenho**, escolha o **Mês** e, se desejar, filtre por **Cargo**. Em cada métrica manual, digite o realizado e saia do campo para salvar. Apagar o valor remove o lançamento. A coluna **Nota manual** considera somente métricas manuais com valor; **Aguardando ponto** indica que o cálculo automático depende do Controle de ponto ainda não integrado. A edição exige permissão de Pessoas.
@@ -358,8 +362,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.42.0 — Entregas |
-| Última atualização | 04/12/2026 (Logística → Entregas e Totem de retirada) |
+| Versão do sistema  | 1.43.0 — Minha missão |
+| Última atualização | 07/12/2026 (Logística → Separação e conferência) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -636,8 +640,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.40.0 | DRE | Demonstrativo por competência ou caixa e exportação em CSV. | `/relatorios/dre` |
 | 1.41.0 | Saldo por endereço | Posição por produto e lote, quantidade sem endereço e histórico de ajustes. | `/saldos-endereco` |
 | 1.42.0 | Entregas | Agendamento, saída, confirmação de entrega e retirada no balcão ou totem. | `/entregas`, `/totem-retirada` |
+| 1.43.0 | Minha missão | Separação por endereço e lote, conferência cega e indicadores. | `/separacao/missao`, `/separacao/conferencia`, `/separacao/indicadores` |
 
-**Versão vigente:** 1.42.0 — Entregas.
+**Versão vigente:** 1.43.0 — Minha missão.
 
 ### Endereços em desenvolvimento local
 
@@ -848,6 +853,8 @@ flowchart LR
 
 
 ### 3.6 Roteiro rápido sintoma → onde olhar
+
+Se um pedido pago não aparecer em **Minha missão**, confira seu vínculo com o pedido de venda e o estado das requisições. Se estiver na fila e não puder ser assumido, confira a posição e o saldo disponível. Se estiver separado e sem saída, confira o resultado em **Conferência de separação**. Ver a ficha §6.33 e o serviço `src/modulos/missoes-venda/missoes-venda.ts`.
 
 Usar esta tabela ao receber um bug no fluxo de compra / cadastros ligados. Depois abrir a ficha da tela (seção 6) e os arquivos listados.
 
@@ -1079,6 +1086,22 @@ Pontos fixos:
 **Backlog (fora do escopo atual):** ao aprovar o pedido, gerar previsão financeira e painel de previsão de entrega/reposição para vendedores.
 
 ### 3.8 Mapa comercial (apresentação a cliente)
+
+```mermaid
+flowchart LR
+  MP[Pagamento confirmado] --> MM[Assumir venda em Minha missão]
+  MM --> ML[Ler endereço e produto]
+  ML --> MV[Informar volumes e área]
+  ML --> MF[Informar falta]
+  MV --> MC[Outro operador confere]
+  MC --> MO[Conferência aprovada]
+  MC --> MD[Conferência com divergência]
+  MF --> MS[Supervisor registra correção e reabre]
+  MD --> MS
+  MS --> ML
+  MO --> ME[Confirmar entrega para transporte ou retirada]
+  ME --> MB[Estoque baixado por endereço e lote]
+```
 
 **Precificação:** após consolidar uma NF-e de Revenda, o operador confere os campos principais por produto. Margens e preços de venda e atacado são independentes. **+ Campos adicionais** abre a composição comercial do custo; **−** recolhe. A simulação preserva nota, financeiro e estoque. Somente **Gravar preços válidos** atualiza o cadastro e guarda os ajustes da linha. Margens atuais usam o custo da simulação e os preços atuais do cadastro; não representam margem histórica.
 
@@ -5193,9 +5216,28 @@ Legado API
 | Entregas | Recebido por | Operador | Opcional. Grava após saída |
 | Balcão e Totem | Código de retirada | Gerado em Entregas | 24 horas, uma confirmação. Regerar troca o código anterior. O totem exibe só o número do pedido |
 
-**Permissões e estoque:** leitura da fila exige `expedicao:view`, registro exige `expedicao:edit`; consultar ou confirmar pelo totem exige sessão dedicada com `retirada:view`, a página vinculada e o código. A baixa física permanece na separação atual. As ações da expedição gravam estado e histórico por empresa sem baixar o estoque novamente. Missões, saída fiscal, prazos de devolução automática e replanejamento automático de separações ainda dependem dos módulos pendentes.
+**Permissões e estoque.** A fila exige `expedicao:view` e as ações exigem `expedicao:edit`. O totem exige sessão com `retirada:view`, página vinculada e código válido. Pedidos tratados em **Minha missão** baixam o estoque na saída ou retirada, após a conferência. As requisições individuais baixam o físico ao concluir a separação, conforme §7.27. A confirmação do recebimento da entrega atualiza o histórico de expedição.
 
 **Onde olhar:** `frontend/app/entregas/page.tsx`, `frontend/app/totem-retirada/page.tsx`, `src/modulos/expedicao-vendas/`.
+
+### 6.33 Logística → Minha missão, Conferência de separação e Indicadores de separação
+
+Um pedido convertido e pago com todas as requisições disponíveis pode ser assumido em **Minha missão**. O servidor reserva os produtos com controle de estoque em endereços e lotes confirmados. Requisições já iniciadas continuam na fila de separação individual. Uma vez assumido por missão, o pedido sai da fila individual.
+
+| Tela | Campo ou ação | Quem preenche | Regra e destino |
+| --- | --- | --- | --- |
+| Minha missão | Código do endereço | Separador | Obrigatório para itens endereçados. O servidor exige a posição indicada e ativa. |
+| Minha missão | SKU ou código de barras e Quantidade lida | Separador | Obrigatórios por leitura. O total da posição respeita a quantidade reservada. |
+| Minha missão | Informar falta, Pausar ou Retomar | Separador | Falta e pausa exigem motivo. A reserva permanece ativa durante a revisão. |
+| Minha missão | Reabrir ocorrência | Supervisor | Exige motivo e reinicia as leituras. A auditoria da tentativa anterior é preservada. |
+| Minha missão | Volumes e Área de expedição | Separador | Obrigatórios para enviar a missão completa à conferência. |
+| Conferência de separação | Leituras registradas | Conferente | Outro usuário assume a conferência. A tela mostra somente as quantidades lidas. |
+| Conferência de separação | Concluir conferência | Conferente | As quantidades devem coincidir com a venda por produto. Divergências voltam à supervisão. |
+| Indicadores de separação | Período dos eventos | Gestor | Exibe totais provenientes dos eventos gravados e a fila atual da empresa. |
+
+As permissões são `missoes:view` para separação, `missoes:edit` para supervisão, `conferencia-wms:view` para conferir e `indicadores-wms:view` para indicadores. As permissões são atribuídas em **Configurações → Geral → Papéis**, com acesso às páginas correspondentes. Leituras identificadas e repetidas são aceitas uma única vez. Confirmação da saída, baixa nas posições, lançamento de estoque e registro de saída são feitos na mesma transação.
+
+**Onde olhar no código.** `frontend/app/separacao/`, `frontend/components/separacao/fluxo-missao.tsx`, `src/modulos/missoes-venda/`, `src/modulos/expedicao-vendas/expedicao-vendas.ts`.
 
 ## 7. Regras de negócio consolidadas
 
@@ -5803,6 +5845,8 @@ Regra de ouro: o código do endereço tem **sempre** 6 segmentos com hífen: `LO
 **Onde olhar:** serviço de precificação, módulo compartilhado calculo-precificacao, esquema de ajustes e tela (§6.17k). Testes: calculo-precificacao.test.ts, servico-precificacao-regras-fiscais.test.ts, servico-precificacao-acesso.test.ts, rotas-custo-aquisicao.test.ts e frontend/lib/precificacao-formacao-custo.test.tsx.
 
 ### 7.27 Requisições WMS — execução e kardex (permanente)
+
+**Pedidos assumidos em Minha missão (§6.33).** A reserva é feita ao assumir e permanece durante a conferência. O estoque geral e a posição confirmada baixam na mesma transação da saída ou retirada. A requisição antiga da venda fica protegida contra alteração. Ajustes de estoque por endereço respeitam o volume reservado por missões em aberto. As regras abaixo continuam para as requisições individuais.
 
 Regra de ouro: a requisição é **ordem de trabalho**. Conferência é **servidor** (bip/valor persistido). **Concluir sem os passos exigidos recusa (409)** — inclusive admin. O kardex **só** muda em **Separação** de produto com `controlaEstoque`: reserva ao iniciar; no concluir, **libera a reserva e depois** baixa o físico (mesmo `tx`). Reposição, movimentação, conferência, limpeza, inventário, **contagem de entrada** e **guardar mercadorias** nesta tela **não** geram `EstoqueMovimento`. A baixa física respeita o saldo por endereço (§6.31) e mantém o fluxo de separação sem alocação automática por posição. Número sequencial por empresa. Status só muda no servidor. Operador só inicia/pausa/retoma/confere/conclui a tarefa **dele** (em Disponível, Iniciar atribui a quem clicou). **Atribuir** com o mesmo `responsavelId` já em status `atribuida` é no-op (200, sem evento no histórico); trocar de operador gera um único evento. Cancelar com reserva ativa estorna a reserva. `User.cargo` **não** habilita tipo. **Contagem de entrada** nasce em Liberar para contagem. **Guardar mercadorias** nasce ao consolidar NFe 55 Revenda (1 OS por produto; qtd = linhas de estoque da NF; destino = 1º endereço ativo do cadastro; origem vazia; status `disponivel`; passos produto + destino; bip só EAN-13/DUN-14). **Separação** nasce ao confirmar o pagamento em Receber pagamento (1 OS por produto; status `disponivel`; sem responsável; prioridade 3). POST `/requisicoes` recusa `contagem_entrada`, `armazenagem` e `separacao`. NFS-e e Uso e Consumo: nenhuma OS de guardar. Kardex da entrada permanece na consolidação.
 

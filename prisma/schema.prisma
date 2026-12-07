@@ -1652,8 +1652,10 @@ model EstoquePosicao {
   saldo       EstoqueSaldo @relation(fields: [companyId, produtoId], references: [companyId, produtoId], onDelete: Cascade, onUpdate: Restrict)
   endereco    EnderecoWms @relation(fields: [companyId, enderecoId], references: [companyId, id], onDelete: Restrict, onUpdate: Restrict)
   movimentos  EstoquePosicaoMovimento[]
+  itensMissao MissaoVendaItem[]
 
   @@unique([companyId, id])
+  @@unique([companyId, produtoId, id])
   @@unique([companyId, produtoId, enderecoId, lote])
   @@index([companyId, enderecoId])
 }
@@ -2358,6 +2360,7 @@ model VendaCaixa {
   itens             VendaCaixaItem[]
   requisicoes       RequisicaoWms[]
   expedicao         ExpedicaoVenda?
+  missao            MissaoVenda?
   createdAt         DateTime         @default(now())
 
   @@unique([companyId, numero])
@@ -2367,6 +2370,68 @@ model VendaCaixa {
   @@index([companyId, status])
   @@index([orcamentoId])
   @@index([cartaoPagamentoId])
+}
+
+model MissaoVenda {
+  vendaId      String @id
+  companyId    String
+  venda        VendaCaixa @relation(fields: [companyId, vendaId], references: [companyId, id], onDelete: Restrict)
+  status       String
+  separadorId  String
+  conferenteId String?
+  volumes      Int?
+  area         String? @db.VarChar(80)
+  createdAt    DateTime @default(now())
+  itens        MissaoVendaItem[]
+  conferencias MissaoVendaContagem[]
+  eventos      MissaoVendaEvento[]
+
+  @@unique([companyId, vendaId])
+  @@index([companyId, status, createdAt])
+}
+
+model MissaoVendaItem {
+  id          String @id @default(uuid())
+  companyId   String
+  vendaId     String
+  missao      MissaoVenda @relation(fields: [companyId, vendaId], references: [companyId, vendaId], onDelete: Cascade)
+  produtoId   String
+  posicaoId   String?
+  posicao     EstoquePosicao? @relation(fields: [companyId, produtoId, posicaoId], references: [companyId, produtoId, id], onDelete: Restrict, onUpdate: Restrict)
+  quantidade  Decimal @db.Decimal(18, 4)
+  separada    Decimal @default(0) @db.Decimal(18, 4)
+  enderecoLido Boolean @default(false)
+
+  @@index([companyId, vendaId])
+  @@index([companyId, posicaoId])
+}
+
+model MissaoVendaContagem {
+  companyId   String
+  vendaId     String
+  produtoId   String
+  missao      MissaoVenda @relation(fields: [companyId, vendaId], references: [companyId, vendaId], onDelete: Cascade)
+  quantidade  Decimal @db.Decimal(18, 4)
+
+  @@id([companyId, vendaId, produtoId])
+}
+
+model MissaoVendaEvento {
+  id         String @id @default(uuid())
+  companyId  String
+  vendaId    String
+  usuarioId  String
+  operacaoId String?
+  acao       String
+  motivo     String? @db.VarChar(300)
+  itemId     String?
+  produtoId  String?
+  quantidade Decimal? @db.Decimal(18, 4)
+  createdAt  DateTime @default(now())
+  missao     MissaoVenda @relation(fields: [companyId, vendaId], references: [companyId, vendaId], onDelete: Cascade)
+
+  @@unique([companyId, vendaId, operacaoId])
+  @@index([companyId, createdAt, acao])
 }
 
 model ExpedicaoVenda {
