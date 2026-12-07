@@ -22,6 +22,7 @@ export const MODULOS_DO_SISTEMA = {
   relatorios: 'Relatórios',
   pessoas: 'Pessoas',
   'admissao-rh': 'Contratação e admissão',
+  ponto: 'Controle de ponto',
   configuracoes: 'Configurações',
 } as const
 

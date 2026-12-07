@@ -54,11 +54,13 @@ export async function rotasAdmissaoRh(app: FastifyInstance) {
   app.addHook('onRequest', async (_req, reply) => { privado(reply) })
   app.setErrorHandler((erro, req, reply) => {
     if (erro instanceof ErroDaAplicacao) throw erro
-    if (erro.statusCode && erro.statusCode >= 400 && erro.statusCode < 500) {
-      const mensagem = erro.statusCode === 413 ? 'O arquivo é maior que o limite permitido.' : 'Confira os dados da solicitação.'
-      return reply.code(erro.statusCode).send({ mensagem })
+    const status = typeof erro === 'object' && erro !== null && 'statusCode' in erro ? erro.statusCode : undefined
+    if (typeof status === 'number' && status >= 400 && status < 500) {
+      const mensagem = status === 413 ? 'O arquivo é maior que o limite permitido.' : 'Confira os dados da solicitação.'
+      return reply.code(status).send({ mensagem })
     }
-    app.log.error({ rota: req.routeOptions.url, codigo: erro.code }, 'Falha interna em admissão')
+    const codigo = typeof erro === 'object' && erro !== null && 'code' in erro ? erro.code : undefined
+    app.log.error({ rota: req.routeOptions.url, codigo }, 'Falha interna em admissão')
     return reply.code(500).send({ mensagem: 'Não foi possível concluir a operação.' })
   })
 

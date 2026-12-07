@@ -71,10 +71,11 @@ export async function criarServidor() {
       marcarMensagemDeErro(requisicao, aviso)
       return resposta.status(409).send({ mensagem: aviso })
     }
-    if (erro.statusCode && erro.statusCode >= 400 && erro.statusCode < 500) {
-      const aviso = erro.statusCode === 413 ? 'A requisição ultrapassou o limite de tamanho.' : mensagem
+    const status = typeof erro === 'object' && erro !== null && 'statusCode' in erro ? erro.statusCode : undefined
+    if (typeof status === 'number' && status >= 400 && status < 500) {
+      const aviso = status === 413 ? 'A requisição ultrapassou o limite de tamanho.' : mensagem
       marcarMensagemDeErro(requisicao, aviso)
-      return resposta.status(erro.statusCode).send({ mensagem: aviso })
+      return resposta.status(status).send({ mensagem: aviso })
     }
     marcarMensagemDeErro(requisicao, mensagem)
 

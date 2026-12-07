@@ -11,6 +11,7 @@ datasource db {
 }
 
 model Company {
+  pontoSequencia             PontoSequencia?
   admissoesRh                AdmissaoRh[]
   calendariosFeriados           CalendarioFeriados[]
   lancamentosDesempenho      DesempenhoLancamento[]
@@ -2179,6 +2180,8 @@ model CalendarioFeriados {
 }
 
 model Funcionario {
+  marcacoesPonto       PontoMarcacao[]
+  ajustesPonto         PontoAjuste[]
   admissao             AdmissaoRh?
   acesso               FuncionarioAcesso?
   lancamentosDesempenho DesempenhoLancamento[]
@@ -2346,6 +2349,59 @@ model AdmissaoRhEvento {
   criadoEm   DateTime @default(now())
 
   @@index([companyId, admissaoId, criadoEm])
+}
+
+model PontoSequencia {
+  companyId String @id
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  ultimo    Int @default(0)
+  ultimoResumo String? @db.VarChar(64)
+}
+
+/// Marcação original. Correções são registradas em PontoAjuste.
+model PontoMarcacao {
+  id            String @id @default(uuid())
+  companyId     String
+  funcionarioId String
+  funcionario   Funcionario @relation(fields: [companyId, funcionarioId], references: [companyId, id], onDelete: Restrict)
+  numero        Int
+  operacaoId    String
+  usuarioId     String
+  instante      DateTime @db.Timestamptz(3)
+  dia           DateTime @db.Date
+  hora          String @db.VarChar(5)
+  empregador    String
+  documentoEmpregador String
+  empregado     String
+  documentoEmpregado String
+  resumoAnterior String? @db.VarChar(64)
+  resumo        String @db.VarChar(64)
+  exclusao      PontoAjuste?
+
+  @@unique([companyId, numero])
+  @@unique([companyId, funcionarioId, id])
+  @@unique([companyId, funcionarioId, operacaoId])
+  @@index([companyId, funcionarioId, dia])
+}
+
+model PontoAjuste {
+  id            String @id @default(uuid())
+  companyId     String
+  funcionarioId String
+  funcionario   Funcionario @relation(fields: [companyId, funcionarioId], references: [companyId, id], onDelete: Restrict)
+  marcacaoId    String?
+  marcacao      PontoMarcacao? @relation(fields: [companyId, funcionarioId, marcacaoId], references: [companyId, funcionarioId, id], onDelete: Restrict)
+  dia           DateTime @db.Date
+  hora          String @db.VarChar(5)
+  tipo          String @db.VarChar(16)
+  motivo        String @db.VarChar(400)
+  usuarioId     String
+  operacaoId    String
+  criadoEm      DateTime @default(now())
+
+  @@unique([companyId, funcionarioId, marcacaoId])
+  @@unique([companyId, funcionarioId, operacaoId])
+  @@index([companyId, funcionarioId, dia])
 }
 
 model PedidoVenda {
