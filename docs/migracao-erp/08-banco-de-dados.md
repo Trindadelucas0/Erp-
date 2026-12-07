@@ -53,3 +53,5 @@ O arquivo versionado `.main2-db-guard` permite `erp_main2`, `erp_main2_test` e a
 **MIG-008E (07/12/2026).** A migration 127 acrescenta ficha, documentos, eventos e vínculo do funcionário com o usuário da empresa. Os anexos ficam no armazenamento controlado `uploads/admissoes-rh`; preserve esse diretório com o backup do PostgreSQL. Para reverter o código, preserve fichas, anexos e vínculos. Convites ficam indisponíveis enquanto a rota estiver desativada.
 
 **MIG-008F (07/12/2026).** A migration 128 acrescenta sequência, originais e ajustes de ponto. As tabelas de originais e ajustes têm proteção contra alteração, exclusão e truncamento. Preserve os registros e a sequência na reversão do código.
+
+**MIG-008G (07/12/2026).** A migration 129 acrescenta linha, tarifa, configuração, declaração, aprovação e trechos de vale-transporte, além de períodos e programações de férias. Preserve tabelas e lançamentos na reversão.

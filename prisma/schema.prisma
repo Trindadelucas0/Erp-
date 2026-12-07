@@ -11,6 +11,8 @@ datasource db {
 }
 
 model Company {
+  valeTransporteConfig       ValeTransporteConfig?
+  linhasTransporteRh         LinhaTransporteRh[]
   pontoSequencia             PontoSequencia?
   admissoesRh                AdmissaoRh[]
   calendariosFeriados           CalendarioFeriados[]
@@ -2180,6 +2182,8 @@ model CalendarioFeriados {
 }
 
 model Funcionario {
+  registrosValeTransporte ValeTransporteRegistro[]
+  periodosFerias          FeriasPeriodo[]
   marcacoesPonto       PontoMarcacao[]
   ajustesPonto         PontoAjuste[]
   admissao             AdmissaoRh?
@@ -2349,6 +2353,101 @@ model AdmissaoRhEvento {
   criadoEm   DateTime @default(now())
 
   @@index([companyId, admissaoId, criadoEm])
+}
+
+model ValeTransporteConfig {
+  companyId String @id
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  tetoDia Decimal? @db.Decimal(10, 2)
+}
+
+model LinhaTransporteRh {
+  id        String @id @default(uuid())
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  nome      String @db.VarChar(180)
+  tipo      String @db.VarChar(16)
+  tarifa    Decimal @db.Decimal(10, 2)
+  ativa     Boolean @default(true)
+  trechos   ValeTransporteTrecho[]
+
+  @@unique([companyId, id])
+  @@index([companyId, ativa, nome])
+}
+
+model ValeTransporteRegistro {
+  id             String @id @default(uuid())
+  companyId      String
+  funcionarioId  String
+  funcionario    Funcionario @relation(fields: [companyId, funcionarioId], references: [companyId, id], onDelete: Restrict)
+  tipo           String @db.VarChar(12)
+  opta           Boolean
+  usuarioId      String
+  motivo         String? @db.VarChar(300)
+  operacaoId     String
+  declaracaoId   String?
+  declaracao     ValeTransporteRegistro? @relation("VtDeclaracao", fields: [companyId, funcionarioId, declaracaoId], references: [companyId, funcionarioId, id], onDelete: Restrict)
+  decisoes       ValeTransporteRegistro[] @relation("VtDeclaracao")
+  criadoEm       DateTime @default(now())
+  trechos        ValeTransporteTrecho[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, funcionarioId, id])
+  @@unique([companyId, funcionarioId, operacaoId])
+  @@index([companyId, funcionarioId, tipo, criadoEm])
+}
+
+model ValeTransporteTrecho {
+  companyId String
+  registroId String
+  registro   ValeTransporteRegistro @relation(fields: [companyId, registroId], references: [companyId, id], onDelete: Cascade)
+  linhaId    String
+  linha      LinhaTransporteRh @relation(fields: [companyId, linhaId], references: [companyId, id], onDelete: Restrict)
+  repeticoes Int
+  tarifaGravada Decimal @db.Decimal(10, 2)
+
+  @@id([registroId, linhaId])
+  @@index([companyId, linhaId])
+}
+
+model FeriasPeriodo {
+  id             String @id @default(uuid())
+  companyId      String
+  funcionarioId  String
+  funcionario    Funcionario @relation(fields: [companyId, funcionarioId], references: [companyId, id], onDelete: Restrict)
+  inicio         DateTime @db.Date
+  fim            DateTime @db.Date
+  faltas         Int
+  observacao     String @db.VarChar(300)
+  usuarioId      String
+  programacoes   FeriasProgramacao[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, funcionarioId, inicio])
+}
+
+model FeriasProgramacao {
+  id             String @id @default(uuid())
+  companyId      String
+  periodoId      String
+  periodo        FeriasPeriodo @relation(fields: [companyId, periodoId], references: [companyId, id], onDelete: Restrict)
+  inicio         DateTime @db.Date
+  fim            DateTime @db.Date
+  dias           Int
+  abonoDias      Int @default(0)
+  descansoSemanal Int
+  concordancia   Boolean @default(false)
+  avisoEm        DateTime? @db.Date
+  observacao     String? @db.VarChar(300)
+  criadoPor      String
+  criadoEm       DateTime @default(now())
+  canceladoEm    DateTime?
+  canceladoPor   String?
+  motivoCancelamento String? @db.VarChar(300)
+  operacaoId     String
+
+  @@unique([companyId, periodoId, operacaoId])
+  @@index([companyId, periodoId, inicio])
 }
 
 model PontoSequencia {

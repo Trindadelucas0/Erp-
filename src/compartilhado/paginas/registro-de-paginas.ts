@@ -20,6 +20,8 @@ export type PaginaDoSistema = {
 export const PAGINAS_VINCULAVEIS: readonly PaginaDoSistema[] = [
   { chave: 'contratacao', caminho: '/pessoas/contratacao', rotulo: 'Contratação', modulo: 'admissao-rh' },
   { chave: 'controle-ponto', caminho: '/pessoas/controle-ponto', rotulo: 'Controle de ponto', modulo: 'ponto' },
+  { chave: 'ferias', caminho: '/pessoas/ferias', rotulo: 'Férias', modulo: 'beneficios-rh' },
+  { chave: 'vale-transporte', caminho: '/pessoas/vale-transporte', rotulo: 'Vale-transporte', modulo: 'beneficios-rh' },
   {
     chave: 'cadastros',
     caminho: '/cadastros',

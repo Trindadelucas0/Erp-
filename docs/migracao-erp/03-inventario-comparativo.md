@@ -1,10 +1,10 @@
 # Inventário comparativo atual de rotas
 
-Referência: `cliente/design` (`519979d`). A comparação exclui `/`, que redireciona. A origem tem 89 rotas e a árvore após Controle de ponto tem 78. Ainda faltam 12 rotas da origem. O destino mantém `/relatorios-financeiros`. A presença de uma rota é conferida separadamente da paridade funcional.
+Referência: `cliente/design` (`519979d`). A comparação exclui `/`, que redireciona. A origem tem 89 rotas e a árvore após Férias e Vale-transporte tem 80. Ainda faltam 10 rotas da origem. O destino mantém `/relatorios-financeiros`. A presença de uma rota é conferida separadamente da paridade funcional.
 
 | Grupo | Rotas ausentes no destino | Estado |
 |---|---|---|
-| Pessoas/RH | `/pessoas/contra-cheques`, `/pessoas/ferias`, `/pessoas/salarios`, `/pessoas/vale-transporte` | Contratação e ponto interno estão no destino. Biometria, arquivos oficiais de ponto, folha, benefícios e complementos permanecem pendentes. |
+| Pessoas/RH | `/pessoas/contra-cheques`, `/pessoas/salarios` | Contratação, ponto interno, programação de férias e vale-transporte estão no destino. Biometria, arquivos oficiais de ponto, folha e complementos permanecem pendentes. |
 | Vendas e logística | `/confirmar-devolucao`, `/devolucoes-venda` | As três rotas de separação existem com fila manual, alocação por posição, conferência cega e indicadores de eventos. Na comparação com a origem, convocação automática, lote de pedidos, leitura por embalagem, metas e produtividade detalhada permanecem pendentes. A emissão fiscal na saída também segue pendente. |
 | Fiscal | `/notas-fiscais/apuracao`, `/notas-fiscais/emissao`, `/notas-fiscais/manual` | PENDENTE: comparar com Entrada de Notas e Focus NFe existentes |
 | Relatórios | `/dashboard`, `/relatorios/comissao`, `/relatorios/vendas` | PENDENTE: métricas dependem de dados operacionais persistidos. Estoque e DRE já estão integrados. |

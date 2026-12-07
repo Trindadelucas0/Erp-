@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.45.0 — Controle de ponto
-**Última atualização:** 07/12/2026 (Pessoas → Controle de ponto, Terminal e Comprovantes)
+**Versão do sistema:** 1.46.0 — Férias
+**Última atualização:** 07/12/2026 (Pessoas → Férias e Vale-transporte)
 
 ## 1. Modo correção de bug
 
@@ -10,6 +10,8 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 ## 2. Versões
 
 ### 2.1 Histórico
+
+- **1.46.0 — Férias (07/12/2026).** O RH confirma faltas, consulta saldo e programa, fraciona ou cancela férias. Vale-transporte mantém linhas e tarifas, declarações e aprovação de trajetos por funcionário.
 
 - **1.45.0 — Controle de ponto (07/12/2026).** Funcionários vinculados registram ponto com seu login no Terminal e consultam comprovantes. A gestão consulta o espelho a partir de jornadas e feriados e grava ajustes com motivo, preservando os originais.
 
@@ -328,6 +330,10 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+**Pessoas → Férias.** Escolha o funcionário e o período aquisitivo. Use **Conferir faltas** e registre a referência usada. Clique em **Programar férias**, informe a data, dias, abono e descanso semanal e confirme a concordância quando fracionar. Programe a comunicação ao funcionário e registre a data quando já realizada.
+
+**Pessoas → Vale-transporte.** Em **Linhas e tarifas**, cadastre as linhas e, se quiser, salve um teto diário para gerar alerta. Em **Meu trajeto**, o funcionário escolhe as linhas, informa quantas vezes as utiliza por dia e envia a declaração. Em **Trajetos**, o RH consulta o funcionário e aprova as linhas. Para mudar uma declaração, informe o motivo.
+
 **Pessoas → Controle de ponto.** Se o funcionário já tem usuário mas ainda não está vinculado, o administrador seleciona o funcionário e usa **Vincular acesso do funcionário**. No **Terminal de ponto**, o funcionário entra com o próprio login e clica em **Registrar ponto**. Abra **Meus comprovantes de ponto** para consultar, imprimir ou salvar em PDF. Em **Controle de ponto**, selecione o funcionário e o período, clique em **Consultar** e abra **Ver marcações e ajustes** para revisar um dia.
 
 **Pessoas → Contratação.** Selecione a empresa, clique em **Nova contratação** e informe CPF, cargo, jornada e data de admissão. Use **Gerar link de admissão** e envie o link ao contratado. Na lista, escolha **Conferir**, revise a ficha e os documentos e clique em **Aprovar admissão** ou **Devolver para correção**. Ao devolver, compartilhe o novo link. Um administrador usa **Pessoas → Aprovações pendentes**, seleciona um papel e clica em **Liberar acesso**. O papel define as permissões do ERP e o cargo define o vínculo de trabalho.
@@ -370,8 +376,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.45.0 — Controle de ponto |
-| Última atualização | 07/12/2026 (Pessoas → Controle de ponto, Terminal e Comprovantes) |
+| Versão do sistema  | 1.46.0 — Férias |
+| Última atualização | 07/12/2026 (Pessoas → Férias e Vale-transporte) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -651,8 +657,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.43.0 | Minha missão | Separação por endereço e lote, conferência cega e indicadores. | `/separacao/missao`, `/separacao/conferencia`, `/separacao/indicadores` |
 | 1.44.0 | Contratação | Convite de admissão, conferência de documentos e liberação de acesso pelo administrador. | `/pessoas/contratacao`, `/admissao/[token]`, `/aprovacoes-pendentes` |
 | 1.45.0 | Controle de ponto | Marcações pessoais, comprovantes, espelho e ajustes auditados. | `/pessoas/controle-ponto`, `/terminal-ponto`, `/comprovante-ponto` |
+| 1.46.0 | Férias | Programação e saldo de férias, linhas, tarifas, declarações e aprovações de vale-transporte. | `/pessoas/ferias`, `/pessoas/vale-transporte` |
 
-**Versão vigente:** 1.45.0 — Controle de ponto.
+**Versão vigente:** 1.46.0 — Férias.
 
 ### Endereços em desenvolvimento local
 
@@ -863,6 +870,8 @@ flowchart LR
 
 
 ### 3.6 Roteiro rápido sintoma → onde olhar
+
+Se o saldo de férias estiver vazio, confira se o RH registrou as faltas do período completo. Se o trajeto aprovado continuar com as linhas anteriores após uma declaração nova, abra a aba **Trajetos** e confira se a declaração ainda aguarda aprovação. Ver §6.36 e `src/modulos/beneficios-rh/`.
 
 Se o Terminal informar que o usuário precisa de vínculo, o administrador vincula o login ao cadastro de Funcionário da empresa ativa em **Controle de ponto**. Para conferir um horário ajustado, abra **Ver marcações e ajustes** no dia da marcação. Ver §6.35 e `src/modulos/ponto/`.
 
@@ -1100,6 +1109,16 @@ Pontos fixos:
 **Backlog (fora do escopo atual):** ao aprovar o pedido, gerar previsão financeira e painel de previsão de entrega/reposição para vendedores.
 
 ### 3.8 Mapa comercial (apresentação a cliente)
+
+```mermaid
+flowchart LR
+  FF[Conferir faltas do período] --> FS[Consultar saldo disponível]
+  FS --> FP[Programar férias]
+  FP --> FC[Registrar aviso ou cancelar antes do início]
+  VL[Cadastrar linhas e tarifas] --> VD[Funcionário declara o trajeto]
+  VD --> VA[RH confere e aprova]
+  VA --> VC[Consultar custo aprovado por dia]
+```
 
 ```mermaid
 flowchart LR
@@ -5307,6 +5326,16 @@ O Terminal usa o login do colaborador associado ao Funcionário da empresa. O ho
 O PostgreSQL bloqueia alterações e exclusões das marcações originais e dos ajustes. O espelho usa o calendário da empresa e a jornada atualmente vinculada ao funcionário. Leituras no mesmo minuto ficam no histórico e entram uma vez nas horas consideradas. O funcionário só consulta os próprios comprovantes. A gestão usa `ponto:view` e `ponto:edit`, mais acesso à página. A implantação cobre registro interno por sessão, espelho e comprovante de marcação. Integração com leitor biométrico, arquivos fiscais de ponto, abonos e cálculo de folha seguem pendentes de implementação e homologação.
 
 **Onde olhar no código.** `frontend/app/terminal-ponto/`, `frontend/app/comprovante-ponto/`, `frontend/app/pessoas/controle-ponto/`, `src/modulos/ponto/`, `prisma/schema.prisma`.
+
+### 6.36 Pessoas → Férias e Vale-transporte
+
+**Férias.** A tela apresenta períodos aquisitivos derivados da admissão. O RH confirma as faltas sem justificativa de um período completo e registra a referência conferida. O saldo usa essa conferência e as programações vigentes. A programação exige vínculo ativo, respeito ao saldo, ao fracionamento, ao limite de abono e às datas já ocupadas. A escolha do descanso semanal e o calendário de feriados da empresa são usados para validar o início. Avisos sinalizam programação sem comunicação registrada, antecedência inferior a 30 dias e fim após o limite do período concessivo. Cancelamentos anteriores ao início conservam motivo, responsável e data. [CLT, arts. 130, 134, 135 e 143](https://www.planalto.gov.br/ccivil_03/decreto-lei/del5452compilado.htm)
+
+**Vale-transporte.** Cada linha grava nome, tipo, tarifa e estado. Em **Meu trajeto** o funcionário vinculado ao login declara sua opção e usa linhas ativas da empresa. Cada trecho indica quantas viagens são feitas ao dia. Em **Trajetos**, o RH pode aprovar ou ajustar com motivo. Uma declaração nova fica pendente e conserva o trajeto previamente aprovado. O custo atual usa a tarifa cadastrada e o histórico registra a tarifa vigente na decisão. O teto diário gera alerta. [Decreto 10.854/2021, disposições sobre vale-transporte](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/decreto/d10854.htm)
+
+A gestão exige acesso à página e `beneficios-rh:view`, `beneficios-rh:edit` para cadastro e `beneficios-rh:approve` para aprovações e programação. O próprio trajeto exige vínculo ativo do usuário com o funcionário para declarar. Férias ainda depende da conferência de faltas pelo RH, e integrações com admissão, geolocalização de linhas, contracheque e folha seguem pendentes.
+
+**Onde olhar no código.** `frontend/app/pessoas/ferias/`, `frontend/app/pessoas/vale-transporte/`, `src/modulos/beneficios-rh/`.
 
 ## 7. Regras de negócio consolidadas
 
