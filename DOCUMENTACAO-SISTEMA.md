@@ -1,6 +1,6 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.50.12 — Contracheques
+**Versão do sistema:** 1.50.13 — Contracheques
 **Última atualização:** 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução)
 
 ## 1. Modo correção de bug
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.50.13 — Contracheques (07/12/2026).** A atualização do banco registra as permissões de Pessoas para atribuição aos perfis de Cargos, Jornadas, Funcionários e Feriados.
 - **1.50.12 — Contracheques (07/12/2026).** Folha mensal calcula admissão em mês parcial, adicionais de risco, faltas, horas extras e férias conferidas. Rescisão tem rascunho separado. A rolagem horizontal de Usuários, Configurações, Guardar mercadorias e Feriados fica dentro das tabelas.
 - **1.50.11 — Contracheques (07/12/2026).** Devolução de compra paga com crédito recompõe a parte proporcional no saldo do cliente e encaminha o restante ao reembolso.
 - **1.50.10 — Contracheques (07/12/2026).** A convocação opcional agrupa pedidos pequenos e mantém uma caixa por pedido.
@@ -476,7 +477,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.50.12 — Contracheques |
+| Versão do sistema  | 1.50.13 — Contracheques |
 | Última atualização | 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -777,7 +778,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 
 | 1.50.12 | Contracheques | Regras da folha por vigência, cálculo mensal com casos especiais e geração de rascunho de rescisão. | `/pessoas/salarios`, `/pessoas/contra-cheques` |
 
-**Versão vigente:** 1.50.12 — Contracheques.
+| 1.50.13 | Contracheques | Permissões de Pessoas registradas pela atualização do banco. | `/pessoas/cargos`, `/pessoas/jornadas`, `/funcionarios`, `/pessoas/feriados` |
+
+**Versão vigente:** 1.50.13 — Contracheques.
 
 ### Endereços em desenvolvimento local
 
@@ -5241,6 +5244,10 @@ Legado API
 ---
 
 ### 6.24 Pessoas → Jornadas — `/pessoas/jornadas`
+
+Em **Configurações → Geral → Papéis**, o administrador pode atribuir as permissões de **Pessoas** para consulta, criação, edição e exclusão conforme a função. As mesmas permissões protegem os cadastros de Cargos, Funcionários e Feriados nas ações que cada tela oferece. A atualização do banco disponibiliza as chaves e preserva atribuições existentes.
+
+Cargos e jornadas em uso podem ser inativados. Se houver tentativa de exclusão, a tela informa o vínculo e preserva o cadastro.
 
 **Objetivo:** cadastrar escalas de trabalho da empresa ativa para uso em Funcionários e Controle de ponto. A escala define o previsto no espelho. Folha e cálculo de pagamento continuam pendentes.
 
