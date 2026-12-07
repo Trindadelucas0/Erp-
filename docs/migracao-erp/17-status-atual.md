@@ -2,6 +2,8 @@
 
 Atualizado em 07/12/2026.
 
+- Separação e conferência convertem códigos de embalagem master em unidades pelo cadastro da empresa. O agrupamento de vários pedidos em uma missão segue pendente.
+
 - A NF-e de pedido usa os meios do Caixa, o troco e a confirmação do tipo de Pix. A prova com transmissão real depende de configuração Focus de homologação.
 
 - A instalação limpa no esquema isolado de `erp_main2_test` confirmou as 136 migrations. A conferência do ambiente de testes encontrou zero empresas configuradas para emissão Focus em homologação.

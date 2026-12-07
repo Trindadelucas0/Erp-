@@ -39,6 +39,7 @@ it.skipIf(!executar)('separa por endereço, confere às cegas e baixa estoque um
     const supervisor = await usuario(['missoes:edit'])
     const semPermissao = await usuario([])
     const produto = await db.produto.create({ data: { companyId, nomeVenda: 'Produto teste', sku: 'PROD-01', marca: 'Teste' } })
+    await db.produtoEmbalagemMaster.create({ data: { produtoId: produto.id, quantidade: 6, codigoBarras: 'CX-PROD-01' } })
     const andar = await db.nivelEnderecoWms.create({ data: { companyId, nivel: 'andar', codigo: '1', nome: 'Andar' } })
     const endereco = await db.enderecoWms.create({ data: {
       companyId, andarId: andar.id, codigo: '01', codigoCompleto: 'A-RC-20-01-1-01',
@@ -132,9 +133,10 @@ it.skipIf(!executar)('separa por endereço, confere às cegas e baixa estoque um
     expect(await status(url, separador, { acao: 'falta', itemId, motivo: 'Lote em revisão' })).toBe(204)
     expect(await status(url, separador, { acao: 'reabrir', motivo: 'Local confirmado' })).toBe(403)
     expect(await status(url, supervisor, { acao: 'reabrir', motivo: 'Local confirmado' })).toBe(204)
-    const bip = { acao: 'separar', itemId, codigo: 'PROD-01', quantidade: '6', operacaoId: randomUUID() }
+    const bip = { acao: 'separar', itemId, codigo: 'CX-PROD-01', quantidade: '1', operacaoId: randomUUID() }
     expect(await status(url, separador, bip)).toBe(409)
     expect(await status(url, separador, { acao: 'endereco', itemId, codigo: endereco.codigoCompleto })).toBe(204)
+    expect(await status(url, separador, { ...bip, quantidade: '2', operacaoId: randomUUID() })).toBe(409)
     expect(await Promise.all([status(url, separador, bip), status(url, separador, bip)])).toEqual([204, 204])
     expect(await status(url, separador, { ...bip, quantidade: '5' })).toBe(409)
     expect(await status(url, separador, { acao: 'encaminhar', volumes: 1, area: 'Balcão' })).toBe(204)
@@ -142,7 +144,7 @@ it.skipIf(!executar)('separa por endereço, confere às cegas e baixa estoque um
     expect(await status(conferencia, conferente, { acao: 'iniciar-conferencia' })).toBe(204)
     const cega = await solicitar(conferencia, conferente)
     expect(cega.json()).toEqual({ numero: 1, status: 'conferindo', area: 'Balcão', volumes: 1, contagem: [] })
-    const leitura = { acao: 'conferir', codigo: 'PROD-01', quantidade: '6', operacaoId: randomUUID() }
+    const leitura = { acao: 'conferir', codigo: 'CX-PROD-01', quantidade: '1', operacaoId: randomUUID() }
     expect(await Promise.all([status(conferencia, conferente, leitura), status(conferencia, conferente, leitura)])).toEqual([204, 204])
     expect(await status(conferencia, conferente, { acao: 'concluir-conferencia' })).toBe(204)
     expect((await solicitar(conferencia, conferente)).json().status).toBe('liberada')

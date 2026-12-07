@@ -55,3 +55,5 @@ MIG-001: a restauração de uma cópia do ERP local em `erp_main2` foi concluíd
 **MIG-005G.** Convocação de uma venda por oferta com aceite, recusa e expiração. Formação de lotes e leitura por embalagem continuam na MIG-005.
 
 **MIG-007B.** Meios do Caixa e troco copiados para o rascunho da NF-e. Transmissão real em homologação permanece pendente.
+
+**MIG-005H.** Leitura por embalagem master conectada ao cadastro de Produtos em Minha missão e Conferência.
