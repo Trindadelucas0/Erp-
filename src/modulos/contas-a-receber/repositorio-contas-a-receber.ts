@@ -166,8 +166,8 @@ export function mapearContaReceber(
  * Reserva o próximo código fora da transação de create (evita lock longo no
  * ContaReceberCodigoSeq + timeout interativo padrão de 5s).
  */
-async function alocarProximoCodigo(companyId: string): Promise<string> {
-  const row = await clientePrisma.contaReceberCodigoSeq.upsert({
+export async function alocarProximoCodigo(companyId: string, db: Prisma.TransactionClient = clientePrisma): Promise<string> {
+  const row = await db.contaReceberCodigoSeq.upsert({
     where: { companyId },
     create: { companyId, proximo: 2 },
     update: { proximo: { increment: 1 } },

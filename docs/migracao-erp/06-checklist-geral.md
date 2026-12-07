@@ -47,3 +47,5 @@ MIG-001: a restauração de uma cópia do ERP local em `erp_main2` foi concluíd
 **MIG-010C.** Rotas Dashboard, Vendas e Comissão ligadas à empresa ativa, com regra de comissão relacional e auditada. Paridade dos indicadores e faixas de comissão na unidade MIG-010.
 
 **MIG-008H.** Salários e Contracheques disponíveis com lançamento conferido, cálculo do líquido, liberação e impressão. Automatização da folha e paridade das regras da origem pendentes.
+
+**MIG-005F.** Turno e divisão em até três meios (dinheiro, Pix e cartões), títulos e separação na transação. Paridade do crédito do cliente e emissão de boleto seguem na MIG-005.

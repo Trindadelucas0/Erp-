@@ -1,7 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Printer, Plus } from 'lucide-react'
+import { FormularioOperacaoCaixa, TurnoCaixaCard, type PagamentoConfirmado, type SituacaoCaixa } from '@/components/receber-pagamento/operacao-caixa'
 import { ComprovanteRecebimento } from '@/components/receber-pagamento/comprovante-recebimento'
 import { ProtegerRota } from '@/components/compartilhado/proteger-rota'
 import { useSessaoDoUsuario } from '@/components/compartilhado/sessao-do-usuario'
@@ -15,7 +16,6 @@ import { usePermissao } from '@/hooks/use-permissao'
 import { extrairMensagemApi } from '@/lib/extrair-mensagem-api'
 import {
   CHAVE_AVISO,
-  FORMAS_PAGAMENTO_UI,
   fraseSeparacoes,
   rotuloFormaPagamento,
   type FormaPagamentoUi,
@@ -54,11 +54,13 @@ function ConteudoDaPagina() {
   const [vendas, setVendas] = useState<VendaPaga[]>([])
   const [filtro, setFiltro] = useState('')
   const [selecionadoId, setSelecionadoId] = useState<string | null>(null)
+  const orcamentoAtual = useRef<string | null>(null)
   const [detalhe, setDetalhe] = useState<OrcamentoRecebimento | null>(null)
   const [forma, setForma] = useState<FormaPagamentoUi>('dinheiro')
-  const [valorRecebido, setValorRecebido] = useState('')
-  const [observacao, setObservacao] = useState('')
-  const [alterarForma, setAlterarForma] = useState(false)
+  const [caixa, setCaixa] = useState<SituacaoCaixa>()
+  const [erroCaixa, setErroCaixa] = useState('')
+  const [pagamentos, setPagamentos] = useState<PagamentoConfirmado[]>([])
+  const [modoBoleto, setModoBoleto] = useState(false)
   const [erro, setErro] = useState('')
   const [erroReceber, setErroReceber] = useState('')
   const [carregando, setCarregando] = useState(true)
@@ -112,31 +114,27 @@ function ConteudoDaPagina() {
 
   const selecionado = filtrados.find((item) => item.id === selecionadoId) ?? null
 
-  const troco = useMemo(() => {
-    if (!detalhe || forma !== 'dinheiro') return 0
-    const recebido = Number(valorRecebido.replace(',', '.'))
-    if (!Number.isFinite(recebido)) return 0
-    return Math.max(0, recebido - detalhe.total)
-  }, [detalhe, forma, valorRecebido])
+  const carregarCaixa = useCallback(() => {
+    setErroCaixa('')
+    clienteHttp.get<SituacaoCaixa>('/receber-pagamento/caixa')
+      .then(({ data }) => setCaixa(data))
+      .catch((falha: unknown) => setErroCaixa(extrairMensagemApi(falha, 'Não foi possível consultar o Caixa.')))
+  }, [])
 
-  const podeReceber = useMemo(() => {
-    if (!detalhe || !podeCriar) return false
-    if (forma === 'dinheiro') {
-      const recebido = Number(valorRecebido.replace(',', '.'))
-      return Number.isFinite(recebido) && recebido + 0.0001 >= detalhe.total
-    }
-    return true
-  }, [detalhe, forma, podeCriar, valorRecebido])
+  useEffect(() => { if (podeCriar) carregarCaixa() }, [podeCriar, carregarCaixa])
 
   async function carregarDetalhe(id: string, condicao: string) {
+    orcamentoAtual.current = id
     setCarregandoDetalhe(true)
     setErroReceber('')
     setSelecionadoId(id)
     setUltimaFormaPaga(null)
+    setPagamentos([])
     try {
       const { data } = await clienteHttp.get<{ orcamento: OrcamentoRecebimento }>(
         `/receber-pagamento/orcamentos/${id}`
       )
+      if (orcamentoAtual.current !== id) return
       setDetalhe(data.orcamento)
       const cond = condicao || data.orcamento.condicaoPagamento
       setForma(
@@ -144,49 +142,30 @@ function ConteudoDaPagina() {
           ? 'dinheiro'
           : formaPadraoDoOrcamento(cond)
       )
-      setValorRecebido(String(data.orcamento.total))
-      setObservacao('')
-      setAlterarForma(false)
+      setModoBoleto(cond === 'boleto')
     } catch (falha: unknown) {
+      if (orcamentoAtual.current !== id) return
       setDetalhe(null)
       setErroReceber(extrairMensagemApi(falha, 'Não foi possível abrir o orçamento.'))
     } finally {
-      setCarregandoDetalhe(false)
+      if (orcamentoAtual.current === id) setCarregandoDetalhe(false)
     }
   }
 
-  async function receberPagamento() {
-    if (!detalhe || !podeReceber) return
+  async function receberBoleto() {
+    if (!detalhe || !podeCriar || gravando) return
     setGravando(true)
     setErroReceber('')
     try {
-      const corpo: {
-        formaPagamento: FormaPagamentoUi
-        origem: 'caixa'
-        valorRecebido?: number
-        observacao?: string
-      } = {
-        formaPagamento: forma,
-        origem: 'caixa',
-      }
-      if (forma === 'dinheiro') {
-        corpo.valorRecebido = Number(valorRecebido.replace(',', '.'))
-      }
-      if (observacao.trim()) corpo.observacao = observacao.trim()
-
       const { data } = await clienteHttp.post<{ venda: { separacoes: number[] } }>(
-        `/receber-pagamento/orcamentos/${detalhe.id}`,
-        corpo
+        `/receber-pagamento/orcamentos/${detalhe.id}`, { origem: 'caixa', formaPagamento: 'boleto' },
       )
-      setUltimaFormaPaga(forma)
+      if (orcamentoAtual.current === detalhe.id) setUltimaFormaPaga('boleto')
       setAviso(fraseSeparacoes(data.venda.separacoes ?? []))
       carregar()
-      window.setTimeout(() => window.print(), 300)
     } catch (falha: unknown) {
-      setErroReceber(extrairMensagemApi(falha, 'Não foi possível receber o pagamento.'))
-    } finally {
-      setGravando(false)
-    }
+      if (orcamentoAtual.current === detalhe.id) setErroReceber(extrairMensagemApi(falha, 'Não foi possível registrar o pagamento por boleto.'))
+    } finally { setGravando(false) }
   }
 
   return (
@@ -198,6 +177,11 @@ function ConteudoDaPagina() {
         Receber pagamento
       </TituloPagina>
 
+      {podeCriar && caixa && <TurnoCaixaCard caixa={caixa} aoMudar={carregarCaixa} />}
+      {erroCaixa && <div className="flex flex-wrap items-center gap-2">
+        <p className="text-sm text-destructive" role="alert">{erroCaixa}</p>
+        <Button type="button" variant="outline" onClick={carregarCaixa}>Tentar novamente</Button>
+      </div>}
       {aviso ? (
         <p className="text-sm text-foreground" role="status">
           {aviso}
@@ -301,66 +285,31 @@ function ConteudoDaPagina() {
                   Total: {formatarMoeda(detalhe.total)}
                 </p>
 
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <span className="text-sm text-muted-foreground">
-                    Forma: {rotuloFormaPagamento(forma)}
-                  </span>
-                  <Button type="button" size="sm" variant="outline" onClick={() => setAlterarForma((v) => !v)}>
-                    Alterar
+                {podeCriar && !ultimaFormaPaga && <>
+                  <Button type="button" className="mt-3" variant="outline" disabled={gravando} onClick={() => setModoBoleto((v) => !v)}>
+                    {modoBoleto ? 'Escolher outras formas de pagamento' : 'Pagamento por boleto'}
                   </Button>
-                </div>
-                {alterarForma ? (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {FORMAS_PAGAMENTO_UI.map((opcao) => (
-                      <Button
-                        key={opcao.valor}
-                        type="button"
-                        size="sm"
-                        variant={forma === opcao.valor ? 'default' : 'outline'}
-                        onClick={() => setForma(opcao.valor)}
-                      >
-                        {opcao.rotulo}
-                      </Button>
-                    ))}
-                  </div>
-                ) : null}
-
-                <p className="mt-4 text-sm font-medium">Valor a receber: {formatarMoeda(detalhe.total)}</p>
-
-                {forma === 'dinheiro' ? (
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <InputPadrao
-                      rotulo="Valor recebido"
-                      inputMode="decimal"
-                      value={valorRecebido}
-                      onChange={(evento) => setValorRecebido(evento.target.value)}
-                    />
-                    <InputPadrao rotulo="Troco" value={formatarMoeda(troco)} readOnly className="bg-muted" />
-                  </div>
-                ) : null}
-
-                <InputPadrao
-                  rotulo="Observações"
-                  value={observacao}
-                  onChange={(evento) => setObservacao(evento.target.value)}
-                  className="mt-3"
-                />
-
-                {erroReceber ? (
-                  <p className="mt-3 text-sm text-destructive" role="alert">
-                    {erroReceber}
-                  </p>
-                ) : null}
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <BotaoPrimario type="button" disabled={gravando || !podeReceber} onClick={() => void receberPagamento()}>
-                    {gravando ? 'Recebendo…' : 'Receber pagamento'}
-                  </BotaoPrimario>
-                  <Button type="button" variant="outline" onClick={() => window.print()}>
-                    <Printer className="mr-1 size-4" />
-                    Imprimir
-                  </Button>
-                </div>
+                  {modoBoleto ? <div className="mt-3 space-y-2">
+                    {erroReceber && <p className="text-destructive" role="alert">{erroReceber}</p>}
+                    <BotaoPrimario type="button" disabled={gravando} onClick={() => void receberBoleto()}>
+                      {gravando ? 'Registrando…' : 'Registrar pagamento por boleto'}
+                    </BotaoPrimario>
+                  </div> : caixa && <FormularioOperacaoCaixa key={detalhe.id} caixa={caixa} orcamentoId={detalhe.id}
+                    total={detalhe.total} inicialmente={forma}
+                    aoReceber={(venda) => {
+                      if (orcamentoAtual.current === detalhe.id) {
+                        setUltimaFormaPaga(venda.formaPagamento)
+                        setPagamentos(venda.pagamentos)
+                      }
+                      setAviso(fraseSeparacoes(venda.separacoes))
+                      carregar()
+                      carregarCaixa()
+                    }} />}
+                </>}
+                <Button type="button" variant="outline" className="mt-3" onClick={() => window.print()}>
+                  <Printer className="mr-1 size-4" />
+                  Imprimir
+                </Button>
               </div>
 
               {ultimaFormaPaga ? (
@@ -369,11 +318,7 @@ function ConteudoDaPagina() {
                     empresaNome={empresaNome}
                     orcamento={detalhe}
                     formaPagamento={ultimaFormaPaga}
-                    valorRecebido={
-                      ultimaFormaPaga === 'dinheiro'
-                        ? Number(valorRecebido.replace(',', '.'))
-                        : null
-                    }
+                    pagamentos={pagamentos}
                     pago
                   />
                 </div>
@@ -383,9 +328,6 @@ function ConteudoDaPagina() {
                     empresaNome={empresaNome}
                     orcamento={detalhe}
                     formaPagamento={forma}
-                    valorRecebido={
-                      forma === 'dinheiro' ? Number(valorRecebido.replace(',', '.')) : null
-                    }
                     pago={false}
                   />
                 </div>

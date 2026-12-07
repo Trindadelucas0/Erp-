@@ -37,7 +37,9 @@ Esta rodada não se limita ao commit `519979d`. Ela cobre o estado completo da o
 
 **Produtos:** MIG-003C integrada à `main2`: campos de reposição na aba Compras. As outras alterações da origem nesta tela ainda aguardam comparação funcional.
 
-**Ainda sem integração das mudanças da origem:** Contas a pagar, Contas a receber, Endereços WMS, Fornecedores, Guardar mercadorias, Login, Orçamentos, Papéis, Detalhes do pedido de venda, Receber pagamento, Execução de requisição, Separação, Transportadoras e Usuários. A existência dessas rotas na `main` do ERP não comprova equivalência com `cliente/design`.
+**Receber pagamento:** turno e pagamento dividido em dinheiro, Pix e cartões. Crédito e integração bancária de boleto seguem pendentes.
+
+**Ainda sem integração das mudanças da origem:** Contas a pagar, Contas a receber, Endereços WMS, Fornecedores, Guardar mercadorias, Login, Orçamentos, Papéis, Detalhes do pedido de venda, Execução de requisição, Separação, Transportadoras e Usuários. A existência dessas rotas na `main` do ERP não comprova equivalência com `cliente/design`.
 
 ## Ordem por dependência
 

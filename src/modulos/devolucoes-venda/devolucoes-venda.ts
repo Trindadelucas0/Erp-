@@ -43,20 +43,25 @@ const itensPedido = {
 } as const
 const vendaCampos = {
   id: true, numero: true, clienteNome: true, formaPagamento: true, status: true,
+  pagamentos: { select: { forma: true } },
   expedicao: { select: { saiuEm: true } },
   orcamento: { select: { companyId: true, cnpj: true, pedidoVenda: {
     select: { companyId: true, numero: true, id: true, descontoTotal: true, totalSt: true, itens: { select: itensPedido, orderBy: { ordem: 'asc' } } },
   } } },
 } satisfies Prisma.VendaCaixaSelect
 const elegivel = {
-  status: 'paga', expedicao: { saiuEm: { not: null } }, formaPagamento: { in: [...pagas] },
+  status: 'paga', expedicao: { saiuEm: { not: null } },
+  OR: [{ formaPagamento: { in: [...pagas] } }, {
+    pagamentos: { some: {}, every: { forma: { in: [...pagas] } } },
+  }],
 } satisfies Prisma.VendaCaixaWhereInput
 
 async function lerVenda(tx: Db, companyId: string, vendaId: string) {
   const venda = await tx.vendaCaixa.findFirst({ where: { id: vendaId, companyId }, select: vendaCampos })
   if (!venda) throw new ErroDaAplicacao('Venda não encontrada.', 404)
   const pedido = venda.orcamento?.pedidoVenda
-  if (venda.status !== 'paga' || !venda.expedicao?.saiuEm || !venda.formaPagamento || !pagas.has(venda.formaPagamento) ||
+  const formas = venda.pagamentos.length ? venda.pagamentos.map((p) => p.forma) : [venda.formaPagamento ?? '']
+  if (venda.status !== 'paga' || !venda.expedicao?.saiuEm || !formas.every((forma) => pagas.has(forma)) ||
       venda.orcamento?.companyId !== companyId || pedido?.companyId !== companyId) {
     throw conflito('Selecione uma venda expedida e paga por dinheiro, Pix ou cartão.')
   }

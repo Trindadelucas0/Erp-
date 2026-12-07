@@ -2,7 +2,12 @@ import type { Prisma } from '@prisma/client'
 import { clientePrisma } from '../../compartilhado/banco-dados/cliente-prisma.js'
 import { STATUS_CHAMADO_ATENDENTE, STATUS_VENDA_PAGA } from './esquema-vendas-caixa.js'
 
+export async function travarCaixaDaEmpresa(companyId: string, tx: Prisma.TransactionClient) {
+  await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${companyId}, 2689028))`
+}
+
 async function proximoNumero(companyId: string, tx: Prisma.TransactionClient) {
+  await travarCaixaDaEmpresa(companyId, tx)
   const ultimo = await tx.vendaCaixa.findFirst({
     where: { companyId },
     orderBy: { numero: 'desc' },
