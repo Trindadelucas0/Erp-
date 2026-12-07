@@ -2,6 +2,8 @@
 
 Atualizado em 07/12/2026.
 
+- Em 07/12/2026, todas as 133 migrations foram aplicadas desde o início num esquema vazio dentro de `erp_main2_test`. As migrations 132 e 133 foram aplicadas também nas duas bases locais da main2. As contagens comparadas antes e depois permaneceram iguais.
+
 - MIG-008H: Salários e Contracheques guardam referências por cargo e vigência, rascunhos com lançamentos conferidos, liberação auditada e consulta pelo funcionário vinculado. Cálculo automático e regras trabalhistas avançadas da origem seguem pendentes.
 
 - MIG-010C: Dashboard, Relatório de vendas e Comissão usam vendas e devoluções do PostgreSQL. A comissão guarda o percentual por vendedor e mês. Regras avançadas e vínculo com a folha seguem pendentes.
@@ -34,10 +36,10 @@ Atualizado em 07/12/2026.
 - Origem fixada para o recorte atual: `cliente/design` (`519979d`), igual a `origin/cliente/design` e com worktree limpo em `D:\Area de Trabalho\erp-frontend-`.
 - O recorte inclui todos os commits anteriores e os 27 commits de `d9c48cb..519979d`. A árvore com MIG-008H tem as 89 rotas da origem. `/relatorios-financeiros` permanece exclusiva do destino. A contagem exclui o redirecionamento `/`.
 - A origem segue sem `frontend/dados/db.json` ou `seed.json`; nenhum dado desse repositório será importado. A migração preserva e evolui o PostgreSQL isolado da `main2`.
-- Última unidade concluída: MIG-008D (Pessoas → Feriados). MIG-008A/B/C, MIG-011A, MIG-004A, MIG-003A/B/C e MIG-010A também estão integradas em seus escopos documentados. A comparação completa das 18 telas novas e 17 alteradas ainda tem pendências detalhadas em `19-cobertura-telas-cliente.md`.
+- Na etapa anterior de 04/12, a última unidade registrada era MIG-008D (Pessoas → Feriados). MIG-008A/B/C, MIG-011A, MIG-004A, MIG-003A/B/C e MIG-010A também estão integradas em seus escopos documentados. A comparação completa das 18 telas novas e 17 alteradas ainda tem pendências detalhadas em `19-cobertura-telas-cliente.md`.
 - MIG-003B aplicou a migration 113 nos bancos da main2; a automação de proposta de limites da origem continua pendente.
 - MIG-003C integrada: Produtos → Compras recebeu estoque mínimo, máximo e prazo de reposição; migration 114 aplicada apenas nos bancos da main2. A Sugestão de compras usa essa base desde MIG-004A.
-- Último merge de funcionalidade: MIG-005D (Entregas e Totem de retirada).
+- Último merge de funcionalidade: MIG-008H (Salários e Contracheques).
 - Em andamento: MIG-001, conclusão do ambiente independente, e reconciliação do inventário completo em `519979d`. As próximas unidades devem tratar o estado final da origem por dependência funcional, não aplicar os commits por `cherry-pick`.
 - Próxima unidade recomendada após consolidar a MIG-001: fundação comercial compartilhada de permissões, crédito/prazo de retirada, Cargo e Produto; em seguida Orçamentos/Vendas, Recebimento e Separação WMS. Controle de ponto continua na trilha de Pessoas/RH após essas dependências compartilhadas.
 - Banco da main2: `erp_main2` contém a cópia do ERP local original (`erp`), cuja restauração foi validada com 114 migrações e contagens equivalentes em 14 conjuntos. As migrations aditivas de integração elevaram `erp_main2` e `erp_main2_test` a 120 em 04/12/2026. Na cópia inicial havia 3 empresas, 4 usuários, 4.842 produtos, 60 notas recebidas e 24 arquivos JPG copiados. Tokens de Focus NFe, ZapSign e boleto foram retirados **só da cópia** e as integrações desativadas. O antigo banco vazio permanece como `erp_main2_before_import_20261203`; `erp_main2_test` segue separado. Credencial exclusiva ainda pendente.
