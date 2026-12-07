@@ -8,7 +8,7 @@ import { middlewareEmpresaAtiva } from '../../infraestrutura/autenticacao/middle
 import {
   bipEsquema, cancelarDevolucao, cancelarEsquema, classificarDevolucao, confirmarDevolucao,
   conferirItemDevolucao, detalharDevolucao, filaDevolucoes, listarVendasDevolucao, obterFotoDevolucao,
-  qualidadeEsquema, receberEsquema, solicitarDevolucao, solicitarEsquema, verItensDevolucao,
+  preverRestituicao, qualidadeEsquema, receberEsquema, solicitarDevolucao, solicitarEsquema, verItensDevolucao,
 } from './devolucoes-venda.js'
 
 const chave = z.string().uuid()
@@ -48,6 +48,7 @@ export async function rotasDevolucoesVenda(app: FastifyInstance) {
     where: { companyId: autor(req).companyId, ativo: true, tipo: 'despesa' }, select: { id: true, nome: true }, orderBy: { nome: 'asc' },
   }))
   app.get('/conferencia/:id', verConferencia, (req) => detalharDevolucao(autor(req).companyId, dados(parametros, req.params).id, true))
+  app.get('/conferencia/:id/restituicao', confirmar, (req) => preverRestituicao(autor(req).companyId, dados(parametros, req.params).id))
   app.post('/conferencia/:id/bipar', { ...confirmar, bodyLimit: 2048 }, async (req, reply) => {
     await conferirItemDevolucao(autor(req), dados(parametros, req.params).id, dados(bipEsquema, req.body))
     return reply.code(204).send()

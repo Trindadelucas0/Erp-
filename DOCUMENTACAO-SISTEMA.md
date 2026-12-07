@@ -1,6 +1,6 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.50.10 — Contracheques
+**Versão do sistema:** 1.50.11 — Contracheques
 **Última atualização:** 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução)
 
 ## 1. Modo correção de bug
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.50.11 — Contracheques (07/12/2026).** Devolução de compra paga com crédito recompõe a parte proporcional no saldo do cliente e encaminha o restante ao reembolso.
 - **1.50.10 — Contracheques (07/12/2026).** A convocação opcional agrupa pedidos pequenos e mantém uma caixa por pedido.
 - **1.50.9 — Contracheques (07/12/2026).** Geração de rascunho mensal para vínculo integral e ponto regular, com salário, descontos de 2026 e vale-transporte.
 - **1.50.8 — Contracheques (07/12/2026).** Minha missão separa de dois a cinco pedidos no mesmo lote, com caixa identificada por pedido.
@@ -124,6 +125,8 @@ flowchart LR
 **Separação em lote:** selecione pedidos disponíveis, inicie o lote e use a caixa mostrada em cada pedido. Envie cada caixa para conferência.
 
 **Crédito de devolução:** confirme a devolução, escolha crédito para próxima compra e use o saldo no Caixa do cliente. O ERP compensa dos créditos mais antigos primeiro.
+
+**Devolução de compra paga com crédito:** confira os valores de crédito a restituir e de reembolso. Confirme o recebimento para devolver o crédito aos títulos originais e registrar o valor restante no financeiro.
 
 **Separação e conferência:** leia o produto ou a embalagem cadastrada. O ERP converte a leitura em unidades antes de atualizar a contagem.
 
@@ -400,6 +403,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 - Em **Minha missão**, selecione de dois a cinco pedidos disponíveis e clique em **Iniciar lote**. Abra cada pedido e use a caixa indicada. A conferência e a expedição continuam por pedido.
 
 - Em **Confirmar devolução**, com os itens conferidos, escolha **Crédito para próxima compra** no destino da restituição. Em **Receber pagamento**, escolha **Crédito do cliente** para usar parte ou todo o saldo disponível no orçamento do mesmo cliente.
+- Se a venda já usou crédito, **Confirmar devolução** mostra **Crédito a restituir** e **Valor do reembolso**. O ERP divide proporcionalmente. Informe plano e vencimento quando houver valor de reembolso.
 
 - Em **Minha missão** ou **Conferência de separação**, leia o código da embalagem cadastrada em **Produtos** e informe a quantidade de embalagens. O ERP a converte em unidades. Uma embalagem de seis unidades lida uma vez registra seis unidades.
 
@@ -468,7 +472,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.50.10 — Contracheques |
+| Versão do sistema  | 1.50.11 — Contracheques |
 | Última atualização | 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -765,7 +769,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.50.9 | Contracheques | Cálculo de rascunho mensal para revisão do RH. | `/pessoas/contra-cheques` |
 | 1.50.10 | Contracheques | Agrupamento de pedidos pequenos na convocação do WMS. | `/separacao/missao` |
 
-**Versão vigente:** 1.50.10 — Contracheques.
+| 1.50.11 | Contracheques | Restituição proporcional de compras pagas com crédito da loja, com histórico por título. | `/devolucoes-venda`, `/confirmar-devolucao` |
+
+**Versão vigente:** 1.50.11 — Contracheques.
 
 ### Endereços em desenvolvimento local
 
@@ -5485,11 +5491,13 @@ As rotas exigem sessão, empresa ativa e as permissões `fiscal-emissao:view`, `
 
 ### 6.38 Devoluções de venda e Confirmar devolução
 
-Em **Devoluções de venda**, selecione uma venda expedida paga por dinheiro, Pix ou cartão, informe quantidades e motivo. Cada solicitação em aberto reduz o saldo disponível para novas solicitações. O cancelamento anterior ao recebimento libera o saldo e mantém histórico.
+Em **Devoluções de venda**, selecione uma venda expedida paga por dinheiro, Pix, cartão ou crédito do cliente, informe quantidades e motivo. Cada solicitação em aberto reduz o saldo disponível para novas solicitações. O cancelamento anterior ao recebimento libera o saldo e mantém histórico.
 
 Em **Confirmar devolução**, outro operador lê código e quantidade, classifica o item e anexa uma foto de até 3 MB. Produtos de revenda voltam a endereço ativo. Avarias vão para endereço bloqueado de quarentena, com bloqueio da quantidade no estoque geral. A confirmação exige plano de despesa e vencimento, e gera título para o cliente cadastrado quando houver valor a reembolsar. A transação guarda estado e histórico, lança o estoque e atualiza o lote. A fila de logística omite valores. As fotos ficam protegidas por sessão, empresa e permissão.
 
-A Sugestão de compras desconta devoluções no mês do recebimento. Permanecem pendentes a nota de devolução automática, a devolução antes da expedição e os fluxos de boleto, crédito ou pedido com tratamento fiscal adicional.
+Na devolução de venda paga com crédito, **Crédito a restituir** usa a proporção dos pagamentos gravados e o total já restituído. O conferente aprova a prévia em `GET /devolucoes-venda/conferencia/:id/restituicao` e a API verifica o valor novamente ao receber. O ERP recompõe os títulos originais, guarda o vínculo com cada uso em `CreditoClienteRestituicao` e registra **Valor do reembolso** em Contas a Pagar quando houver saldo restante. O vencimento permanece obrigatório para qualquer título gerado.
+
+A Sugestão de compras desconta devoluções no mês do recebimento. Permanecem pendentes a nota de devolução automática, a devolução antes da expedição e os fluxos de boleto ou pedido com tratamento fiscal adicional.
 
 **Onde olhar no código.** `frontend/app/devolucoes-venda/`, `frontend/app/confirmar-devolucao/`, `src/modulos/devolucoes-venda/`, `src/modulos/sugestao-compras/servico-sugestao-compras.ts`.
 

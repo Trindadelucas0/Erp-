@@ -6,6 +6,7 @@ import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
 import { alocarProximoCodigo } from '../contas-a-pagar/repositorio-contas-a-pagar.js'
 import { servicoDeEstoque } from '../estoque/servico-estoque.js'
 import { travarVendaMissao } from '../missoes-venda/missoes-venda.js'
+import { travarCaixaDaEmpresa } from '../vendas-caixa/repositorio-vendas-caixa.js'
 import { fotoDevolucaoEsquema, lerFotoDevolucao, removerFotoDevolucao, salvarFotoDevolucao, validarFotoDevolucao } from './foto-devolucao.js'
 
 type Db = Prisma.TransactionClient
@@ -20,6 +21,7 @@ const zero = new Prisma.Decimal(0)
 const conflito = (mensagem: string) => new ErroDaAplicacao(mensagem, 409)
 const ausente = () => new ErroDaAplicacao('Devolução não encontrada.', 404)
 const pagas = new Set(['dinheiro', 'pix', 'cartao_debito', 'cartao_credito'])
+const formasAceitas = [...pagas, 'credito_cliente']
 const partes = z.object({ pedidoItemId: id, quantidade: qt }).strict()
 export const solicitarEsquema = z.object({
   vendaId: id, operacaoId: id, motivo, itens: z.array(partes).min(1).max(100),
@@ -32,8 +34,9 @@ export const qualidadeEsquema = z.object({
 }).strict()
 export const receberEsquema = z.object({
   restituicao: z.enum(['reembolso', 'credito']).optional(),
-  operacaoId: id, planoFinanceiroId: id, vencimento: z.string().regex(/^20\d{2}-\d{2}-\d{2}$/)
-    .refine((v) => Number.isFinite(dia(v).getTime()) && dia(v).toISOString().slice(0, 10) === v),
+  creditoConferido: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/).optional(),
+  operacaoId: id, planoFinanceiroId: id.optional(), vencimento: z.string().regex(/^20\d{2}-\d{2}-\d{2}$/)
+    .refine((v) => Number.isFinite(dia(v).getTime()) && dia(v).toISOString().slice(0, 10) === v).optional(),
 }).strict()
 
 const produto = {
@@ -44,7 +47,7 @@ const itensPedido = {
 } as const
 const vendaCampos = {
   id: true, numero: true, clienteNome: true, formaPagamento: true, status: true,
-  pagamentos: { select: { forma: true } },
+  pagamentos: { select: { id: true, forma: true, valor: true } },
   expedicao: { select: { saiuEm: true } },
   orcamento: { select: { companyId: true, cnpj: true, pedidoVenda: {
     select: { companyId: true, numero: true, id: true, descontoTotal: true, totalSt: true, itens: { select: itensPedido, orderBy: { ordem: 'asc' } } },
@@ -52,8 +55,8 @@ const vendaCampos = {
 } satisfies Prisma.VendaCaixaSelect
 const elegivel = {
   status: 'paga', expedicao: { saiuEm: { not: null } },
-  OR: [{ formaPagamento: { in: [...pagas] } }, {
-    pagamentos: { some: {}, every: { forma: { in: [...pagas] } } },
+  OR: [{ formaPagamento: { in: [...pagas] }, pagamentos: { none: {} } }, {
+    pagamentos: { some: {}, every: { forma: { in: formasAceitas } } },
   }],
 } satisfies Prisma.VendaCaixaWhereInput
 
@@ -62,14 +65,71 @@ async function lerVenda(tx: Db, companyId: string, vendaId: string) {
   if (!venda) throw new ErroDaAplicacao('Venda não encontrada.', 404)
   const pedido = venda.orcamento?.pedidoVenda
   const formas = venda.pagamentos.length ? venda.pagamentos.map((p) => p.forma) : [venda.formaPagamento ?? '']
-  if (venda.status !== 'paga' || !venda.expedicao?.saiuEm || !formas.every((forma) => pagas.has(forma)) ||
+  if (venda.status !== 'paga' || !venda.expedicao?.saiuEm || !formas.every((forma) => formasAceitas.includes(forma)) ||
       venda.orcamento?.companyId !== companyId || pedido?.companyId !== companyId) {
-    throw conflito('Selecione uma venda expedida e paga por dinheiro, Pix ou cartão.')
+    throw conflito('Selecione uma venda expedida e paga por dinheiro, Pix, cartão ou crédito do cliente.')
   }
   if (pedido.descontoTotal.gt(0) || pedido.totalSt.gt(0)) {
     throw conflito('Este pedido exige conferência fiscal do desconto geral ou da substituição tributária.')
   }
   return { venda, pedido, documento: venda.orcamento?.cnpj.replace(/\D/g, '') ?? '' }
+}
+
+async function calcularRestituicao(tx: Db, companyId: string, registro: Pick<Registro, 'status' | 'vendaId' | 'valorTotal' | 'creditoRestituido'>,
+  pagamentos: Awaited<ReturnType<typeof lerVenda>>['venda']['pagamentos']) {
+  const pagamento = pagamentos.find((p) => p.forma === 'credito_cliente')
+  if (!pagamento) return { pagamento, credito: zero, financeiro: registro.valorTotal }
+  if (registro.status === 'recebida') {
+    return { pagamento, credito: registro.creditoRestituido, financeiro: registro.valorTotal.minus(registro.creditoRestituido) }
+  }
+  const totalPago = pagamentos.reduce((soma, parte) => soma.plus(parte.valor), zero)
+  const { _sum: anterior } = await tx.devolucaoVenda.aggregate({
+    where: { companyId, vendaId: registro.vendaId, status: 'recebida' }, _sum: { valorTotal: true, creditoRestituido: true },
+  })
+  const acumulado = (anterior.valorTotal ?? zero).plus(registro.valorTotal)
+  if (acumulado.gt(totalPago)) throw conflito('O total da devolução excede o valor pago pela venda.')
+  // O rateio acumulado usa centavos inteiros para fechar o valor mesmo em devoluções de um centavo.
+  const centavos = (valor: Prisma.Decimal) => BigInt(valor.mul(100).toFixed(0))
+  const divisor = centavos(totalPago)
+  const proporcional = (2n * centavos(acumulado) * centavos(pagamento.valor) + divisor) / (2n * divisor)
+  const credito = new Prisma.Decimal(proporcional.toString()).div(100).minus(anterior.creditoRestituido ?? zero)
+  if (credito.lt(0) || credito.gt(registro.valorTotal)) throw conflito('O histórico de restituições precisa ser conferido.')
+  return { pagamento, credito, financeiro: registro.valorTotal.minus(credito) }
+}
+
+export async function preverRestituicao(companyId: string, id: string) {
+  return clientePrisma.$transaction(async (tx) => {
+    const registro = await tx.devolucaoVenda.findUnique({ where: { companyId_id: { companyId, id } } })
+    if (!registro) throw ausente()
+    const { venda } = await lerVenda(tx, companyId, registro.vendaId)
+    const valores = await calcularRestituicao(tx, companyId, registro, venda.pagamentos)
+    return { usaCreditoDaVenda: !!valores.pagamento, credito: valores.credito, financeiro: valores.financeiro }
+  }, { isolationLevel: 'RepeatableRead' })
+}
+
+async function restaurarCredito(tx: Db, companyId: string, devolucaoId: string, pagamentoId: string, valor: Prisma.Decimal) {
+  let restante = valor
+  const usos = await tx.creditoClienteUso.findMany({ where: { companyId, pagamentoId }, orderBy: { tituloId: 'asc' }, include: {
+    restituicoes: { select: { valor: true } },
+    titulo: { select: { id: true, status: true, tipo: true, origem: true, parcelas: { where: { numeroParcela: 1 }, take: 1 } } },
+  } })
+  for (const uso of usos) {
+    if (restante.isZero()) break
+    const jaRestituido = uso.restituicoes.reduce((s, r) => s.plus(r.valor), zero)
+    const parte = Prisma.Decimal.min(restante, uso.valor.minus(jaRestituido))
+    if (parte.lte(0)) continue
+    const parcela = uso.titulo.parcelas[0]
+    if (!parcela || parcela.valorPago.lt(parte) || uso.titulo.tipo !== 'credito' || uso.titulo.origem !== 'devolucao_venda' ||
+        !['pago', 'parcial'].includes(uso.titulo.status)) throw conflito('O título de crédito original precisa ser conferido.')
+    const pago = parcela.valorPago.minus(parte)
+    await tx.contaPagarParcela.update({ where: { id: parcela.id, contaPagarId: uso.tituloId }, data: {
+      valorPago: pago, status: pago.isZero() ? 'aberta' : 'parcial', pagoEm: null,
+    } })
+    await tx.contaPagar.update({ where: { companyId_id: { companyId, id: uso.tituloId } }, data: { status: pago.isZero() ? 'aberto' : 'parcial' } })
+    await tx.creditoClienteRestituicao.create({ data: { companyId, devolucaoId, pagamentoId, tituloId: uso.tituloId, valor: parte } })
+    restante = restante.minus(parte)
+  }
+  if (restante.gt(0)) throw conflito('O crédito original da venda é insuficiente para esta restituição.')
 }
 
 async function devolvido(tx: Db, companyId: string, vendaId: string, ids: string[]) {
@@ -174,7 +234,7 @@ export async function detalharDevolucao(companyId: string, id: string, logistica
   })
   return {
     id: registro.id, status: registro.status, motivo: registro.motivo, venda: registro.venda, eventos,
-    ...(!logistica ? { valorTotal: registro.valorTotal, contaPagarId: registro.contaPagarId } : {}),
+    ...(!logistica ? { valorTotal: registro.valorTotal, contaPagarId: registro.contaPagarId, creditoRestituido: registro.creditoRestituido } : {}),
     itens: registro.itens.map((i) => ({
       id: i.id, descricao: i.pedidoItem.descricao, codigo: i.pedidoItem.codigo, unidade: i.pedidoItem.unidade, quantidade: i.quantidade,
       conferida: i.conferida, condicao: i.condicao, temFoto: !!i.fotoId, destinoCodigo: i.destinoCodigo, lote: i.lote,
@@ -323,24 +383,37 @@ export async function confirmarDevolucao(autor: AutorDevolucao, id: string, entr
   const { companyId, usuarioId } = autor
   const hashOperacao = hash(entrada)
   return clientePrisma.$transaction(async (tx) => {
+    await travarCaixaDaEmpresa(companyId, tx)
+    const vendaAlvo = await tx.devolucaoVenda.findUnique({ where: { companyId_id: { companyId, id } }, select: { vendaId: true } })
+    if (!vendaAlvo) throw ausente()
+    await travarVendaMissao(tx, companyId, vendaAlvo.vendaId)
     const registro = await travarDevolucao(tx, companyId, id)
     if (registro.status === 'recebida' && registro.recebimentoId === entrada.operacaoId) {
       const anterior = await tx.devolucaoVendaEvento.findFirst({ where: { companyId, devolucaoId: id, acao: 'receber' } })
       if (anterior?.hashOperacao !== hashOperacao || anterior.usuarioId !== usuarioId) throw conflito('Operação já utilizada.')
-      return { id, contaPagarId: registro.contaPagarId }
+      return { id, contaPagarId: registro.contaPagarId, creditoRestituido: registro.creditoRestituido }
     }
     conferirOperador(registro, usuarioId)
     if (!registro.itens.every((i) => i.conferida.eq(i.quantidade) && !!i.condicao && !!i.fotoId)) {
       throw conflito('Confira todos os itens e registre a qualidade e a foto antes de receber.')
     }
-    const { documento, pedido } = await lerVenda(tx, companyId, registro.vendaId)
-    const plano = await tx.planoFinanceiro.findFirst({
-      where: { id: entrada.planoFinanceiroId, companyId, ativo: true, tipo: 'despesa' }, select: { id: true },
-    })
-    if (!plano || entrada.vencimento < hojeLocal()) throw conflito('Informe um plano de despesa ativo e a data de vencimento.')
+    const { documento, pedido, venda } = await lerVenda(tx, companyId, registro.vendaId)
+    const { credito, financeiro, pagamento } = await calcularRestituicao(tx, companyId, registro, venda.pagamentos)
+    if (pagamento && (entrada.creditoConferido === undefined || !credito.eq(entrada.creditoConferido) || entrada.restituicao === 'credito')) {
+      throw conflito('A divisão da restituição mudou. Confira os valores atualizados antes de confirmar.')
+    }
     await devolverEstoque(tx, autor, registro)
+    if (pagamento && credito.gt(0)) await restaurarCredito(tx, companyId, id, pagamento.id, credito)
     let contaPagarId: string | null = null
-    if (registro.valorTotal.gt(0)) {
+    if (financeiro.gt(0)) {
+      const vencimento = entrada.vencimento
+      if (!entrada.planoFinanceiroId || !vencimento || vencimento < hojeLocal()) {
+        throw conflito('Informe um plano de despesa ativo e a data de vencimento.')
+      }
+      const plano = await tx.planoFinanceiro.findFirst({
+        where: { id: entrada.planoFinanceiroId, companyId, ativo: true, tipo: 'despesa' }, select: { id: true },
+      })
+      if (!plano) throw conflito('Informe um plano de despesa ativo e a data de vencimento.')
       const cliente = documento && await tx.pessoa.findFirst({
         where: { companyId, OR: [{ cpf: documento }, { cnpj: documento }], papeis: { some: { papel: 'cliente' } } },
         select: { id: true },
@@ -351,15 +424,15 @@ export async function confirmarDevolucao(autor: AutorDevolucao, id: string, entr
       const titulo = await tx.contaPagar.create({ data: {
         companyId, codigo: codigoTitulo, tipo: entrada.restituicao === 'credito' ? 'credito' : 'duplicata',
         origem: 'devolucao_venda', pessoaId: cliente.id,
-        planoFinanceiroId: plano.id, valorTotal: registro.valorTotal, dataEmissao: dia(hojeLocal()), numeroDocumento: referencia,
-        parcelas: { create: { numeroParcela: 1, vencimento: dia(entrada.vencimento), valor: registro.valorTotal } },
+        planoFinanceiroId: plano.id, valorTotal: financeiro, dataEmissao: dia(hojeLocal()), numeroDocumento: referencia,
+        parcelas: { create: { numeroParcela: 1, vencimento: dia(vencimento), valor: financeiro } },
       }, select: { id: true } })
       contaPagarId = titulo.id
     }
     await tx.devolucaoVenda.update({ where: { id }, data: {
-      status: 'recebida', recebidaEm: new Date(), recebimentoId: entrada.operacaoId, conferenteId: usuarioId, contaPagarId,
+      status: 'recebida', recebidaEm: new Date(), recebimentoId: entrada.operacaoId, conferenteId: usuarioId, contaPagarId, creditoRestituido: credito,
     } })
     await evento(tx, autor, id, 'receber', { operacaoId: entrada.operacaoId, hashOperacao })
-    return { id, contaPagarId }
+    return { id, contaPagarId, creditoRestituido: credito }
   }, { timeout: 20000 })
 }

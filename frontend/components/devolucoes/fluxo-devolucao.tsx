@@ -20,7 +20,7 @@ type Linha = { id: string; status: string; valorTotal?: string; venda: Venda }
 type Fila = { lista: Linha[]; total: number; porPagina: number }
 type Item = { id: string; descricao: string; codigo: string; unidade: string; quantidade: string; conferida: string
   controlaEstoque: boolean; temFoto: boolean; condicao: 'revenda' | 'avariada' | null; destinoCodigo: string | null; lote: string | null }
-type Detalhe = Linha & { motivo: string; contaPagarId?: string; itens: Item[]
+type Detalhe = Linha & { motivo: string; contaPagarId?: string; creditoRestituido?: string; itens: Item[]
   eventos: { id: string; acao: string; criadaEm: string; observacao: string | null }[] }
 type Executar = (path: string, corpo: Record<string, unknown>, mensagem: string, idempotente?: boolean) => Promise<boolean>
 
@@ -154,6 +154,7 @@ export function FluxoDevolucao({ logistica }: { logistica: boolean }) {
   const [planos, setPlanos] = useState<{ id: string; nome: string }[]>([])
   const [plano, setPlano] = useState('')
   const [restituicao, setRestituicao] = useState('reembolso')
+  const [previa, setPrevia] = useState<{ id: string; usaCreditoDaVenda: boolean; credito: string; financeiro: string }>()
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [ocupado, setOcupado] = useState(false)
@@ -185,6 +186,17 @@ export function FluxoDevolucao({ logistica }: { logistica: boolean }) {
       .catch((falha) => { if (!controle.signal.aborted) setErro(extrairMensagemApi(falha, 'Não foi possível carregar o plano financeiro.')) })
     return () => controle.abort()
   }, [aprova, id, logistica])
+  useEffect(() => {
+    if (!logistica || !aprova || !id) return
+    const controle = new AbortController()
+    clienteHttp.get<Omit<NonNullable<typeof previa>, 'id'>>(base + '/' + id + '/restituicao', { signal: controle.signal })
+      .then(({ data }) => { if (!controle.signal.aborted) setPrevia({ ...data, id }) })
+      .catch((falha) => { if (!controle.signal.aborted) {
+        setPrevia(undefined)
+        setErro(extrairMensagemApi(falha, 'Não foi possível conferir a restituição.'))
+      } })
+    return () => controle.abort()
+  }, [aprova, base, id, logistica, revisao])
 
   const executar: Executar = async (caminho, corpo, mensagem, idempotente) => {
     if (emAndamento.current) return false
@@ -203,6 +215,7 @@ export function FluxoDevolucao({ logistica }: { logistica: boolean }) {
       return true
     } catch (falha) {
       setErro(extrairMensagemApi(falha, 'Não foi possível registrar a alteração.'))
+      if (caminho.endsWith('/receber')) setRevisao((valor) => valor + 1)
       return false
     } finally {
       emAndamento.current = false
@@ -211,7 +224,7 @@ export function FluxoDevolucao({ logistica }: { logistica: boolean }) {
   }
 
   function abrir(id: string) {
-    setId(id); setDetalhe(undefined); setCancelar(false); setPlano(''); setRestituicao('reembolso'); setErro(''); setNovo(false)
+    setId(id); setDetalhe(undefined); setPrevia(undefined); setCancelar(false); setPlano(''); setRestituicao('reembolso'); setErro(''); setNovo(false)
   }
 
   async function baixarFoto(item: Item) {
@@ -253,7 +266,8 @@ export function FluxoDevolucao({ logistica }: { logistica: boolean }) {
     {detalhe && <CardPadrao titulo={'Venda ' + detalhe.venda.numero} descricao={status[detalhe.status]}>
       <p className="break-words">{detalhe.venda.clienteNome} · Motivo: {detalhe.motivo}</p>
       {detalhe.valorTotal && <p>Valor dos itens: {moeda(detalhe.valorTotal)}</p>}
-      {detalhe.contaPagarId && <p>Reembolso encaminhado a Contas a Pagar.</p>}
+      {detalhe.contaPagarId && <p>Restituição registrada em Contas a Pagar.</p>}
+      {Number(detalhe.creditoRestituido) > 0 && <p>Crédito restituído: {moeda(detalhe.creditoRestituido!)}</p>}
       <ul className="my-3 space-y-3">{detalhe.itens.map((item) => <li key={item.id} className="space-y-2 rounded border border-border p-3">
         <p className="break-words font-medium">{item.descricao} · {item.codigo}</p>
         <p>{item.conferida} de {item.quantidade} {item.unidade} conferidos</p>
@@ -270,20 +284,27 @@ export function FluxoDevolucao({ logistica }: { logistica: boolean }) {
         <InputPadrao name="motivo" rotulo="Motivo do cancelamento" required minLength={3} maxLength={300} />
         <Button type="submit" disabled={ocupado}>Confirmar cancelamento</Button>
       </form>}
-      {logistica && aprova && detalhe.status === 'solicitada' && detalhe.itens.every((i) => i.condicao && i.temFoto) && <form
+      {logistica && aprova && previa?.id === id && detalhe.status === 'solicitada' && detalhe.itens.every((i) => i.condicao && i.temFoto) && <form
         className="flex flex-wrap items-end gap-3" onSubmit={(e) => {
           e.preventDefault()
-          void executar('/conferencia/' + id + '/receber', { planoFinanceiroId: plano, vencimento: new FormData(e.currentTarget).get('vencimento'),
-            ...(restituicao === 'credito' ? { restituicao } : {}),
+          void executar('/conferencia/' + id + '/receber', {
+            ...(Number(previa.financeiro) > 0 ? { planoFinanceiroId: plano, vencimento: new FormData(e.currentTarget).get('vencimento') } : {}),
+            ...(previa.usaCreditoDaVenda ? { creditoConferido: previa.credito } : restituicao === 'credito' ? { restituicao } : {}),
           },
             'Recebimento registrado.', true)
         }}>
-        <SelectPadrao rotulo="Plano financeiro de despesa" obrigatorio valor={plano} aoMudar={setPlano}
-          opcoes={planos.map((p) => ({ label: p.nome, value: p.id }))} />
-        <SelectPadrao rotulo="Destino da restituição" valor={restituicao} aoMudar={setRestituicao}
-          opcoes={[{ value: 'reembolso', label: 'Reembolso' }, { value: 'credito', label: 'Crédito para próxima compra' }]} />
-        <InputPadrao rotulo="Vencimento da restituição" name="vencimento" type="date" min={hojeLocal()} required />
-        <Button type="submit" disabled={ocupado || !plano}>Confirmar recebimento</Button>
+        {previa.usaCreditoDaVenda && <dl className="w-full space-y-1">
+          <div><dt className="inline">Crédito a restituir </dt><dd className="inline font-medium">{moeda(previa.credito)}</dd></div>
+          <div><dt className="inline">Valor do reembolso </dt><dd className="inline font-medium">{moeda(previa.financeiro)}</dd></div>
+        </dl>}
+        {Number(previa.financeiro) > 0 && <>
+          <SelectPadrao rotulo="Plano financeiro de despesa" obrigatorio valor={plano} aoMudar={setPlano}
+            opcoes={planos.map((p) => ({ label: p.nome, value: p.id }))} />
+          {!previa.usaCreditoDaVenda && <SelectPadrao rotulo="Destino da restituição" valor={restituicao} aoMudar={setRestituicao}
+            opcoes={[{ value: 'reembolso', label: 'Reembolso' }, { value: 'credito', label: 'Crédito para próxima compra' }]} />}
+          <InputPadrao rotulo="Vencimento da restituição" name="vencimento" type="date" min={hojeLocal()} required />
+        </>}
+        <Button type="submit" disabled={ocupado || (Number(previa.financeiro) > 0 && !plano)}>Confirmar recebimento</Button>
       </form>}
     </CardPadrao>}
   </main>

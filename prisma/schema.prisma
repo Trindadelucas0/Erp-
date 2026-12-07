@@ -2905,9 +2905,23 @@ model CreditoClienteUso {
   tituloId    String
   titulo      ContaPagar @relation(fields: [companyId, tituloId], references: [companyId, id], onDelete: Restrict)
   valor       Decimal @db.Decimal(18, 2)
+  restituicoes CreditoClienteRestituicao[]
 
   @@id([companyId, pagamentoId, tituloId])
   @@index([companyId, tituloId])
+}
+
+model CreditoClienteRestituicao {
+  companyId String
+  devolucaoId String
+  pagamentoId String
+  tituloId String
+  valor Decimal @db.Decimal(18, 2)
+  devolucao DevolucaoVenda @relation(fields: [companyId, devolucaoId], references: [companyId, id], onDelete: Restrict, map: "CreditoClienteRestituicao_devolucao_fkey")
+  uso CreditoClienteUso @relation(fields: [companyId, pagamentoId, tituloId], references: [companyId, pagamentoId, tituloId], onDelete: Restrict, map: "CreditoClienteRestituicao_uso_fkey")
+
+  @@id([companyId, devolucaoId, pagamentoId, tituloId], map: "CreditoClienteRestituicao_pkey")
+  @@index([companyId, pagamentoId, tituloId], map: "CreditoClienteRestituicao_uso_idx")
 }
 
 model ConvocacaoMissaoVenda {
@@ -3028,6 +3042,8 @@ model DevolucaoVenda {
   status          String @db.VarChar(20)
   motivo          String @db.VarChar(300)
   valorTotal      Decimal @db.Decimal(18, 2)
+  creditoRestituido Decimal @default(0) @db.Decimal(18, 2)
+  restituicoesCredito CreditoClienteRestituicao[]
   contaPagarId    String?
   contaPagar      ContaPagar? @relation(fields: [companyId, contaPagarId], references: [companyId, id], onDelete: Restrict)
   operacaoId      String

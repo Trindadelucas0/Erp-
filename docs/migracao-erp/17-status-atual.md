@@ -9,7 +9,7 @@ Atualizado em 07/12/2026.
 - Minha missão permite iniciar lote manual com dois a cinco pedidos e caixa própria. O coletor também pode agrupar até três pedidos pequenos. Limites configuráveis por empresa e paridade dos indicadores seguem pendentes.
 
 
-- Crédito de devolução disponível no Caixa para o mesmo cliente e empresa, com compensação e histórico relacional. A devolução de venda paga com crédito segue pendente.
+- Crédito de devolução disponível no Caixa para o mesmo cliente e empresa. Na devolução de uma compra paga com crédito, o valor proporcional volta aos títulos originais e o saldo restante segue para reembolso.
 
 - Separação e conferência convertem códigos de embalagem master em unidades pelo cadastro da empresa. O lote mantém a conferência e a caixa de cada pedido separadas.
 

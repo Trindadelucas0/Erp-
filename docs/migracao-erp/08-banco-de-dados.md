@@ -77,3 +77,5 @@ O arquivo versionado `.main2-db-guard` permite `erp_main2`, `erp_main2_test` e a
 **MIG-005I.** A migration 139 identifica o lote e a caixa de cada missão de venda. Missões anteriores continuam individuais.
 
 **MIG-005J.** A migration 140 incorpora pedidos adicionais a uma mesma convocação. Ofertas existentes mantêm um único pedido.
+
+**MIG-006C.** A migration 141 acrescenta a restituição de crédito por devolução e por uso original. Devoluções anteriores mantêm os valores originais. Em reversão de código, preservar o histórico de restituições e os saldos recompostos.
