@@ -14,7 +14,7 @@ A origem implementa API em Next.js e persiste em `frontend/dados/db.json`. O des
 
 O comando `npm run check:no-json-storage`, executado também antes da build, bloqueia `db.json`, `seed.json`, o módulo `banco-json` e o catch-all `frontend/app/api/[...rota]` no código operacional. JSONB permanece permitido apenas dentro do PostgreSQL para auditoria ou configuração flexível já modelada; não substitui tabelas dos módulos migrados.
 
-O mesmo comando analisa o código do frontend para impedir novas gravações em `localStorage` e `sessionStorage` fora dos fluxos existentes catalogados por arquivo e chamada. Também bloqueia referências diretas a `indexedDB`. O fluxo anterior Entrada de Notas → Novo fornecedor ainda usa armazenamento de sessão para pré-preencher documento e nome durante a navegação. Essa exceção está registrada na verificação e permanece pendente de substituição.
+O mesmo comando analisa o código do frontend para impedir novas gravações em `localStorage` e `sessionStorage` fora dos fluxos existentes catalogados por arquivo e chamada. Também bloqueia referências diretas a `indexedDB`. Entrada de Notas leva apenas a referência da nota. O formulário consulta o emitente na API autorizada. Orçamentos usa um indicador de navegação para abrir a confirmação a partir do histórico persistido.
 
 O cliente continua enviando mudanças à origem. Esta rodada usa a fotografia completa de `cliente/design` em `519979d`: inclui todos os commits anteriores, os 27 commits entre `d9c48cb..519979d`, as rotas ainda ausentes e as diferenças funcionais das rotas já existentes na `main2`. Commits posteriores a `519979d` formam um novo delta e exigem nova conferência. Não remover nem atualizar o repositório da origem durante esta execução.
 

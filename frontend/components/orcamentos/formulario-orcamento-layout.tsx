@@ -71,7 +71,6 @@ import { usePermissao } from '@/hooks/use-permissao'
 
 const LIMITE_MENSAGEM = 1000
 const LIMITE_CLIENTES = 80
-const CHAVE_MODAL_FINALIZADO = 'erp.orcamento.finalizado'
 const MENSAGEM_CLIENTE_SEM_CADASTRO =
   'Venda só para cliente cadastrado: escolha o cliente em “Buscar cliente”.'
 
@@ -293,17 +292,15 @@ export function FormularioOrcamentoLayout({ orcamentoId, iniciais }: Props) {
   }, [orcamentoId, iniciais, perfil?.usuario])
 
   useEffect(() => {
-    if (!orcamentoId || typeof window === 'undefined') return
-    try {
-      const pendente = sessionStorage.getItem(CHAVE_MODAL_FINALIZADO)
-      if (pendente === orcamentoId) {
-        sessionStorage.removeItem(CHAVE_MODAL_FINALIZADO)
-        setModalFinalizadoAberto(true)
-      }
-    } catch {
-      /* storage bloqueado */
+    if (!orcamentoId || !iniciais) return
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('confirmacao') !== '1') return
+    url.searchParams.delete('confirmacao')
+    window.history.replaceState(null, '', url)
+    if (iniciais.orcamento.historico.some((evento) => ['FINALIZAR', 'CONVERTER'].includes(evento.acao))) {
+      setModalFinalizadoAberto(true)
     }
-  }, [orcamentoId])
+  }, [orcamentoId, iniciais])
 
   useEffect(() => {
     if (modoCliente !== 'buscar' || clientesConsultados) return
@@ -642,12 +639,7 @@ export function FormularioOrcamentoLayout({ orcamentoId, iniciais }: Props) {
       setAviso('')
       setAvisoErro(false)
       if (!orcamentoId) {
-        try {
-          sessionStorage.setItem(CHAVE_MODAL_FINALIZADO, gravado.id)
-        } catch {
-          /* storage bloqueado */
-        }
-        roteador.replace(`/orcamentos/${gravado.id}`)
+        roteador.replace(`/orcamentos/${gravado.id}?confirmacao=1`)
         return
       }
       setModalFinalizadoAberto(true)

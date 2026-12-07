@@ -14,8 +14,7 @@ import { Label } from '@/components/ui/label'
 import { SelectPadrao } from '@/components/ui/select-padrao'
 import { extrairMensagemApi } from '@/lib/extrair-mensagem-api'
 import {
-  gravarDeepLinkFornecedor,
-  RETORNO_RECORRENCIA_FINANCEIRA,
+  CAMINHO_NOVO_FORNECEDOR_DA_RECORRENCIA,
 } from '@/lib/fornecedor-deep-link'
 import { usePermissao } from '@/hooks/use-permissao'
 import type { RecorrenciaFinanceiraLista } from './tipos-recorrencia'
@@ -110,11 +109,7 @@ export function ModalRecorrenciaFinanceira({
   }, [aberto, modoEdicao, registro])
 
   function irCadastrarFornecedor() {
-    gravarDeepLinkFornecedor({
-      documento: '',
-      retorno: RETORNO_RECORRENCIA_FINANCEIRA,
-    })
-    router.push('/fornecedores')
+    router.push(CAMINHO_NOVO_FORNECEDOR_DA_RECORRENCIA)
   }
 
   async function salvar(e: FormEvent) {

@@ -2,6 +2,8 @@
 
 Atualizado em 07/12/2026.
 
+- O cadastro de fornecedor por nota consulta o emitente da empresa na API. A confirmação de orçamento foi desvinculada do armazenamento de sessão. O verificador de persistência bloqueia as duas gravações antigas.
+
 - Em 07/12/2026, todas as 133 migrations foram aplicadas desde o início num esquema vazio dentro de `erp_main2_test`. As migrations 132 e 133 foram aplicadas também nas duas bases locais da main2. As contagens comparadas antes e depois permaneceram iguais.
 
 - MIG-008H: Salários e Contracheques guardam referências por cargo e vigência, rascunhos com lançamentos conferidos, liberação auditada e consulta pelo funcionário vinculado. Cálculo automático e regras trabalhistas avançadas da origem seguem pendentes.
