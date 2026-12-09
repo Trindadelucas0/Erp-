@@ -30,6 +30,8 @@ export const esquemaGravarParametrizacaoCustos = z.object({
     if (valor === '' || valor === undefined || valor === null) return null
     return valor
   }, z.string().trim().max(200, 'Chave Pix muito longa').nullable()),
+  horasEsperaPagamento: z.coerce.number().int().min(0).max(720).default(0),
+  diasEsperaPagamento: z.coerce.number().int().min(0).max(30).optional(),
 })
 
 export type DadosParametrizacaoCustos = z.infer<typeof esquemaGravarParametrizacaoCustos>

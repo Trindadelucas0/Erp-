@@ -140,12 +140,13 @@ export async function rotasDeVendasCaixa(aplicacao: FastifyInstance): Promise<vo
   const identidade = (req: FastifyRequest) => ({ companyId: companyIdDaSessao(req), usuarioId: usuarioIdDaSessao(req) })
   aplicacao.get('/caixa', operarCaixa, async (req, reply) =>
     reply.header('Cache-Control', 'private, no-store').send(await consultarCaixa(identidade(req))))
-  aplicacao.post('/caixa/turnos', operarCaixa, (req) => {
+  const operarTurno = { preHandler: [...auth, middlewareDeAutorizacao('vendas:approve')], bodyLimit: 2048 }
+  aplicacao.post('/caixa/turnos', operarTurno, (req) => {
     const dados = abrirTurnoSchema.safeParse(req.body)
     if (!dados.success) throw new ErroDaAplicacao('Confira a carteira e o valor de abertura.', 400)
     return abrirTurno(identidade(req), dados.data)
   })
-  aplicacao.post('/caixa/turnos/:id/fechar', operarCaixa, (req) => {
+  aplicacao.post('/caixa/turnos/:id/fechar', operarTurno, (req) => {
     const id = z.object({ id: z.string().uuid() }).safeParse(req.params)
     const dados = fecharTurnoSchema.safeParse(req.body)
     if (!id.success || !dados.success) throw new ErroDaAplicacao('Confira o turno e o valor contado.', 400)

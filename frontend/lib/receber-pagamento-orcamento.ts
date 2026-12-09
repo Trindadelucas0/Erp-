@@ -52,6 +52,15 @@ export function rotuloCondicaoPagamento(valor: string) {
   return OPCOES_CONDICAO_PAGAMENTO.find((item) => item.value === valor)?.label ?? valor
 }
 
+export function tituloParcelasDoPedido(pedido: { condicaoPagamento?: string | null; parametroBoletoNome?: string | null; formaPaga?: string | null }) {
+  const paga = pedido.formaPaga ?? ''
+  if (paga === 'boleto') return 'Parcelas do boleto'
+  if (paga === 'cartao_credito' || paga === 'cartao_debito') return 'Parcelas do cartão (a receber da adquirente)'
+  if (paga.includes('+')) return 'Parcelas do pagamento'
+  if (paga) return 'Parcelas recebidas no caixa'
+  return pedido.condicaoPagamento === 'boleto' || pedido.parametroBoletoNome ? 'Parcelas do boleto' : 'Parcelas a receber'
+}
+
 export function formaPadraoDoOrcamento(condicao: string): FormaPagamentoUi {
   void condicao
   return 'pix'

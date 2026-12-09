@@ -47,6 +47,11 @@ const regraFolha = z.object({ vigencia: competencia, divisorHoras: z.number().in
   baseInsalubridade: valorOuZero,
 }).strict()
 const periodo = z.object({ competencia }).strict()
+const premiacao = z.object({ nome: z.string().trim().min(2).max(80), tipo: z.enum(['assiduidade','meta_vendas','meta_separacao']),
+  cargoIds: z.array(id).min(1).max(100), valor, ativo: z.boolean(), assiduidadeMinima: z.coerce.number().min(1).max(100).nullable().optional(),
+  pontualidadeMinima: z.coerce.number().min(1).max(100).nullable().optional(), baseMetaVendas: z.enum(['vendedor','empresa']).nullable().optional(),
+  atingimentoMinimo: z.coerce.number().min(1).max(200).nullable().optional(), indicadorSeparacao: z.string().max(40).nullable().optional(),
+  metaSeparacao: z.coerce.number().positive().nullable().optional(), }).strict()
 const comLinhas = { linhas: { orderBy: { ordem: 'asc' as const } } }
 
 function validar<S extends z.ZodTypeAny>(schema: S, payload: unknown): z.output<S> {
@@ -121,6 +126,25 @@ export async function rotasFolhaRh(app: FastifyInstance) {
       db.regraFolhaRh.findMany({ where: { companyId }, orderBy: { vigencia: 'desc' } }),
     ])
     return { cargos, salarios, regras }
+  })
+  app.get('/premiacoes', acesso('salarios-rh:view'), async req => ({ regras: await db.regraPremiacaoRh.findMany({ where: { companyId: empresa(req) }, include: { cargos: true }, orderBy: { nome: 'asc' } }) }))
+  app.post('/premiacoes', { ...acesso('salarios-rh:edit'), bodyLimit: 4096 }, async (req, reply) => {
+    const companyId = empresa(req), dados = validar(premiacao, req.body), { cargoIds, ...regra } = dados
+    const cargos = await db.cargo.count({ where: { companyId, id: { in: cargoIds } } })
+    if (cargos !== new Set(cargoIds).size) throw new ErroDaAplicacao('Cargo não encontrado nesta empresa.', 404)
+    return reply.status(201).send(await db.regraPremiacaoRh.create({ data: { companyId, ...regra, cargos: { create: [...new Set(cargoIds)].map(cargoId => ({ companyId, cargoId })) } }, include: { cargos: true } }))
+  })
+  app.put('/premiacoes/:id', { ...acesso('salarios-rh:edit'), bodyLimit: 4096 }, async req => {
+    const companyId = empresa(req), chave = validar(z.object({ id }), req.params).id, dados = validar(premiacao, req.body), { cargoIds, ...regra } = dados
+    const atual = await db.regraPremiacaoRh.findFirst({ where: { id: chave, companyId } })
+    if (!atual) throw new ErroDaAplicacao('Premiação não encontrada.', 404)
+    return db.regraPremiacaoRh.update({ where: { id: chave }, data: { ...regra, cargos: { deleteMany: {}, create: [...new Set(cargoIds)].map(cargoId => ({ companyId, cargoId })) } }, include: { cargos: true } })
+  })
+  app.delete('/premiacoes/:id', acesso('salarios-rh:edit'), async req => {
+    const companyId = empresa(req), chave = validar(z.object({ id }), req.params).id
+    const removida = await db.regraPremiacaoRh.deleteMany({ where: { id: chave, companyId } })
+    if (!removida.count) throw new ErroDaAplicacao('Premiação não encontrada.', 404)
+    return { ok: true }
   })
   app.put('/salarios/regra-folha', { ...acesso('salarios-rh:edit'), bodyLimit: 2048 }, (req) => {
     const companyId = empresa(req)

@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.50.13 — Contracheques
-**Última atualização:** 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução)
+**Versão do sistema:** 1.51.0 — Vida do cliente
+**Última atualização:** 09/12/2026 (Vendas → Vida do cliente, Compras → Vida do fornecedor, condições de pagamento, TEF local, agentes e premiações)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.0 — Vida do cliente (09/12/2026).** Vendas ganha Vida do cliente e Compras ganha Vida do fornecedor. Configurações passa a gravar condições de pagamento, TEF só no computador local, agentes de consulta e a distribuição de trabalho da logística. Salários aceita premiações por cargo. A espera por pagamento em Configurações → Vendas é em horas. Contas a receber mostra a data civil do vencimento. O pedido mostra o título das parcelas conforme a forma recebida no caixa. Boleto bancário continua fora desta versão.
 - **1.50.13 — Contracheques (07/12/2026).** A atualização do banco registra as permissões de Pessoas para atribuição aos perfis de Cargos, Jornadas, Funcionários e Feriados.
 - **1.50.12 — Contracheques (07/12/2026).** Folha mensal calcula admissão em mês parcial, adicionais de risco, faltas, horas extras e férias conferidas. Rescisão tem rascunho separado. A rolagem horizontal de Usuários, Configurações, Guardar mercadorias e Feriados fica dentro das tabelas.
 - **1.50.11 — Contracheques (07/12/2026).** Devolução de compra paga com crédito recompõe a parte proporcional no saldo do cliente e encaminha o restante ao reembolso.
@@ -400,6 +401,14 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+- Em **Vendas → Vida do cliente** ou **Compras → Vida do fornecedor**, digite nome, CPF ou CNPJ e clique na pessoa. A tela mostra o total movimentado, o financeiro em aberto e a linha do tempo da empresa ativa.
+- Em **Configurações → Financeiro → Condições de pagamento**, cadastre o nome, a forma e os custos. O Caixa usa essas condições ao receber. Boleto continua só como rótulo; a emissão bancária não entra nesta versão.
+- Em **Configurações → Integrações → TEF**, informe somente um endereço local (`127.0.0.1` ou `localhost`). A maquininha não é acionada pelo ERP nesta versão.
+- Em **Configurações → Integrações → Agentes MCP**, escolha um Papel da empresa, grave o agente e gere a chave uma vez. Agente somente consulta não grava.
+- Em **Configurações → Logística → Distribuição de trabalho**, cadastre a função e o prazo da interrupção crítica.
+- Em **Pessoas → Salários**, no quadro **Premiações**, escolha o critério, o cargo e o valor. O prêmio entra no rascunho do contracheque sem INSS/FGTS e com IRRF.
+- Em **Configurações → Vendas**, o campo **Espera por pagamento (horas)** guarda horas. Um valor antigo em dias é convertido ao salvar.
+
 - Para receber lotes no coletor, marque **Agrupar pedidos pequenos na convocação** antes de clicar **Receber convocação**. Confira todos os pedidos da oferta antes de aceitar.
 
 - Em **Pessoas → Contracheques**, selecione o funcionário e o mês encerrado. Informe **Data de pagamento**, **Dependentes para IRRF** e **Remuneração variável conferida**. Clique **Gerar rascunho**, confira os valores e libere somente após a revisão.
@@ -477,8 +486,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.50.13 — Contracheques |
-| Última atualização | 07/12/2026 (Vendas → Devoluções de venda e Logística → Confirmar devolução) |
+| Versão do sistema  | 1.51.0 — Vida do cliente |
+| Última atualização | 09/12/2026 (Vendas → Vida do cliente, Compras → Vida do fornecedor, condições de pagamento, TEF local, agentes e premiações) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -779,8 +788,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.50.12 | Contracheques | Regras da folha por vigência, cálculo mensal com casos especiais e geração de rascunho de rescisão. | `/pessoas/salarios`, `/pessoas/contra-cheques` |
 
 | 1.50.13 | Contracheques | Permissões de Pessoas registradas pela atualização do banco. | `/pessoas/cargos`, `/pessoas/jornadas`, `/funcionarios`, `/pessoas/feriados` |
+| 1.51.0 | Vida do cliente | Histórico de cliente e fornecedor, condições de pagamento, TEF local, agentes, distribuição logística e premiações. | `/vida-cliente`, `/vida-fornecedor`, `/configuracoes`, `/pessoas/salarios` |
 
-**Versão vigente:** 1.50.13 — Contracheques.
+**Versão vigente:** 1.51.0 — Vida do cliente.
 
 ### Endereços em desenvolvimento local
 
@@ -2505,6 +2515,8 @@ Sem as etapas 1–4, o pedido pode falhar ou ficar incompleto (código/unidade v
 | Pedidos de venda (lista)                | `/pedidos-venda` (menu **Vendas**)                                                                   | `frontend/app/pedidos-venda/page.tsx`                                                                                   |
 | Pedido de venda (ficha)                 | `/pedidos-venda/[id]`                                                                                | `frontend/app/pedidos-venda/[id]/page.tsx`                                                                              |
 | Receber pagamento                       | `/receber-pagamento` (menu **Vendas**); totem `/receber-pagamento/totem`; dinheiro `/receber-pagamento/novo` | `frontend/lib/receber-pagamento-desenvolvimento.ts`, `frontend/components/receber-pagamento/formulario-venda-caixa.tsx`, `frontend/app/receber-pagamento/page.tsx`, `frontend/app/receber-pagamento/novo/page.tsx`, `frontend/app/receber-pagamento/totem/page.tsx`, `src/modulos/vendas-caixa/` |
+| Vida do cliente                         | `/vida-cliente` (menu **Vendas**)                                                                    | `frontend/app/vida-cliente/page.tsx` + `frontend/components/vida/tela-vida.tsx`; API `src/modulos/vida/rotas-vida.ts` |
+| Vida do fornecedor                      | `/vida-fornecedor` (menu **Compras**)                                                                | `frontend/app/vida-fornecedor/page.tsx` + `frontend/components/vida/tela-vida.tsx`; API `src/modulos/vida/rotas-vida.ts` |
 | Pedidos de compra (lista)               | `/pedidos-compra`                                                                                    | `frontend/app/pedidos-compra/page.tsx`                                                                                  |
 | Pedido novo / edição                    | `/pedidos-compra/novo`, `/pedidos-compra/[id]`                                                       | páginas + `frontend/components/pedidos-compra/formulario-pedido-compra.tsx`                                             |
 | Entrada de Notas                        | `/entrada-notas`                                                                                     | `frontend/app/entrada-notas/page.tsx`                                                                                   |
@@ -2542,11 +2554,22 @@ Sem as etapas 1–4, o pedido pode falhar ou ficar incompleto (código/unidade v
 | Portal do fornecedor — pedido (público) | `/portal-fornecedor/pedido`                                                                          | `frontend/app/portal-fornecedor/pedido/page.tsx`                                                                        |
 
 
-O menu aberto pelo hambúrguer do cabeçalho lista só as páginas liberadas (`paginasPermitidas`), agrupadas em acordeão: **Cadastros** (Clientes, **Aprovação de clientes**, Fornecedores, Transportadoras, Produtos, Empresas), **Vendas** (Orçamentos, Pedidos de venda, Receber pagamento), **Compras** (Pedidos de Compra, Entrada de Notas, Auditoria de entradas), **Logística** (Contagens de entrada, Kardex/Estoque, Endereços WMS, Requisições, Guardar mercadorias, Separação de pedidos) e **Financeiro**. **Pendências**, **Configurações** e **Auditoria** ficam avulsas. **Sem** itens separados de Usuários, Papéis, CFOP, Planos financeiros, Assinatura Digital, Focus NFe, Unidades de medida ou **Estrutura WMS** — esses parâmetros ficam em **Configurações**. Usuários e Papéis (só admin) abrem em **Configurações → Geral**. Em **Configurações → Geral → Papéis**, o bloco **Telas e abas** define menu e recorte de abas; a grade Ver/Criar/Editar/Excluir controla ações. Menu vem de `RolePageAccess` (não mais `modulo:view` nem vínculo de páginas no usuário). Após deploy 1.27.2, rodar `npm run db:backfill-role-telas` uma vez. Rotas antigas (`/users`, `/papeis`, `/cfops`, `/planos-financeiros`, `/estrutura-wms`, `/configuracoes/focus-nfe`, `/configuracoes/assinatura`) redirecionam para a aba correspondente. O portal do fornecedor é público (fora do menu do ERP) — ver seção 6.19.
+O menu aberto pelo hambúrguer do cabeçalho lista só as páginas liberadas (`paginasPermitidas`), agrupadas em acordeão: **Cadastros** (Clientes, **Aprovação de clientes**, Fornecedores, Transportadoras, Produtos, Empresas), **Vendas** (Orçamentos, Pedidos de venda, Receber pagamento, Vida do cliente), **Compras** (Pedidos de Compra, Entrada de Notas, Auditoria de entradas, Vida do fornecedor), **Logística** (Contagens de entrada, Kardex/Estoque, Endereços WMS, Requisições, Guardar mercadorias, Separação de pedidos) e **Financeiro**. **Pendências**, **Configurações** e **Auditoria** ficam avulsas. **Sem** itens separados de Usuários, Papéis, CFOP, Planos financeiros, Assinatura Digital, Focus NFe, Unidades de medida ou **Estrutura WMS** — esses parâmetros ficam em **Configurações**. Usuários e Papéis (só admin) abrem em **Configurações → Geral**. Em **Configurações → Geral → Papéis**, o bloco **Telas e abas** define menu e recorte de abas; a grade Ver/Criar/Editar/Excluir controla ações. Menu vem de `RolePageAccess` (não mais `modulo:view` nem vínculo de páginas no usuário). Após deploy 1.27.2, rodar `npm run db:backfill-role-telas` uma vez. Rotas antigas (`/users`, `/papeis`, `/cfops`, `/planos-financeiros`, `/estrutura-wms`, `/configuracoes/focus-nfe`, `/configuracoes/assinatura`) redirecionam para a aba correspondente. O portal do fornecedor é público (fora do menu do ERP) — ver seção 6.19.
 
 ---
 
 ## 6. Mapa tela → aba → campo
+
+### 6.0 Vida do cliente e do fornecedor — `/vida-cliente` e `/vida-fornecedor`
+
+**Objetivo:** consultar, na empresa ativa, o histórico comercial e financeiro de um cliente ou fornecedor.
+
+| Aba / seção | Campo | O que é | Obrigatório | Quem preenche | De onde vem | Para onde conecta | Como funciona | Regra / bloqueio | Onde olhar no código |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Localizar | Nome, CPF ou CNPJ | Busca da pessoa | Não | Operador | Cadastro da empresa | Histórico | Várias palavras em nome ou documento | Só a empresa ativa | `frontend/components/vida/tela-vida.tsx`, `src/modulos/vida/rotas-vida.ts` |
+| Histórico | Movimentado, Financeiro em aberto, Movimentos | Resumo e linha do tempo | — | Sistema | Pedidos, notas e títulos | Financeiro da pessoa | Abre ao clicar na pessoa | Sem pessoa selecionada, mostra o aviso | mesmo arquivo |
+
+Condições de pagamento ficam em **Configurações → Financeiro → Condições de pagamento** (`painel-condicoes-pagamento.tsx`, `src/modulos/condicoes-pagamento/rotas-condicoes-pagamento.ts`). TEF e Agentes MCP ficam em **Configurações → Integrações**. Distribuição de trabalho fica em **Configurações → Logística**. Premiações ficam em **Pessoas → Salários**.
 
 ### 6.1 Login — `/login`
 

@@ -1,6 +1,8 @@
 # Status atual da migração
 
-Atualizado em 07/12/2026.
+Atualizado em 09/12/2026.
+
+- MIG-040 integrada na `main2` em 09/12/2026. O delta `519979d..4cc8780` entrou no código: Vida do cliente, Vida do fornecedor, condições de pagamento, TEF local, agentes MCP, distribuição logística, premiações, espera de pagamento em horas, data civil em Contas a receber e título da parcela no pedido. A interrupção crítica passa a ser limpa ao atender. As migrations `20261207190000_permissoes_pessoas` e `20261209100000_delta_cliente_design_4cc8780` foram aplicadas no PostgreSQL local em `erp_main2` e `erp_main2_vps_20261204`. `erp_main2_test` já estava em dia. O banco original `erp`, a branch `main` e a produção não foram alterados. Boleto bancário continua fora. TypeScript e a checagem sem JSON passaram antes do merge. A suíte completa de testes e a build de produção não rodaram nesta entrega.
 
 - Integração bancária de boletos adiada a pedido do usuário. O Caixa permanece com os meios operacionais já disponíveis.
 - Contracheques gera rascunho mensal regular e especial com as regras vigentes e as informações complementares do RH. O desligamento tem geração separada de rescisão. Férias com abono, conflito de ponto durante férias e adicionais de risco simultâneos exigem lançamento conferido.

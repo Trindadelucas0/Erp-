@@ -62,6 +62,11 @@ import { rotasCargos } from '../../modulos/cargos/rotas-cargos.js'
 import { rotasFuncionarios } from '../../modulos/funcionarios/rotas-funcionarios.js'
 import { rotasDesempenho } from '../../modulos/desempenho/rotas-desempenho.js'
 import { rotasFeriados } from '../../modulos/feriados/rotas-feriados.js'
+import { rotasAgentesMcp } from '../../modulos/agentes-mcp/rotas-agentes-mcp.js'
+import { rotasCondicoesPagamento } from '../../modulos/condicoes-pagamento/rotas-condicoes-pagamento.js'
+import { rotasConfiguracaoTef } from '../../modulos/configuracoes/rotas-configuracao-tef.js'
+import { rotasVida } from '../../modulos/vida/rotas-vida.js'
+import { rotasFuncoesLogistica, rotasRegrasConvocacao } from '../../modulos/logistica/rotas-configuracao-logistica.js'
 
 /**
  * Conecta cada módulo às suas rotas HTTP.
@@ -102,6 +107,30 @@ export async function registrarRotas(aplicacao: FastifyInstance): Promise<void> 
   await aplicacao.register(rotasFuncionarios, { prefix: '/funcionarios' })
   await aplicacao.register(rotasDesempenho, { prefix: '/desempenho-lancamentos' })
   await aplicacao.register(rotasFeriados, { prefix: '/feriados' })
+  await aplicacao.register(rotasAgentesMcp, { prefix: '/agente-claude' })
+  await aplicacao.register(rotasCondicoesPagamento, { prefix: '/condicoes-pagamento' })
+  await aplicacao.register(rotasConfiguracaoTef, { prefix: '/configuracoes/tef' })
+  await aplicacao.register((app) => rotasVida(app, { papel: 'cliente' }), { prefix: '/vida-cliente' })
+  await aplicacao.register((app) => rotasVida(app, { papel: 'fornecedor' }), { prefix: '/vida-fornecedor' })
+  await aplicacao.register(rotasFuncoesLogistica, { prefix: '/funcoes-logistica' })
+  await aplicacao.register(rotasRegrasConvocacao, { prefix: '/regras-convocacao' })
+  await aplicacao.register(async (mcp) => {
+    mcp.post('/', async (req, reply) => {
+      const resposta = await (aplicacao.inject as any)({
+        method: 'POST',
+        url: '/agente-claude/mcp-http',
+        headers: {
+          ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}),
+          ...(req.headers['x-api-key'] ? { 'x-api-key': req.headers['x-api-key'] } : {}),
+          'content-type': 'application/json',
+        },
+        payload: JSON.stringify(req.body ?? {}),
+      }) as { statusCode: number; headers: Record<string, string>; json: () => unknown }
+      const tipoConteudo = resposta.headers['content-type']
+      if (tipoConteudo) reply.header('content-type', tipoConteudo)
+      return reply.status(resposta.statusCode).send(resposta.json())
+    })
+  }, { prefix: '/mcp' })
   await aplicacao.register(rotasSugestaoCompras, { prefix: '/sugestao-compras' })
   await aplicacao.register(rotasDePendencias, { prefix: '/pendencias' })
   await aplicacao.register(rotasDeEnderecosWms, { prefix: '/enderecos-wms' })

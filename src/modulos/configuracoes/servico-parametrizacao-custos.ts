@@ -32,6 +32,7 @@ function paraResposta(
     validadeOrcamentoDias?: number
     permitirClienteSemCadastro?: boolean
     chavePix?: string | null
+    horasEsperaPagamento?: number
   } | null
 ) {
   const campos = {
@@ -51,6 +52,7 @@ function paraResposta(
     validadeOrcamentoDias: registro?.validadeOrcamentoDias ?? 14,
     permitirClienteSemCadastro: registro?.permitirClienteSemCadastro ?? true,
     chavePix: registro?.chavePix?.trim() || null,
+    horasEsperaPagamento: registro?.horasEsperaPagamento ?? 0,
     totalVenda: somarTotalVenda(campos),
   }
 }

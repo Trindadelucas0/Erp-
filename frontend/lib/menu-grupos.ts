@@ -52,12 +52,12 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
   {
     id: 'vendas',
     rotulo: 'Vendas',
-    chaves: ['orcamentos', 'pedidos-venda', 'receber-pagamento', 'devolucoes-venda'],
+    chaves: ['orcamentos', 'pedidos-venda', 'receber-pagamento', 'devolucoes-venda', 'vida-cliente'],
   },
   {
     id: 'compras',
     rotulo: 'Compras',
-    chaves: ['pedidos-compra', 'sugestao-compras', 'entrada-notas', 'auditoria-entradas'],
+    chaves: ['pedidos-compra', 'sugestao-compras', 'entrada-notas', 'auditoria-entradas', 'vida-fornecedor'],
   },
   {
     id: 'logistica',
@@ -123,11 +123,13 @@ const ICONES_POR_CHAVE: Record<string, LucideIcon> = {
   orcamentos: FileText,
   'pedidos-venda': ShoppingCart,
   'receber-pagamento': HandCoins,
+  'vida-cliente': UserCheck,
   'pedidos-compra': ShoppingCart,
   'sugestao-compras': ShoppingCart,
   'entrada-notas': FileInput,
   contagens: ClipboardCheck,
   'auditoria-entradas': SearchCheck,
+  'vida-fornecedor': Factory,
   estoque: Warehouse,
   'relatorio-estoque': FileText,
   'relatorio-dre': FileText,

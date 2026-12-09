@@ -16,6 +16,8 @@ const TITULOS_POR_ROTA: Record<string, string> = {
   '/papeis': 'Gerenciar papéis',
   '/auditoria': 'Auditoria',
   '/auditoria-entradas': 'Auditoria de entradas',
+  '/vida-cliente': 'Vida do cliente',
+  '/vida-fornecedor': 'Vida do fornecedor',
   '/configuracoes': 'Configurações',
   '/clientes': 'Clientes',
   '/clientes/aprovacao': 'Aprovação de clientes',
