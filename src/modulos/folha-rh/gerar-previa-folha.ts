@@ -3,6 +3,7 @@ import { clientePrisma as db } from '../../compartilhado/banco-dados/cliente-pri
 import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
 import { espelhoPonto } from '../ponto/ponto.js'
 import { calcularComissaoVendas } from '../relatorios-vendas/relatorios-vendas.js'
+import { calcularPremiacoesRh } from './premiacoes-rh.js'
 
 const zero = new Prisma.Decimal(0)
 const dataUtc = (s: string) => new Date(s + 'T00:00:00Z')
@@ -67,7 +68,7 @@ export async function gerarPreviaFolha(companyId: string, entrada: {
   if (vinculo.dataAdmissao > fim || (vinculo.dataDesligamento && vinculo.dataDesligamento <= fim)) {
     throw indisponivel('Confira o vínculo nesta competência. Em mês de desligamento, use Gerar rascunho de rescisão.')
   }
-  const [salario, ferias, ponto, transporte, comissoes, regra] = await Promise.all([
+  const [salario, ferias, ponto, transporte, comissoes, regra, premiacoes] = await Promise.all([
     db.salarioCargoRh.findFirst({ where: { companyId, cargoId: vinculo.cargoId, vigencia: { lte: competencia } },
       orderBy: { vigencia: 'desc' },
     }),
@@ -80,6 +81,7 @@ export async function gerarPreviaFolha(companyId: string, entrada: {
     }),
     vinculo.acesso ? calcularComissaoVendas(companyId, competencia) : null,
     db.regraFolhaRh.findFirst({ where: { companyId, vigencia: { lte: competencia } }, orderBy: { vigencia: 'desc' } }),
+    calcularPremiacoesRh(companyId, funcionarioId, vinculo.cargoId, competencia),
   ])
   if (!salario) throw indisponivel('Cadastre o salário de referência do cargo para esta competência.')
   if (!ponto.jornada || ponto.dias.some((d) => d.incompleto)) throw indisponivel('Configure a jornada e ajuste as marcações de ponto incompletas.')
@@ -131,7 +133,7 @@ export async function gerarPreviaFolha(companyId: string, entrada: {
   const inssApurado = inss2026(baseMensal.plus(valorFerias).plus(terco))
   if (confirmado && confirmado.inssFeriasRetido.gt(inssApurado)) throw indisponivel('O INSS de férias informado excede a contribuição apurada.')
   const inss = inssApurado.minus(confirmado?.inssFeriasRetido ?? zero)
-  const irrf = irrf2026(baseMensal, inssBaseMensal, dependentes)
+  const irrf = irrf2026(baseMensal.plus(premiacoes.valor), inssBaseMensal, dependentes)
   const diasPresenciais = diasPonto.filter((d) => d.trabalhado > 0).length
   const custoVt = transporte?.opta ? transporte.trechos.reduce((soma, t) =>
     soma.plus(t.tarifaGravada.mul(t.repeticoes).mul(diasPresenciais)), zero) : zero
@@ -143,6 +145,7 @@ export async function gerarPreviaFolha(companyId: string, entrada: {
     { tipo: 'provento', descricao: 'Horas extras em dia útil', valor: extras },
     { tipo: 'provento', descricao: 'Horas extras em descanso e feriado', valor: extrasDescanso },
     { tipo: 'provento', descricao: 'Reflexos conferidos da remuneração variável', valor: reflexos },
+    { tipo: 'provento', descricao: 'Premiações do mês', valor: premiacoes.valor },
     { tipo: 'provento', descricao: 'Férias gozadas na competência', valor: valorFerias },
     { tipo: 'provento', descricao: 'Terço de férias', valor: terco },
     { tipo: 'desconto', descricao: 'Faltas e atrasos conferidos', valor: faltas },
@@ -158,6 +161,7 @@ export async function gerarPreviaFolha(companyId: string, entrada: {
     referencia: { competencia, pagamentoEm, dependentes, vigenciaSalario: salario.vigencia, vigenciaRegra: regra?.vigencia ?? null,
       diasPresenciais, diasSalario, ferias: ferias.map((f) => f.id), minutosExtras, minutosDescanso,
       minutosFalta: confirmado?.minutosFalta ?? 0, baseFerias: confirmado?.baseFerias.toString() ?? '0',
-      baseMensal: baseMensal.toString(), inssApurado: inssApurado.toString(), tabela: '2026' },
+      baseMensal: baseMensal.toString(), premiacoes: premiacoes.regras, avisosPremiacao: premiacoes.avisos,
+      inssApurado: inssApurado.toString(), tabela: '2026' },
   }
 }

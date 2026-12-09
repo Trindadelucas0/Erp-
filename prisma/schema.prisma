@@ -11,6 +11,15 @@ datasource db {
 }
 
 model Company {
+  condicoesPagamentoVenda     CondicaoPagamentoVenda[]
+  configuracaoTef             ConfiguracaoTef?
+  regrasPremiacaoRh           RegraPremiacaoRh[]
+  funcoesLogistica            FuncaoLogistica[]
+  configuracaoConvocacao      ConfiguracaoConvocacaoLogistica?
+  disponibilidadesLogistica   DisponibilidadeLogistica[]
+  configuracaoOperacaoWms     ConfiguracaoOperacaoWms?
+  ajustesInventarioWms        AjusteInventarioWms[]
+  agentesMcp                  AgenteMcp[]
   regrasFolhaRh RegraFolhaRh[]
   lotesSeparacao LoteSeparacaoVenda[]
   turnosCaixa TurnoCaixa[]
@@ -1110,6 +1119,7 @@ model FornecedorCfopEntrada {
 }
 
 model User {
+  agenteMcp                    AgenteMcp?
   id                          String                      @id @default(uuid())
   name                        String
   email                       String                      @unique
@@ -1170,6 +1180,7 @@ model Role {
   users       UserRole[]
   paginas     RolePageAccess[]
   abas        RoleTabAccess[]
+  agentesMcp  AgenteMcp[]
 }
 
 model RolePageAccess {
@@ -2108,6 +2119,10 @@ model ParametrizacaoCustoVenda {
   permitirClienteSemCadastro  Boolean  @default(true)
   /// Chave Pix exibida no totem ao receber por Pix (Configurações → Vendas).
   chavePix                     String?
+  travarFormaMaisCara          Boolean  @default(true)
+  travarCreditoDeFormaMaisCara Boolean  @default(true)
+  permitirVendaPessoaFisica    Boolean  @default(true)
+  horasEsperaPagamento         Int      @default(0)
   createdAt                    DateTime @default(now())
   updatedAt                    DateTime @updatedAt
 }
@@ -2133,6 +2148,8 @@ model Orcamento {
   email             String               @default("")
   contato           String               @default("")
   condicaoPagamento String               @default("")
+  condicaoPagamentoId String?
+  condicaoPagamentoCadastro CondicaoPagamentoVenda? @relation(fields: [companyId, condicaoPagamentoId], references: [companyId, id], onDelete: SetNull)
   parametroBoletoId  String?
   prazosBoleto       Int[]                @default([])
   parcelasCredito   Int?
@@ -2161,6 +2178,7 @@ model Orcamento {
 
   @@unique([companyId, numero])
   @@index([companyId, updatedAt])
+  @@index([companyId, condicaoPagamentoId])
 }
 
 model OrcamentoItem {
@@ -2245,6 +2263,8 @@ model DesempenhoLancamento {
 }
 
 model Cargo {
+  funcoesLogistica CargoFuncaoLogistica[]
+  regrasPremiacao  RegraPremiacaoCargo[]
   salarios             SalarioCargoRh[]
   admissoes            AdmissaoRh[]
   funcionarios    Funcionario[]
@@ -2266,6 +2286,178 @@ model Cargo {
   @@unique([companyId, id])
   @@unique([companyId, nome])
   @@index([companyId, ativo])
+}
+
+model CondicaoPagamentoVenda {
+  id                  String   @id @default(uuid())
+  companyId           String
+  company             Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  nome                String
+  forma               String   @db.VarChar(24)
+  prazos              Int[]    @default([])
+  parcelasMax         Int?
+  acrescimoParcelas   Decimal[] @default([]) @db.Decimal(8, 4)
+  ajustePercentual    Decimal  @default(0) @db.Decimal(8, 4)
+  custoPercentual     Decimal  @default(0) @db.Decimal(8, 4)
+  custoParcelas       Decimal[] @default([]) @db.Decimal(8, 4)
+  ativa               Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  orcamentos          Orcamento[]
+
+  @@unique([companyId, nome])
+  @@unique([companyId, id])
+  @@index([companyId, ativa])
+}
+
+model ConfiguracaoTef {
+  companyId             String   @id
+  company               Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  ativo                 Boolean  @default(false)
+  enderecoLocal         String   @default("http://127.0.0.1:9090")
+  permitirContingencia  Boolean  @default(false)
+  updatedAt             DateTime @updatedAt
+}
+
+model RegraPremiacaoRh {
+  id                    String   @id @default(uuid())
+  companyId             String
+  company               Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  nome                  String
+  tipo                  String   @db.VarChar(24)
+  valor                 Decimal  @db.Decimal(14, 2)
+  ativo                 Boolean  @default(true)
+  assiduidadeMinima     Decimal? @db.Decimal(6, 2)
+  pontualidadeMinima    Decimal? @db.Decimal(6, 2)
+  baseMetaVendas        String?  @db.VarChar(12)
+  atingimentoMinimo     Decimal? @db.Decimal(7, 2)
+  indicadorSeparacao    String?  @db.VarChar(40)
+  metaSeparacao         Decimal? @db.Decimal(14, 4)
+  cargos                RegraPremiacaoCargo[]
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@unique([companyId, nome])
+  @@unique([companyId, id])
+  @@index([companyId, ativo])
+}
+
+model RegraPremiacaoCargo {
+  companyId String
+  regraId   String
+  cargoId   String
+  regra     RegraPremiacaoRh @relation(fields: [companyId, regraId], references: [companyId, id], onDelete: Cascade)
+  cargo     Cargo             @relation(fields: [companyId, cargoId], references: [companyId, id], onDelete: Restrict)
+
+  @@id([companyId, regraId, cargoId])
+  @@index([companyId, cargoId])
+}
+
+model FuncaoLogistica {
+  id          String   @id @default(uuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  nome        String
+  descricao   String?
+  atividades  String[] @default([])
+  ativa       Boolean  @default(true)
+  fixa        Boolean  @default(false)
+  cargos      CargoFuncaoLogistica[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([companyId, nome])
+  @@unique([companyId, id])
+  @@index([companyId, ativa])
+}
+
+model CargoFuncaoLogistica {
+  companyId String
+  cargoId   String
+  funcaoId  String
+  ordem     Int @default(0)
+  cargo     Cargo            @relation(fields: [companyId, cargoId], references: [companyId, id], onDelete: Cascade)
+  funcao    FuncaoLogistica  @relation(fields: [companyId, funcaoId], references: [companyId, id], onDelete: Cascade)
+
+  @@id([companyId, cargoId, funcaoId])
+}
+
+model ConfiguracaoConvocacaoLogistica {
+  companyId             String   @id
+  company               Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  interrupcaoAtiva      Boolean  @default(true)
+  prazoInterrupcaoSeg   Int      @default(180)
+  atividades            Json     @default("{}")
+  prioridadeSeparacao   Json     @default("{}")
+  updatedAt             DateTime @updatedAt
+}
+
+model DisponibilidadeLogistica {
+  companyId     String
+  usuarioId     String
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  disponivel    Boolean  @default(false)
+  atividadeAtual String?
+  recursoAtualId String?
+  interrupcao   Json?
+  updatedAt     DateTime @updatedAt
+
+  @@id([companyId, usuarioId])
+  @@index([companyId, disponivel])
+}
+
+model ConfiguracaoOperacaoWms {
+  companyId    String   @id
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  serpentina   Boolean  @default(false)
+  diasA        Int      @default(30)
+  diasB        Int      @default(60)
+  diasC        Int      @default(90)
+  porVez       Int      @default(10)
+  updatedAt    DateTime @updatedAt
+}
+
+model AjusteInventarioWms {
+  id             String   @id @default(uuid())
+  companyId      String
+  company        Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  produtoId      String
+  enderecoId     String
+  quantidadeAntes Decimal @db.Decimal(15, 4)
+  quantidadeContada Decimal @db.Decimal(15, 4)
+  status         String   @default("pendente") @db.VarChar(16)
+  motivo         String?
+  decididoPor    String?
+  decididoEm     DateTime?
+  operacaoId     String
+  createdAt      DateTime @default(now())
+
+  @@unique([companyId, id])
+  @@unique([companyId, operacaoId])
+  @@index([companyId, status])
+}
+
+model AgenteMcp {
+  id              String   @id @default(uuid())
+  companyId       String
+  company         Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  roleId          String
+  role            Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nome            String
+  habilitado      Boolean  @default(false)
+  somenteConsulta Boolean  @default(true)
+  chaveHash       String?  @unique @db.VarChar(64)
+  chaveFinal      String?  @db.VarChar(4)
+  chaveCriadaEm   DateTime?
+  ultimoUsoEm     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([companyId, nome])
+  @@unique([companyId, id])
+  @@index([companyId, habilitado])
 }
 
 model SalarioCargoRh {
@@ -2905,12 +3097,15 @@ model PagamentoVendaCaixa {
   turnoId           String?
   turno             TurnoCaixa? @relation(fields: [companyId, turnoId], references: [companyId, id], onDelete: Restrict)
   contaReceberId    String
+  tefTransacaoId    String?
+  contingenciaTef   Boolean @default(false)
   contaReceber      ContaReceber @relation(fields: [companyId, contaReceberId], references: [companyId, id], onDelete: Restrict)
 
   @@unique([companyId, vendaId, ordem])
   @@unique([companyId, id])
   @@unique([companyId, contaReceberId])
   @@index([companyId, turnoId])
+  @@unique([companyId, tefTransacaoId])
 }
 
 model CreditoClienteUso {

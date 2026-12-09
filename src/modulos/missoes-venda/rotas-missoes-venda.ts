@@ -5,6 +5,8 @@ import { middlewareDeAutenticacao } from '../../infraestrutura/autenticacao/midd
 import { middlewareDeAutorizacao, middlewareDeAutorizacaoQualquer } from '../../infraestrutura/autenticacao/middleware-de-autorizacao.js'
 import { middlewareEmpresaAtiva } from '../../infraestrutura/autenticacao/middleware-empresa-ativa.js'
 import { repositorioDePermissoes } from '../permissoes/repositorio-permissoes.js'
+import { Prisma } from '@prisma/client'
+import { clientePrisma } from '../../compartilhado/banco-dados/cliente-prisma.js'
 import { assumirLote, buscarConvocacao, detalharMissao, esquemaAcaoMissao, esquemaLoteSeparacao, executarAcaoMissao, indicadoresMissoes, listarMissoes, responderConvocacao } from './missoes-venda.js'
 
 const numeroPagina = z.coerce.number().int().min(1).max(100_000).default(1)
@@ -26,6 +28,50 @@ export async function rotasMissoesVenda(app: FastifyInstance) {
   const podeSupervisionar = (req: FastifyRequest) =>
     repositorioDePermissoes.usuarioPossuiPermissao(req.idDoUsuario!, 'missoes:edit')
   const convocar = { preHandler: [...auth, middlewareDeAutorizacaoQualquer('missoes:view', 'missoes:edit')], bodyLimit: 1024 }
+  app.get('/minha', convocar, async (req, reply) => {
+    reply.header('Cache-Control', 'private, no-store')
+    const companyId = empresa(req)
+    const tarefa = await clientePrisma.requisicaoWms.findFirst({
+      where: { companyId, responsavelId: req.idDoUsuario!, status: { in: ['atribuida', 'em_execucao', 'pausada'] } },
+      orderBy: [{ prioridade: 'asc' }, { createdAt: 'asc' }],
+      include: { produto: { select: { nomeVenda: true, sku: true } }, origemEndereco: { select: { codigoCompleto: true } }, destinoEndereco: { select: { codigoCompleto: true } } },
+    })
+    const disponibilidade = await clientePrisma.disponibilidadeLogistica.findUnique({ where: { companyId_usuarioId: { companyId, usuarioId: req.idDoUsuario! } } })
+    return { tarefa, disponibilidade }
+  })
+  app.post('/disponibilidade', convocar, async (req) => {
+    const entrada = z.object({ disponivel: z.boolean(), atividadeAtual: z.string().trim().max(40).nullable().optional() }).strict().safeParse(req.body)
+    if (!entrada.success) throw new ErroDaAplicacao('Disponibilidade inválida.', 400)
+    const companyId = empresa(req)
+    const ativa = await clientePrisma.requisicaoWms.count({ where: { companyId, responsavelId: req.idDoUsuario!, status: { in: ['atribuida', 'em_execucao', 'pausada'] } } })
+    if (entrada.data.disponivel && ativa) throw new ErroDaAplicacao('Conclua ou pause corretamente a tarefa atual antes de ficar disponível.', 409)
+    return clientePrisma.disponibilidadeLogistica.upsert({
+      where: { companyId_usuarioId: { companyId, usuarioId: req.idDoUsuario! } },
+      create: { companyId, usuarioId: req.idDoUsuario!, ...entrada.data }, update: entrada.data,
+    })
+  })
+  app.post('/chamado', convocar, async (req) => {
+    const companyId = empresa(req); const usuarioId = req.idDoUsuario!
+    return clientePrisma.$transaction(async (tx) => {
+      const ativa = await tx.requisicaoWms.findFirst({ where: { companyId, responsavelId: usuarioId, status: { in: ['atribuida', 'em_execucao', 'pausada'] } } })
+      if (ativa) return { tarefa: ativa, reutilizada: true }
+      const [candidata] = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "RequisicaoWms" WHERE "companyId" = ${companyId}
+          AND status IN ('disponivel', 'pendente') AND "responsavelId" IS NULL
+        ORDER BY prioridade ASC, "createdAt" ASC FOR UPDATE SKIP LOCKED LIMIT 1
+      `
+      if (!candidata) return { tarefa: null }
+      const tarefa = await tx.requisicaoWms.update({ where: { id: candidata.id }, data: { responsavelId: usuarioId, status: 'atribuida' } })
+      await tx.disponibilidadeLogistica.upsert({ where: { companyId_usuarioId: { companyId, usuarioId } }, create: { companyId, usuarioId, disponivel: false, recursoAtualId: tarefa.id, atividadeAtual: tarefa.tipoOperacao }, update: { disponivel: false, recursoAtualId: tarefa.id, atividadeAtual: tarefa.tipoOperacao } })
+      return { tarefa, reutilizada: false }
+    }, { isolationLevel: 'Serializable' })
+  })
+  app.post('/interrupcao/atender', convocar, async (req) => {
+    const companyId = empresa(req); const usuarioId = req.idDoUsuario!
+    const disponibilidade = await clientePrisma.disponibilidadeLogistica.findUnique({ where: { companyId_usuarioId: { companyId, usuarioId } } })
+    if (!disponibilidade?.interrupcao) throw new ErroDaAplicacao('Não há interrupção crítica pendente.', 409)
+    return clientePrisma.disponibilidadeLogistica.update({ where: { companyId_usuarioId: { companyId, usuarioId } }, data: { interrupcao: Prisma.DbNull } })
+  })
   app.post('/missao/lotes', convocar, (req, reply) => {
     const entrada = esquemaLoteSeparacao.safeParse(req.body)
     if (!entrada.success) throw new ErroDaAplicacao('Selecione de dois a cinco pedidos diferentes.', 400)

@@ -19,8 +19,8 @@ const formas = z.discriminatedUnion('forma', [
   z.object({ forma: z.literal('credito_cliente'), valor: positivo }).strict(),
   z.object({ forma: z.literal('dinheiro'), valor: positivo, valorEntregue: positivo }).strict(),
   z.object({ forma: z.literal('pix'), valor: positivo, contaId: id }).strict(),
-  z.object({ forma: z.literal('cartao_credito'), valor: positivo, cartaoId: id, parcelas: z.number().int().min(1).max(48) }).strict(),
-  z.object({ forma: z.literal('cartao_debito'), valor: positivo, cartaoId: id }).strict(),
+  z.object({ forma: z.literal('cartao_credito'), valor: positivo, cartaoId: id, parcelas: z.number().int().min(1).max(48), tefTransacaoId: z.string().trim().min(4).max(120).optional(), contingenciaTef: z.boolean().optional() }).strict(),
+  z.object({ forma: z.literal('cartao_debito'), valor: positivo, cartaoId: id, tefTransacaoId: z.string().trim().min(4).max(120).optional(), contingenciaTef: z.boolean().optional() }).strict(),
 ])
 export const abrirTurnoSchema = z.object({ carteiraId: id, valorAbertura: moeda }).strict()
 export const fecharTurnoSchema = z.object({ valorContado: moeda }).strict()
@@ -95,7 +95,7 @@ async function contaAtiva(tx: Tx, companyId: string, id: string, tipo: 'caixa' |
 }
 
 export async function consultarCaixa({ companyId, usuarioId }: Identidade) {
-  const [turno, contas, planos, cartoes] = await Promise.all([
+  const [turno, contas, planos, cartoes, tef] = await Promise.all([
     db.turnoCaixa.findFirst({
       where: { companyId, operadorId: usuarioId, fechadoEm: null },
       include: { carteira: { select: { nome: true } }, pagamentos: { select: { valor: true } } },
@@ -107,8 +107,9 @@ export async function consultarCaixa({ companyId, usuarioId }: Identidade) {
       select: { id: true, nomeExibicao: true, tipo: true, permitirParcelamento: true, taxas: { select: { numeroParcelas: true } } },
       orderBy: { nomeExibicao: 'asc' },
     }),
+    db.configuracaoTef.findUnique({ where: { companyId }, select: { ativo: true, enderecoLocal: true, permitirContingencia: true } }),
   ])
-  return { contas, planos, cartoes, turno: turno && {
+  return { contas, planos, cartoes, tef: tef ?? { ativo: false, enderecoLocal: 'http://127.0.0.1:9090', permitirContingencia: false }, turno: turno && {
     id: turno.id, numero: turno.numero, abertoEm: turno.abertoEm, valorAbertura: turno.valorAbertura,
     carteira: turno.carteira.nome, valorVendas: somar(turno.pagamentos.map((p) => p.valor)),
   } }
@@ -257,6 +258,41 @@ export async function receberNoCaixa(
       ? await tx.turnoCaixa.findFirst({ where: { companyId, operadorId: usuarioId, fechadoEm: null }, select: { id: true } })
       : null
     const pessoa = await pessoaDoOrcamento(tx, companyId, orcamento)
+    const parametrosVenda = await tx.parametrizacaoCustoVenda.findUnique({ where: { companyId } })
+    const orcamentoPersistido = await tx.orcamento.findFirst({
+      where: { companyId, id: orcamentoId },
+      select: { condicaoPagamentoId: true },
+    })
+    if (parametrosVenda?.travarFormaMaisCara) {
+      const negociada = await tx.condicaoPagamentoVenda.findFirst({ where: orcamentoPersistido?.condicaoPagamentoId
+        ? { id: orcamentoPersistido.condicaoPagamentoId, companyId }
+        : { companyId, ativa: true, forma: orcamento.condicaoPagamento }, orderBy: { custoPercentual: 'asc' } })
+      if (negociada) {
+        const custo = (c: typeof negociada, parcelas?: number) => c.forma === 'cartao_credito' && parcelas
+          ? Number(c.custoParcelas[parcelas - 1] ?? c.custoPercentual) : Number(c.custoPercentual)
+        const custoNegociado = custo(negociada, negociada.parcelasMax ?? 1)
+        for (const pagamento of pagamentos) {
+          if (pagamento.forma === 'credito_cliente') continue
+          const alternativa = await tx.condicaoPagamentoVenda.findFirst({ where: { companyId, forma: pagamento.forma, ativa: true }, orderBy: { custoPercentual: 'asc' } })
+          const custoEscolhido = alternativa ? custo(alternativa, pagamento.forma === 'cartao_credito' ? pagamento.parcelas : 1) : 0
+          if (custoEscolhido > custoNegociado) {
+            throw new ErroDaAplicacao(`A forma escolhida custa ${custoEscolhido.toFixed(2)}% e supera os ${custoNegociado.toFixed(2)}% negociados.`, 409)
+          }
+        }
+      }
+    }
+    const configTef = await tx.configuracaoTef.findUnique({ where: { companyId } })
+    for (const pagamento of pagamentos) {
+      if (pagamento.forma !== 'cartao_credito' && pagamento.forma !== 'cartao_debito') continue
+      if (!configTef?.ativo) continue
+      if (!pagamento.tefTransacaoId && !(pagamento.contingenciaTef && configTef.permitirContingencia)) {
+        throw new ErroDaAplicacao('Confirme a transação no TEF ou use a contingência autorizada.', 409)
+      }
+      if (pagamento.tefTransacaoId) {
+        const repetida = await tx.pagamentoVendaCaixa.findFirst({ where: { companyId, tefTransacaoId: pagamento.tefTransacaoId }, select: { id: true } })
+        if (repetida) throw new ErroDaAplicacao('Esta transação TEF já foi utilizada.', 409)
+      }
+    }
     const itens = agruparItensVenda(await Promise.all(orcamento.itens.filter((i) => i.codigo.trim() || i.descricao.trim()).map(async (i) => {
       const sku = normalizarSkuProduto(i.codigo)
       const produto = sku && await tx.produto.findFirst({ where: { companyId, sku }, select: { id: true } })
@@ -284,7 +320,10 @@ export async function receberNoCaixa(
       const parte = await tx.pagamentoVendaCaixa.create({ data: {
         companyId, vendaId: venda.id, ordem, forma: pagamento.forma, valor: pagamento.valor,
         valorEntregue: pagamento.forma === 'dinheiro' ? pagamento.valorEntregue : null,
-        turnoId: pagamento.forma === 'dinheiro' ? turno?.id : null, ...titulo,
+        turnoId: pagamento.forma === 'dinheiro' ? turno?.id : null,
+        tefTransacaoId: pagamento.forma === 'cartao_credito' || pagamento.forma === 'cartao_debito' ? pagamento.tefTransacaoId ?? null : null,
+        contingenciaTef: pagamento.forma === 'cartao_credito' || pagamento.forma === 'cartao_debito' ? pagamento.contingenciaTef === true : false,
+        ...titulo,
       } })
       if (pagamento.forma === 'credito_cliente') await consumirCredito(tx, companyId, pessoa?.id, parte.id, pagamento.valor, data)
       if (pagamentos.length === 1 && (titulo.cartaoPagamentoId || pagamento.forma === 'dinheiro')) {

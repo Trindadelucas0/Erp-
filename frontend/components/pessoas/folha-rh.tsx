@@ -55,6 +55,22 @@ type Salarios = {
   salarios: { id: string; cargoId: string; vigencia: string; valor: string }[]
   regras: { vigencia: string; divisorHoras: number; extraUtil: string; extraDescanso: string; baseInsalubridade: string }[]
 }
+type RegraPremiacao = { id: string; nome: string; tipo: string; valor: string; ativo: boolean; cargos: { cargoId: string }[] }
+function PremiacoesRh({ cargos, podeEditar }: { cargos: Salarios['cargos']; podeEditar: boolean }) {
+  const [regras, setRegras] = useState<RegraPremiacao[]>([])
+  const [nome, setNome] = useState(''); const [tipo, setTipo] = useState('assiduidade'); const [cargoId, setCargoId] = useState(''); const [valor, setValor] = useState('')
+  const [aviso, setAviso] = useState('')
+  async function carregar() { const { data } = await clienteHttp.get<{ regras: RegraPremiacao[] }>(base + '/premiacoes'); setRegras(data.regras) }
+  useEffect(() => { void carregar().catch(() => setAviso('Não foi possível carregar as premiações.')) }, [])
+  async function salvar() {
+    const comum: { nome: string; tipo: string; cargoIds: string[]; valor: string; ativo: boolean; assiduidadeMinima: number | null; pontualidadeMinima: number | null; baseMetaVendas: string | null; atingimentoMinimo: number | null; indicadorSeparacao: string | null; metaSeparacao: number | null } = { nome, tipo, cargoIds: [cargoId], valor, ativo: true, assiduidadeMinima: null, pontualidadeMinima: null, baseMetaVendas: null, atingimentoMinimo: null, indicadorSeparacao: null, metaSeparacao: null }
+    if (tipo === 'assiduidade') { comum.assiduidadeMinima = 100; comum.pontualidadeMinima = 100 }
+    if (tipo === 'meta_vendas') { comum.baseMetaVendas = 'vendedor'; comum.atingimentoMinimo = 100 }
+    if (tipo === 'meta_separacao') { comum.indicadorSeparacao = 'separacao'; comum.metaSeparacao = 100 }
+    await clienteHttp.post(base + '/premiacoes', comum); setNome(''); setValor(''); setAviso('Regra de premiação salva.'); await carregar()
+  }
+  return <CardPadrao titulo="Premiações" descricao="Prêmios por cargo entram no rascunho sem INSS/FGTS e com incidência de IRRF."><div className="space-y-3">{podeEditar && <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4"><InputPadrao rotulo="Nome da regra" value={nome} onChange={(e) => setNome(e.target.value)} /><SelectPadrao rotulo="Critério" valor={tipo} aoMudar={setTipo} opcoes={[{ value: 'assiduidade', label: 'Assiduidade' }, { value: 'meta_vendas', label: 'Meta de vendas' }, { value: 'meta_separacao', label: 'Meta de separação' }]} /><SelectPadrao rotulo="Cargo" valor={cargoId} aoMudar={setCargoId} opcoes={cargos.filter((c) => c.ativo).map((c) => ({ value: c.id, label: c.nome }))} /><InputPadrao rotulo="Valor (R$)" value={valor} inputMode="decimal" onChange={(e) => setValor(e.target.value)} /><Button disabled={!cargoId || nome.trim().length < 2 || !valor} onClick={() => void salvar().catch(() => setAviso('Confira os dados da premiação.'))}>Adicionar premiação</Button></div>}{aviso && <p className="text-sm text-muted-foreground">{aviso}</p>}<ul className="divide-y rounded-md border">{regras.map((r) => <li key={r.id} className="p-3 text-sm"><strong>{r.nome}</strong> · {r.tipo.replaceAll('_', ' ')} · {moeda(r.valor)} · {r.ativo ? 'ativa' : 'inativa'}</li>)}</ul></div></CardPadrao>
+}
 export function SalariosRh() {
   const podeEditar = usePermissao('salarios-rh:edit')
   const [cargoId, setCargo] = useState('')
@@ -97,6 +113,7 @@ export function SalariosRh() {
         {mesBr(regra.vigencia)} · divisor {regra.divisorHoras} · adicionais de {regra.extraUtil}% e {regra.extraDescanso}% · base {moeda(regra.baseInsalubridade)}
       </li>)}</ul>
     </CardPadrao>}
+    {dados && <PremiacoesRh cargos={dados.cargos} podeEditar={podeEditar} />}
     <CardPadrao titulo="Histórico de salários">
       {!dados && !erro && <p role="status">Carregando salários…</p>}
       {dados?.salarios.length === 0 && <p>Nenhum salário cadastrado.</p>}

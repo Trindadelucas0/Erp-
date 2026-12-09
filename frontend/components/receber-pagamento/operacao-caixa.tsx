@@ -9,12 +9,15 @@ import { extrairMensagemApi } from '@/lib/extrair-mensagem-api'
 import { FORMAS_PAGAMENTO_UI } from '@/lib/receber-pagamento-desenvolvimento'
 import { formatarMoeda } from '@/lib/receber-pagamento-orcamento'
 import { clienteHttp } from '@/services/api'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
 
 export type SituacaoCaixa = {
   turno: { id: string; numero: number; carteira: string; valorAbertura: string; valorVendas: string } | null
   contas: { id: string; nome: string; tipo: string }[]
   planos: { id: string; nome: string; codigo: string }[]
   cartoes: { id: string; nomeExibicao: string; tipo: string; permitirParcelamento: boolean; taxas: { numeroParcelas: number }[] }[]
+  tef: { ativo: boolean; enderecoLocal: string; permitirContingencia: boolean }
 }
 export type PagamentoConfirmado = { forma: string; valor: string; valorEntregue: string | null }
 const base = '/receber-pagamento'
@@ -87,6 +90,7 @@ export function FormularioOperacaoCaixa({ caixa, orcamentoId, total, inicialment
   const [erro, setErro] = useState('')
   const [gravando, setGravando] = useState(false)
   const [saldoCredito, setSaldoCredito] = useState(0)
+  const [usarContingencia, setUsarContingencia] = useState(false)
   useEffect(() => {
     const controle = new AbortController()
     clienteHttp.get<{ saldo: string }>(base + '/orcamentos/' + orcamentoId + '/credito', { signal: controle.signal })
@@ -120,12 +124,33 @@ export function FormularioOperacaoCaixa({ caixa, orcamentoId, total, inicialment
     if (!pronto || gravando) return
     setGravando(true)
     setErro('')
-    const corpo = { planoId, observacao, pagamentos }
-    const assinatura = JSON.stringify(corpo)
+    const assinatura = JSON.stringify({ planoId, observacao, pagamentos, usarContingencia })
     if (tentativa.current?.assinatura !== assinatura) tentativa.current = { assinatura, id: crypto.randomUUID() }
+    const operacaoId = tentativa.current.id
+    let pagamentosConfirmados = pagamentos
+    try {
+      if (caixa.tef.ativo && !usarContingencia) {
+        pagamentosConfirmados = await Promise.all(pagamentos.map(async (pagamento) => {
+          if (pagamento.forma !== 'cartao_credito' && pagamento.forma !== 'cartao_debito') return pagamento
+          const resposta = await fetch(caixa.tef.enderecoLocal.replace(/\/$/, '') + '/transacoes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ operacaoId, forma: pagamento.forma, valor: pagamento.valor, parcelas: 'parcelas' in pagamento ? pagamento.parcelas : 1 }) })
+          if (!resposta.ok) throw new Error('TEF recusou a transação')
+          const retorno = await resposta.json() as { id?: string; transacaoId?: string }
+          const tefTransacaoId = retorno.transacaoId ?? retorno.id
+          if (!tefTransacaoId) throw new Error('TEF não retornou o identificador')
+          return { ...pagamento, tefTransacaoId }
+        }))
+      } else if (caixa.tef.ativo && usarContingencia) {
+        pagamentosConfirmados = pagamentos.map((pagamento) => pagamento.forma === 'cartao_credito' || pagamento.forma === 'cartao_debito' ? { ...pagamento, contingenciaTef: true } : pagamento)
+      }
+    } catch (falha) {
+      setErro(falha instanceof Error ? falha.message : 'Não foi possível confirmar a transação no TEF.')
+      setGravando(false)
+      return
+    }
+    const corpo = { planoId, observacao, pagamentos: pagamentosConfirmados }
     try {
       const { data } = await clienteHttp.post<{ venda: Parameters<typeof aoReceber>[0] }>(
-        base + '/orcamentos/' + orcamentoId + '/caixa', { ...corpo, operacaoId: tentativa.current.id },
+        base + '/orcamentos/' + orcamentoId + '/caixa', { ...corpo, operacaoId },
       )
       aoReceber(data.venda)
     } catch (falha) {
@@ -167,6 +192,7 @@ export function FormularioOperacaoCaixa({ caixa, orcamentoId, total, inicialment
       </fieldset>
     })}
     <InputPadrao rotulo="Observações" value={observacao} maxLength={500} disabled={gravando} onChange={(e) => setObservacao(e.target.value)} />
+    {caixa.tef.ativo && caixa.tef.permitirContingencia && <Label className="flex items-center gap-2"><Checkbox checked={usarContingencia} onCheckedChange={(v) => setUsarContingencia(v === true)} />Registrar cartões em contingência (TEF indisponível)</Label>}
     {partes.length > 1 && <p className="text-sm">Total informado: {formatarMoeda(Number.isFinite(totalInformado) ? totalInformado / 100 : 0)}</p>}
     {erro && <p className="text-destructive" role="alert">{erro}</p>}
     <div className="flex flex-wrap gap-2">

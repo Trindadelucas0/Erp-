@@ -21,6 +21,7 @@ type ParametrizacaoCustos = {
   validadeOrcamentoDias: number
   permitirClienteSemCadastro: boolean
   chavePix: string | null
+  horasEsperaPagamento: number
   totalVenda: number
 }
 
@@ -54,6 +55,7 @@ export function PainelParametrizacaoCustos() {
     validadeOrcamentoDias: '14',
     permitirClienteSemCadastro: true,
     chavePix: '',
+    horasEsperaPagamento: '0',
   })
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState(false)
@@ -97,6 +99,7 @@ export function PainelParametrizacaoCustos() {
         validadeOrcamentoDias: String(p.validadeOrcamentoDias ?? 14),
         permitirClienteSemCadastro: p.permitirClienteSemCadastro ?? true,
         chavePix: p.chavePix ?? '',
+        horasEsperaPagamento: String(p.horasEsperaPagamento ?? 0),
       })
     } catch (e) {
       setErro(extrairMensagemApi(e, 'Não foi possível carregar a parametrização de custos.'))
@@ -131,6 +134,7 @@ export function PainelParametrizacaoCustos() {
         validadeOrcamentoDias: parseInt(form.validadeOrcamentoDias, 10) || 14,
         permitirClienteSemCadastro: form.permitirClienteSemCadastro,
         chavePix: form.chavePix.trim() || null,
+        horasEsperaPagamento: parseInt(form.horasEsperaPagamento, 10) || 0,
       })
       setMensagem('Parametrização gravada.')
     } catch (e) {
@@ -221,6 +225,7 @@ export function PainelParametrizacaoCustos() {
                 onChange={(e) => alterarCampo('chavePix', e.target.value)}
                 placeholder="Exibida no totem ao receber por Pix"
               />
+              <InputPadrao rotulo="Espera por pagamento (horas)" inputMode="numeric" value={form.horasEsperaPagamento} onChange={(e) => alterarCampo('horasEsperaPagamento', e.target.value.replace(/\D/g, ''))} />
             </div>
             <fieldset className="mt-4 space-y-2">
               <legend className="text-sm font-medium">Permitir vender para cliente sem cadastro?</legend>

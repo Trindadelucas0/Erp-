@@ -101,7 +101,7 @@ export const OPCOES_TIPO_CONTA_RECEBER: { value: TipoContaReceber; label: string
 
 export function formContaReceberVazio(): FormContaReceber {
   const hoje = new Date()
-  const iso = hoje.toISOString().slice(0, 10)
+  const iso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`
   return {
     tipo: 'duplicata',
     pessoaId: '',
@@ -181,7 +181,9 @@ export function classeLinhaStatusContaReceber(status: string, vencido: boolean):
 
 export function diasAteVencimento(iso: string | null | undefined): number | null {
   if (!iso) return null
-  const v = new Date(iso)
+  const civil = dataCivil(iso)
+  const [ano, mes, dia] = civil ? civil.split('-').map(Number) : []
+  const v = civil ? new Date(ano, mes - 1, dia) : new Date(iso)
   if (Number.isNaN(v.getTime())) return null
   const hoje = new Date()
   hoje.setHours(0, 0, 0, 0)
@@ -215,9 +217,19 @@ export function formatarMoedaBr(valor: number): string {
 
 export function formatarDataBr(iso: string | null | undefined): string {
   if (!iso) return '—'
+  const civil = dataCivil(iso)
+  if (civil) {
+    const [ano, mes, dia] = civil.split('-')
+    return `${dia}/${mes}/${ano}`
+  }
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
   return d.toLocaleDateString('pt-BR')
+}
+
+function dataCivil(iso: string): string | null {
+  const resultado = iso.match(/^(\d{4}-\d{2}-\d{2})(?:T00:00:00(?:\.0+)?(?:Z|\+00:00))?$/)
+  return resultado?.[1] ?? null
 }
 
 function parseDinheiro(texto: string): number {

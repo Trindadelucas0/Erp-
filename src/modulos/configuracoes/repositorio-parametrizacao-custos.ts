@@ -27,6 +27,7 @@ async function upsert(companyId: string, dados: DadosParametrizacaoCustos) {
     validadeOrcamentoDias: dados.validadeOrcamentoDias,
     permitirClienteSemCadastro: dados.permitirClienteSemCadastro,
     chavePix: dados.chavePix?.trim() || null,
+    horasEsperaPagamento: dados.diasEsperaPagamento != null ? dados.diasEsperaPagamento * 24 : dados.horasEsperaPagamento,
   }
 
   return clientePrisma.parametrizacaoCustoVenda.upsert({

@@ -80,6 +80,7 @@ export const PAGINAS_VINCULAVEIS: readonly PaginaDoSistema[] = [
     rotulo: 'Receber pagamento',
     modulo: 'vendas',
   },
+  { chave: 'vida-cliente', caminho: '/vida-cliente', rotulo: 'Vida do cliente', modulo: 'vendas' },
   {
     chave: 'pedidos-compra',
     caminho: '/pedidos-compra',
@@ -110,6 +111,7 @@ export const PAGINAS_VINCULAVEIS: readonly PaginaDoSistema[] = [
     rotulo: 'Auditoria de entradas',
     modulo: 'compras',
   },
+  { chave: 'vida-fornecedor', caminho: '/vida-fornecedor', rotulo: 'Vida do fornecedor', modulo: 'compras' },
   {
     chave: 'estoque',
     caminho: '/estoque',
