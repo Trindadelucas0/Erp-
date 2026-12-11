@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
 **Versão do sistema:** 1.51.2 — Vida do cliente
-**Última atualização:** 11/12/2026 (Confirmar devolução adaptada ao contrato Fastify; demais telas da interface copiada ainda em adaptação)
+**Última atualização:** 11/12/2026 (correção do contrato de Saldo por endereço; demais telas da interface copiada ainda em adaptação)
 
 ## 1. Modo correção de bug
 
@@ -11,7 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
-- **1.51.2 — Vida do cliente (11/12/2026).** Logística → Confirmar devolução passou a carregar a fila paginada e a ficha de cada solicitação pelo contrato Fastify, com conferência por item, qualidade, endereço e restituição. A validação completa das demais telas da interface copiada continua pendente.
+- **1.51.2 — Vida do cliente (11/12/2026).** Logística → Saldo por endereço lê produtos e posições no contrato Fastify, permite ajuste seguro e geração de guarda, além de consultar etiquetas, caminho e indicadores disponíveis no PostgreSQL. As demais telas da interface copiada continuam em adaptação.
 - **1.51.1 — Vida do cliente (11/12/2026).** A interface da revisão `cliente/design` em `4cc8780` foi copiada para a `main2` como etapa de integração. A API JSON da origem não foi copiada. Ações que dependem de contratos ainda não adaptados ao Fastify não estão homologadas; esta versão não está pronta para produção. A rota exclusiva `/relatorios-financeiros` foi retirada.
 - **1.51.0 — Vida do cliente (09/12/2026).** Vendas ganha Vida do cliente e Compras ganha Vida do fornecedor. Configurações passa a gravar condições de pagamento, TEF só no computador local, agentes de consulta e a distribuição de trabalho da logística. Salários aceita premiações por cargo. A espera por pagamento em Configurações → Vendas é em horas. Contas a receber mostra a data civil do vencimento. O pedido mostra o título das parcelas conforme a forma recebida no caixa. Boleto bancário continua fora desta versão.
 - **1.50.13 — Contracheques (07/12/2026).** A atualização do banco registra as permissões de Pessoas para atribuição aos perfis de Cargos, Jornadas, Funcionários e Feriados.
@@ -489,7 +489,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.51.1 — Vida do cliente |
+| Versão do sistema  | 1.51.2 — Vida do cliente |
 | Última atualização | 09/12/2026 (Vendas → Vida do cliente, Compras → Vida do fornecedor, condições de pagamento, TEF local, agentes e premiações) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -793,8 +793,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.50.13 | Contracheques | Permissões de Pessoas registradas pela atualização do banco. | `/pessoas/cargos`, `/pessoas/jornadas`, `/funcionarios`, `/pessoas/feriados` |
 | 1.51.0 | Vida do cliente | Histórico de cliente e fornecedor, condições de pagamento, TEF local, agentes, distribuição logística e premiações. | `/vida-cliente`, `/vida-fornecedor`, `/configuracoes`, `/pessoas/salarios` |
 | 1.51.1 | Vida do cliente | Cópia visual da interface da origem na main2; ações ainda em adaptação ao Fastify/PostgreSQL. A rota exclusiva `/relatorios-financeiros` foi retirada. Não homologada para produção. | Telas da origem |
+| 1.51.2 | Vida do cliente | Correção da lista e do histórico de Saldo por endereço, ajuste seguro, guarda, etiquetas, caminho e indicadores disponíveis. Interface completa ainda não homologada. | `/saldos-endereco` |
 
-**Versão vigente:** 1.51.1 — Vida do cliente.
+**Versão vigente:** 1.51.2 — Vida do cliente.
 
 ### Endereços em desenvolvimento local
 
@@ -5432,7 +5433,7 @@ Cargos e jornadas em uso podem ser inativados. Se houver tentativa de exclusão,
 
 **Onde olhar no código:** `frontend/app/saldos-endereco/page.tsx`, `src/modulos/estoque-enderecos/`, `src/modulos/estoque/repositorio-estoque.ts` e os modelos `EstoquePosicao` e `EstoquePosicaoMovimento`.
 
-**Adaptação da interface `4cc8780` em andamento:** a lista de produtos e posições converte o contrato do Fastify (`nomeVenda`, `fisico`, `posicoes`) para a tela copiada; o histórico exibe as contagens gravadas no PostgreSQL. Ajustar saldo envia lote, saldo esperado e identificador único para proteger contra repetição e mudança concorrente. O painel lê etiquetas, caminho e indicadores calculáveis da empresa ativa; os indicadores sem base equivalente no modelo atual aparecem como indisponíveis. A guarda automática, reposição por mínimo, plano ABC e decisão de inventário ainda exigem reconciliação funcional antes de produção. O ajuste visual não muda o desenho da origem.
+**Adaptação da interface `4cc8780` em andamento:** a lista de produtos e posições converte o contrato do Fastify (`nomeVenda`, `fisico`, `posicoes`) para a tela copiada; o histórico exibe as contagens gravadas no PostgreSQL. Ajustar saldo envia lote, saldo esperado e identificador único para proteger contra repetição e mudança concorrente. O painel lê etiquetas, caminho e indicadores calculáveis da empresa ativa; os indicadores sem base equivalente no modelo atual aparecem como indisponíveis. **Gerar guarda** cria uma requisição de armazenagem para o saldo sem endereço, usando um endereço WMS ativo do cadastro do produto, e devolve a requisição aberta se a ação for repetida. Reposição por mínimo, plano ABC e decisão de inventário ainda exigem reconciliação funcional antes de produção. O ajuste visual não muda o desenho da origem.
 
 ### 6.32 Logística → Entregas e Totem de retirada
 
