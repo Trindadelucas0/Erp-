@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -19,38 +19,16 @@ type Props = {
   aoFechar: (id: string) => void
 }
 
-const CHAVE_EXPANDIDO = 'erp.pendencias.dockExpandido'
-
-function lerExpandido(): boolean {
-  try {
-    return localStorage.getItem(CHAVE_EXPANDIDO) === '1'
-  } catch {
-    return false
-  }
-}
-
 /**
  * Pendências da tela no canto inferior direito.
  * Começa recolhido (um botão pequeno) para não cobrir campos e tabelas;
- * a escolha de abrir/recolher fica salva neste navegador.
+ * a escolha de abrir/recolher vale durante a navegação atual.
  */
 export function DockPendencias({ itens, total, tela, ocultos, aoFechar }: Props) {
   const [expandido, setExpandido] = useState(false)
 
-  useEffect(() => {
-    setExpandido(lerExpandido())
-  }, [])
-
   function alternar() {
-    setExpandido((atual) => {
-      const proximo = !atual
-      try {
-        localStorage.setItem(CHAVE_EXPANDIDO, proximo ? '1' : '0')
-      } catch {
-        /* armazenamento indisponível: só não lembra a escolha */
-      }
-      return proximo
-    })
+    setExpandido((atual) => !atual)
   }
 
   const naoOcultos = itens.filter((i) => !ocultos.has(i.id))

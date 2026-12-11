@@ -11,7 +11,7 @@ import {
   esquemaReceberOrcamento,
 } from './esquema-vendas-caixa.js'
 import { servicoDeVendasCaixa } from './servico-vendas-caixa.js'
-import { abrirTurno, abrirTurnoSchema, consultarCaixa, consultarCreditoCaixa, fecharTurno, fecharTurnoSchema, receberCaixaSchema, receberNoCaixa } from './recebimento-caixa.js'
+import { abrirTurno, abrirTurnoNaCarteira, abrirTurnoSchema, consultarCaixa, consultarCreditoCaixa, fecharTurno, fecharTurnoSchema, receberCaixaSchema, receberNoCaixa } from './recebimento-caixa.js'
 
 function companyIdDaSessao(requisicao: FastifyRequest): string {
   const companyId = requisicao.empresaAtivaId
@@ -150,7 +150,7 @@ export async function rotasDeVendasCaixa(aplicacao: FastifyInstance): Promise<vo
     const id = z.object({ id: z.string().uuid() }).safeParse(req.params)
     const dados = fecharTurnoSchema.safeParse(req.body)
     if (!id.success || !dados.success) throw new ErroDaAplicacao('Confira o turno e o valor contado.', 400)
-    return fecharTurno(identidade(req), id.data.id, dados.data.valorContado)
+    return fecharTurno(identidade(req), id.data.id, dados.data.valorContado, dados.data.observacao)
   })
   aplicacao.post('/orcamentos/:id/caixa', operarCaixa, (req) => {
     const dados = receberCaixaSchema.safeParse(req.body)
@@ -208,4 +208,41 @@ export async function rotasDeVendasCaixa(aplicacao: FastifyInstance): Promise<vo
     { preHandler: [...auth, middlewareDeAutorizacao('vendas:create')] },
     confirmarChamado
   )
+}
+
+/** Contrato do card de turno da interface da origem. */
+export async function rotasDeTurnoCaixaDaOrigem(aplicacao: FastifyInstance): Promise<void> {
+  const auth = [middlewareDeAutenticacao, middlewareEmpresaAtiva]
+  const identidade = (req: FastifyRequest) => ({ companyId: companyIdDaSessao(req), usuarioId: usuarioIdDaSessao(req) })
+  const operarTurno = { preHandler: [...auth, middlewareDeAutorizacao('vendas:approve')], bodyLimit: 2048 }
+  aplicacao.get('/turnos-caixa/atual', { preHandler: [...auth, middlewareDeAutorizacao('vendas:create')] }, async (req, reply) => {
+    const caixa = await consultarCaixa(identidade(req))
+    const turno = caixa.turno && {
+      id: caixa.turno.id,
+      numero: caixa.turno.numero,
+      status: 'aberto',
+      operadorNome: caixa.turno.operadorNome,
+      abertoEm: caixa.turno.abertoEm,
+      valorAbertura: Number(caixa.turno.valorAbertura),
+      totalDinheiro: Number(caixa.turno.valorVendas),
+      quantidadeVendas: caixa.turno.quantidadeVendas,
+      valorEsperado: Number(caixa.turno.valorAbertura) + Number(caixa.turno.valorVendas),
+    }
+    const carteira = caixa.contas.find((conta) => conta.tipo === 'caixa' && /carteira/i.test(conta.nome))
+    return reply.header('Cache-Control', 'private, no-store').send({ turno, contaCarteira: carteira ? { nome: carteira.nome } : null })
+  })
+  aplicacao.post('/turnos-caixa/abrir', operarTurno, (req) => {
+    const valor = z.object({ valorAbertura: z.coerce.string() }).safeParse(req.body)
+    const dados = abrirTurnoSchema.shape.valorAbertura.safeParse(valor.success ? valor.data.valorAbertura : undefined)
+    if (!dados.success) throw new ErroDaAplicacao('Confira o valor de abertura do turno.', 400)
+    return abrirTurnoNaCarteira(identidade(req), dados.data)
+  })
+  aplicacao.post('/turnos-caixa/:id/fechar', operarTurno, async (req) => {
+    const id = z.object({ id: z.string().uuid() }).safeParse(req.params)
+    const corpo = z.object({ valorContado: z.coerce.string(), observacao: z.string().trim().max(500).optional() }).safeParse(req.body)
+    const dados = fecharTurnoSchema.safeParse(corpo.success ? corpo.data : undefined)
+    if (!id.success || !dados.success) throw new ErroDaAplicacao('Confira o turno e o valor contado.', 400)
+    const fechamento = await fecharTurno(identidade(req), id.data.id, dados.data.valorContado, dados.data.observacao)
+    return { ...fechamento, mensagem: 'Turno fechado. O valor contado e a diferença foram registrados.' }
+  })
 }

@@ -48,9 +48,6 @@ const formBase: FormProdutoDuplicavel = {
   enderecosEstoque: [{ endereco: 'A1' }],
   nomeCompra: 'COMPRA TESTE',
   precoCusto: '10.5',
-  estoqueMinimo: '5',
-  estoqueMaximo: '20',
-  prazoReposicaoDias: '7',
   precoVenda: '15',
   fornecedores: [
     {

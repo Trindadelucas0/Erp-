@@ -58,7 +58,6 @@ import {
 } from '@/lib/documentos'
 import { useConsultaDocumento } from '@/hooks/use-consulta-documento'
 import {
-  gravarDeepLinkFornecedor,
   lerDeepLinkFornecedor,
   limparDeepLinkFornecedor,
   retornoEntradaNotasValido,
@@ -1066,15 +1065,6 @@ function ConteudoDaPaginaDeFornecedores() {
     if (carregandoSessao || !estaAutenticado) return
     if (modalAberto) return
 
-    // Fallback legado: links antigos ?novo=1&documento= → grava no storage (sem replaceState)
-    if (searchParams.get('novo') === '1') {
-      gravarDeepLinkFornecedor({
-        documento: searchParams.get('documento') ?? '',
-        nome: searchParams.get('nome') ?? undefined,
-        retorno: searchParams.get('retorno'),
-      })
-    }
-
     const intent = lerDeepLinkFornecedor()
     if (!intent) return
 
@@ -1090,7 +1080,7 @@ function ConteudoDaPaginaDeFornecedores() {
     deepLinkProcessado.current = true
     const retorno = retornoEntradaNotasValido(intent.retorno)
     if (retorno) retornoAposCadastroRef.current = retorno
-    // Mantém storage até fechar o modal — remount reabre o cadastro
+    // Mantém a URL até fechar o modal — remount reabre o cadastro
     abrirModalNovo({ documento: intent.documento, nome: intent.nome })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deep-link one-shot
   }, [carregandoSessao, estaAutenticado, podeCriar, searchParams, modalAberto])

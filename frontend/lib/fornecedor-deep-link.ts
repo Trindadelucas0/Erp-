@@ -1,9 +1,7 @@
 /**
  * Deep-link Entrada de Notas → modal Novo fornecedor.
- * Intent em sessionStorage (origem grava antes do push; destino só lê).
+ * O pedido de abertura viaja na URL até a tela de fornecedores.
  */
-
-export const FORNECEDOR_DEEP_LINK_KEY = 'fornecedores:deepLinkNovo'
 
 export type DeepLinkNovoFornecedor = {
   documento: string
@@ -13,23 +11,27 @@ export type DeepLinkNovoFornecedor = {
 
 export function lerDeepLinkFornecedor(): DeepLinkNovoFornecedor | null {
   if (typeof window === 'undefined') return null
-  try {
-    const raw = sessionStorage.getItem(FORNECEDOR_DEEP_LINK_KEY)
-    if (!raw) return null
-    return JSON.parse(raw) as DeepLinkNovoFornecedor
-  } catch {
-    return null
+  const params = new URLSearchParams(window.location.search)
+  if (params.get('novo') !== '1') return null
+  return {
+    documento: params.get('documento') ?? '',
+    nome: params.get('nome') ?? undefined,
+    retorno: params.get('retorno'),
   }
 }
 
-export function gravarDeepLinkFornecedor(dados: DeepLinkNovoFornecedor) {
-  if (typeof window === 'undefined') return
-  sessionStorage.setItem(FORNECEDOR_DEEP_LINK_KEY, JSON.stringify(dados))
+export function caminhoNovoFornecedor(dados: DeepLinkNovoFornecedor): string {
+  const params = new URLSearchParams({ novo: '1', documento: dados.documento })
+  if (dados.nome) params.set('nome', dados.nome)
+  if (dados.retorno) params.set('retorno', dados.retorno)
+  return `/fornecedores?${params}`
 }
 
 export function limparDeepLinkFornecedor() {
   if (typeof window === 'undefined') return
-  sessionStorage.removeItem(FORNECEDOR_DEEP_LINK_KEY)
+  if (window.location.pathname === '/fornecedores' && window.location.search) {
+    window.history.replaceState(null, '', '/fornecedores')
+  }
 }
 
 export const RETORNO_RECORRENCIA_FINANCEIRA =

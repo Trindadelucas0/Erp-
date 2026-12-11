@@ -53,7 +53,6 @@ type RespostaMinha = {
   metas: MetasSeparacao
 }
 
-const CHAVE_DISPONIVEL = 'separacao-disponivel'
 const INTERVALO_MS = 4000
 /** Sem resposta do servidor por mais que isto: avisa na tela. */
 const AVISO_SEM_CONEXAO_MS = 12_000
@@ -191,22 +190,17 @@ function ConteudoMissao() {
   const missao = dados?.missao ?? null
   const telaAcesa = useTelaAcesa(!!dados?.operador)
 
-  useEffect(() => {
-    setDisponivel(sessionStorage.getItem(CHAVE_DISPONIVEL) === '1')
-  }, [])
-
   const carregar = useCallback(async () => {
     try {
-      const { data } = await clienteHttp.get<RespostaMinha>('/missoes-separacao/minha', {
-        params: { disponivel: disponivel ? 1 : 0 },
-      })
+      const { data } = await clienteHttp.get<RespostaMinha>('/missoes-separacao/minha')
       setDados(data)
+      setDisponivel(data.disponivel)
       setErro('')
       setUltimaRespostaEm(Date.now())
     } catch (e) {
       setErro(extrairMensagemApi(e, 'Não foi possível consultar a fila de missões.'))
     }
-  }, [disponivel])
+  }, [])
 
   // Fila: consulta a cada poucos segundos (e ao voltar para a tela).
   useEffect(() => {
@@ -283,7 +277,6 @@ function ConteudoMissao() {
     }
     try {
       await clienteHttp.post('/missoes-separacao/disponibilidade', { disponivel: ligar })
-      sessionStorage.setItem(CHAVE_DISPONIVEL, ligar ? '1' : '0')
       setDisponivel(ligar)
     } catch (e) {
       setAviso({ tipo: 'erro', texto: extrairMensagemApi(e, 'Não foi possível mudar a disponibilidade.') })

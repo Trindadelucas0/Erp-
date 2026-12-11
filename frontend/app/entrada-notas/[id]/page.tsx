@@ -68,7 +68,7 @@ import {
 import { ComboboxPlanoFinanceiro } from '@/components/contas-a-pagar/combobox-plano-financeiro'
 import { mapearPlanoFinanceiroOpcao, type PlanoFinanceiroOpcao } from '@/lib/contas-a-pagar'
 import { extrairSerieNumeroChave, tituloAnaliseEntrada } from '@/lib/chave-acesso-nfe'
-import { gravarDeepLinkFornecedor } from '@/lib/fornecedor-deep-link'
+import { caminhoNovoFornecedor } from '@/lib/fornecedor-deep-link'
 import { prepararImagemAteBytes } from '@/lib/comprimir-imagem-ate-bytes'
 import type { StatusDaAba } from '@/hooks/use-validacao-de-abas'
 
@@ -2025,12 +2025,11 @@ function ConteudoDetalheEntrada() {
                   type="button"
                   size="sm"
                   onClick={() => {
-                    gravarDeepLinkFornecedor({
+                    router.push(caminhoNovoFornecedor({
                       documento: nota.documentoEmitente!,
                       nome: nota.nomeEmitente ?? undefined,
                       retorno: `/entrada-notas/${nota.id}`,
-                    })
-                    router.push('/fornecedores')
+                    }))
                   }}
                 >
                   Cadastrar fornecedor
@@ -2307,12 +2306,11 @@ function ConteudoDetalheEntrada() {
                       size="sm"
                       variant="outline"
                       onClick={() => {
-                        gravarDeepLinkFornecedor({
+                        router.push(caminhoNovoFornecedor({
                           documento: nota.documentoEmitente!,
                           nome: nota.nomeEmitente ?? undefined,
                           retorno: `/entrada-notas/${nota.id}`,
-                        })
-                        router.push('/fornecedores')
+                        }))
                       }}
                     >
                       Cadastrar como fornecedor
@@ -2323,12 +2321,11 @@ function ConteudoDetalheEntrada() {
                     type="button"
                     size="sm"
                     onClick={() => {
-                      gravarDeepLinkFornecedor({
+                      router.push(caminhoNovoFornecedor({
                         documento: nota.documentoEmitente!,
                         nome: nota.nomeEmitente ?? undefined,
                         retorno: `/entrada-notas/${nota.id}`,
-                      })
-                      router.push('/fornecedores')
+                      }))
                     }}
                   >
                     Cadastrar fornecedor

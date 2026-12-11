@@ -23,7 +23,7 @@ const formas = z.discriminatedUnion('forma', [
   z.object({ forma: z.literal('cartao_debito'), valor: positivo, cartaoId: id, tefTransacaoId: z.string().trim().min(4).max(120).optional(), contingenciaTef: z.boolean().optional() }).strict(),
 ])
 export const abrirTurnoSchema = z.object({ carteiraId: id, valorAbertura: moeda }).strict()
-export const fecharTurnoSchema = z.object({ valorContado: moeda }).strict()
+export const fecharTurnoSchema = z.object({ valorContado: moeda, observacao: z.string().trim().max(500).optional() }).strict()
 export const receberCaixaSchema = z.object({
   operacaoId: id, planoId: id, pagamentos: z.array(formas).min(1).max(3),
   observacao: z.string().trim().max(500).optional(),
@@ -98,7 +98,7 @@ export async function consultarCaixa({ companyId, usuarioId }: Identidade) {
   const [turno, contas, planos, cartoes, tef] = await Promise.all([
     db.turnoCaixa.findFirst({
       where: { companyId, operadorId: usuarioId, fechadoEm: null },
-      include: { carteira: { select: { nome: true } }, pagamentos: { select: { valor: true } } },
+      include: { carteira: { select: { nome: true } }, pagamentos: { select: { valor: true, vendaId: true } } },
     }),
     db.contaEmpresa.findMany({ where: { companyId, ativo: true }, select: { id: true, nome: true, tipo: true }, orderBy: { nome: 'asc' } }),
     db.planoFinanceiro.findMany({ where: selecaoPlano(companyId), select: { id: true, nome: true, codigo: true }, orderBy: { codigo: 'asc' } }),
@@ -109,9 +109,11 @@ export async function consultarCaixa({ companyId, usuarioId }: Identidade) {
     }),
     db.configuracaoTef.findUnique({ where: { companyId }, select: { ativo: true, enderecoLocal: true, permitirContingencia: true } }),
   ])
+  const operador = turno ? await db.user.findUnique({ where: { id: usuarioId }, select: { name: true } }) : null
   return { contas, planos, cartoes, tef: tef ?? { ativo: false, enderecoLocal: 'http://127.0.0.1:9090', permitirContingencia: false }, turno: turno && {
     id: turno.id, numero: turno.numero, abertoEm: turno.abertoEm, valorAbertura: turno.valorAbertura,
     carteira: turno.carteira.nome, valorVendas: somar(turno.pagamentos.map((p) => p.valor)),
+    operadorNome: operador?.name ?? '', quantidadeVendas: new Set(turno.pagamentos.map((p) => p.vendaId)).size,
   } }
 }
 
@@ -133,7 +135,31 @@ export async function abrirTurno({ companyId, usuarioId }: Identidade, entrada: 
   })
 }
 
-export async function fecharTurno({ companyId, usuarioId }: Identidade, turnoId: string, valorContado: Prisma.Decimal) {
+/** A interface da origem usa a carteira padrão sem pedir sua escolha na tela. */
+export async function abrirTurnoNaCarteira(identidade: Identidade, valorAbertura: Prisma.Decimal) {
+  const { companyId } = identidade
+  const contas = await db.contaEmpresa.findMany({
+    where: { companyId, tipo: 'caixa', ativo: true },
+    select: { id: true, nome: true },
+    orderBy: { nome: 'asc' },
+  })
+  let carteira = contas.find((conta) => /carteira/i.test(conta.nome))
+  if (!carteira) {
+    const criadaOuExistente = await db.contaEmpresa.upsert({
+      where: { companyId_nome: { companyId, nome: 'Carteira' } },
+      create: { companyId, nome: 'Carteira', tipo: 'caixa' },
+      update: {},
+      select: { id: true, nome: true, ativo: true, tipo: true },
+    })
+    if (!criadaOuExistente.ativo || criadaOuExistente.tipo !== 'caixa') {
+      throw new ErroDaAplicacao('A conta Carteira precisa estar ativa e ser do tipo Caixa.', 409)
+    }
+    carteira = criadaOuExistente
+  }
+  return abrirTurno(identidade, { carteiraId: carteira.id, valorAbertura })
+}
+
+export async function fecharTurno({ companyId, usuarioId }: Identidade, turnoId: string, valorContado: Prisma.Decimal, observacao?: string) {
   return db.$transaction(async (tx) => {
     await travarCaixaDaEmpresa(companyId, tx)
     const turno = await tx.turnoCaixa.findFirst({
@@ -155,7 +181,7 @@ export async function fecharTurno({ companyId, usuarioId }: Identidade, turnoId:
       }
       await tx.turnoCaixa.update({ where: { id: turno.id }, data: { valorContado, fechadoEm: new Date() } })
       await tx.logDeAuditoria.create({ data: { usuarioId, entidade: 'TurnoCaixa', entidadeId: turno.id, acao: 'fechar',
-        valoresDepois: { valorContado: valorContado.toFixed(2), valorEsperado: valorEsperado.toFixed(2) },
+        valoresDepois: { valorContado: valorContado.toFixed(2), valorEsperado: valorEsperado.toFixed(2), ...(observacao ? { observacao } : {}) },
       } })
     }
     return { valorEsperado, valorContado, diferenca: valorContado.minus(valorEsperado) }

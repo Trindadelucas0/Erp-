@@ -112,9 +112,6 @@ import { useVendedores } from '@/hooks/use-vendedores'
 
 const LIMITE_MENSAGEM = 1000
 const LIMITE_CLIENTES = 80
-const CHAVE_MODAL_FINALIZADO = 'erp.orcamento.finalizado'
-/** Ação (imprimir/enviar) a terminar depois que o orçamento novo é salvo e a tela vai para o endereço dele. */
-const CHAVE_ACAO_APOS_SALVAR = 'erp.orcamento.acaoAposSalvar'
 type AcaoAposSalvar = 'imprimir' | 'enviar'
 
 type ClienteLista = {
@@ -468,26 +465,14 @@ export function FormularioOrcamentoLayout({ orcamentoId, iniciais }: Props) {
 
   useEffect(() => {
     if (!orcamentoId || typeof window === 'undefined') return
-    try {
-      const pendente = sessionStorage.getItem(CHAVE_MODAL_FINALIZADO)
-      if (pendente === orcamentoId) {
-        sessionStorage.removeItem(CHAVE_MODAL_FINALIZADO)
-        setModalFinalizadoAberto(true)
-      }
-      // Orçamento novo salvo ao clicar em Imprimir/Enviar: a tela foi para o endereço do orçamento
-      // salvo e aqui termina a ação pedida (o orçamento acabou de ser gravado; não grava de novo).
-      const acao = sessionStorage.getItem(CHAVE_ACAO_APOS_SALVAR)
-      if (acao) {
-        const { id, acao: qual } = JSON.parse(acao) as { id?: string; acao?: AcaoAposSalvar }
-        if (id === orcamentoId) {
-          sessionStorage.removeItem(CHAVE_ACAO_APOS_SALVAR)
-          if (qual === 'imprimir') void executarComOcupado(() => abrirImpressao(orcamentoId), 'Não foi possível preparar a impressão do orçamento.')
-          if (qual === 'enviar') void executarComOcupado(() => abrirEnvio(orcamentoId), 'Não foi possível preparar o envio ao cliente.')
-        }
-      }
-    } catch {
-      /* storage bloqueado ou valor inválido */
-    }
+    const url = new URL(window.location.href)
+    const acao = url.searchParams.get('abrir')
+    if (!acao) return
+    url.searchParams.delete('abrir')
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash)
+    if (acao === 'finalizado') setModalFinalizadoAberto(true)
+    if (acao === 'imprimir') void executarComOcupado(() => abrirImpressao(orcamentoId), 'Não foi possível preparar a impressão do orçamento.')
+    if (acao === 'enviar') void executarComOcupado(() => abrirEnvio(orcamentoId), 'Não foi possível preparar o envio ao cliente.')
     // eslint-disable-next-line react-hooks/exhaustive-deps -- roda só ao abrir o orçamento
   }, [orcamentoId])
 
@@ -907,12 +892,7 @@ export function FormularioOrcamentoLayout({ orcamentoId, iniciais }: Props) {
       setAviso('')
       setAvisoErro(false)
       if (!orcamentoId) {
-        try {
-          sessionStorage.setItem(CHAVE_MODAL_FINALIZADO, gravado.id)
-        } catch {
-          /* storage bloqueado */
-        }
-        roteador.replace(`/orcamentos/${gravado.id}`)
+        roteador.replace(`/orcamentos/${gravado.id}?abrir=finalizado`)
         return
       }
       setModalFinalizadoAberto(true)
@@ -938,12 +918,7 @@ export function FormularioOrcamentoLayout({ orcamentoId, iniciais }: Props) {
     const gravado = await gravar()
     aplicarGravado(gravado)
     if (orcamentoId) return gravado.id
-    try {
-      sessionStorage.setItem(CHAVE_ACAO_APOS_SALVAR, JSON.stringify({ id: gravado.id, acao }))
-    } catch {
-      /* storage bloqueado: abre o orçamento salvo e o usuário clica de novo */
-    }
-    roteador.replace(`/orcamentos/${gravado.id}`)
+    roteador.replace(`/orcamentos/${gravado.id}?abrir=${acao}`)
     return null
   }
 

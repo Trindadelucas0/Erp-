@@ -423,6 +423,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 - Em **Notas fiscais → Emissão**, escolha o pedido pago e confira **Pagamentos registrados no Caixa**. Se houver Pix, informe se foi estático ou dinâmico. Ao preparar o rascunho, o ERP confere o total fiscal, os pagamentos e o troco.
 
 - Em **Vendas → Receber pagamento**, abra o turno para receber dinheiro. Escolha a carteira da empresa e informe o valor inicial de troco.
+- Na interface copiada em adaptação, o card **Turno do caixa** usa a conta Caixa ativa cujo nome contém **Carteira**; se ela não existir, o servidor cria **Carteira** ao abrir. Uma conta com esse nome inativa ou de outro tipo exige correção em Configurações → Financeiro → Contas. Esta ligação ainda não homologa o recebimento do orçamento nessa tela.
 - Abra o orçamento, escolha o **Plano de receita** e informe uma ou até três formas distintas. Em dinheiro, informe o valor entregue. Em Pix, selecione a conta em que o valor foi recebido. Em cartão, selecione o cadastro que corresponde à transação aprovada na maquininha.
 - Clique em **Receber pagamento** quando a soma coincidir com o orçamento. Confira o comprovante e a ordem de separação. Ao fechar o turno, informe **Valor contado** para registrar a diferença e vincular as baixas em dinheiro à carteira.
 
@@ -5569,10 +5570,11 @@ A rescisão tem linhas separadas para saldo de salário, aviso, férias indeniza
 
 | Ação | Regra | Onde olhar no código |
 |---|---|---|
-| Abrir turno | Um turno aberto por operador e empresa. Exige carteira ativa e guarda o valor inicial para conferência do troco. | `POST /receber-pagamento/caixa/turnos`, `TurnoCaixa` |
+| Abrir turno | Um turno aberto por operador e empresa. A API do Caixa exige uma carteira ativa; a rota da interface copiada usa a conta Caixa ativa com **Carteira** no nome e cria **Carteira** quando não existe. Guarda o valor inicial para conferir o troco. | `POST /receber-pagamento/caixa/turnos`, `POST /turnos-caixa/abrir`, `TurnoCaixa` |
+| Consultar turno na interface copiada | O card lê `GET /turnos-caixa/atual` e mostra o turno do operador na empresa ativa. A ligação do card está em validação; o pagamento da tela copiada ainda depende de reconciliar o contrato do orçamento. | `frontend/components/receber-pagamento/turno-caixa.tsx`, `rotasDeTurnoCaixaDaOrigem` |
 | Receber pagamento | De uma a três formas distintas. A API compara o total com o orçamento relido em transação, valida plano, conta, turno e cartão na empresa e grava venda, parcelas, baixas e separação. | `POST /receber-pagamento/orcamentos/:id/caixa`, `PagamentoVendaCaixa` |
 | Conferir cartão | O título em aberto registra o líquido após as taxas do cartão. Usa o prazo configurado para a primeira parcela e intervalos de 30 dias para as seguintes. | `src/modulos/vendas-caixa/recebimento-caixa.ts` |
-| Fechar turno | O operador confirma o valor contado. O ERP guarda a diferença e vincula as baixas em dinheiro à carteira escolhida. | `POST /receber-pagamento/caixa/turnos/:id/fechar` |
+| Fechar turno | O operador confirma o valor contado. O ERP guarda a diferença, vincula as baixas em dinheiro à carteira escolhida e registra a observação informada no log de auditoria. | `POST /receber-pagamento/caixa/turnos/:id/fechar`, `POST /turnos-caixa/:id/fechar` |
 
 Repetir a chave de pagamento com os mesmos dados devolve o resultado anterior. Um orçamento pago não pode gerar nova venda. O Pix é confirmado pelo operador após conferir a conta. O cartão exige a aprovação na maquininha. O boleto mantém seu fluxo anterior. A integração bancária de boleto ainda aguarda conclusão. Crédito de devolução é compensado no Caixa, sem baixa em dinheiro ou banco. A emissão com múltiplos meios segue a ficha §6.37.
 
