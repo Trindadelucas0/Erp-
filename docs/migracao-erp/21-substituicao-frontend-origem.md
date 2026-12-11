@@ -17,6 +17,10 @@ Por decisão explícita do usuário em 11/12/2026, a cópia visual entra na `mai
 
 **Andamento da conexão (11/12/2026, branch `codex/frontend-origem-conexao`):** TypeScript do frontend e do backend e `check:no-json-storage` passam. Os tipos de WMS foram separados da API JSON da origem e as cinco gravações operacionais em armazenamento do navegador foram retiradas. O card **Turno do caixa** mantém as chamadas da origem e consulta, abre e fecha pelo Fastify, mas o pagamento do orçamento da interface copiada ainda usa contrato distinto do recebimento transacional do backend. O usuário determinou preservar a interface e seguir a regra da origem: o plano de receita de venda é escolhido automaticamente pelo sistema. Nenhuma validação de leitura/gravação das 92 páginas foi concluída.
 
+A tela de recebimento também passou a consultar sua configuração TEF pelo Fastify em `GET /receber-pagamento/tef`. Foram preparados os scripts de pré conferência e backup para a VPS, sem executar deploy ou migration. O contrato de pagamento e as demais telas continuam pendentes.
+
+Configurações → Integrações → TEF recebeu migration aditiva para provedor, endereço do agente, loja e terminal, com validação de endereço local no servidor. O cadastro de linhas de transporte recebeu rotas compatíveis com a interface para lista, criação, edição e exclusão protegida por empresa; o formulário público de admissão ainda precisa de seu contrato próprio. A geração local do cliente Prisma falhou por bloqueio da DLL no Windows; o esquema passou em `prisma validate`, mas a migration não foi aplicada nem testada no banco.
+
 1. Extrair os tipos usados por páginas do código de servidor da origem para contratos compartilhados, sem portar persistência JSON.
 2. Adaptar cada chamada e resposta às rotas Fastify existentes ou implementar a capacidade faltante no Fastify e no PostgreSQL, com sessão, empresa ativa e autorização no servidor.
 3. Remover as gravações locais não autorizadas e preservar o comportamento por estado de UI, URL ou persistência aprovada no backend.

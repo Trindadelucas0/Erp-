@@ -140,6 +140,10 @@ export async function rotasDeVendasCaixa(aplicacao: FastifyInstance): Promise<vo
   const identidade = (req: FastifyRequest) => ({ companyId: companyIdDaSessao(req), usuarioId: usuarioIdDaSessao(req) })
   aplicacao.get('/caixa', operarCaixa, async (req, reply) =>
     reply.header('Cache-Control', 'private, no-store').send(await consultarCaixa(identidade(req))))
+  aplicacao.get('/tef', operarCaixa, async (req, reply) => {
+    const caixa = await consultarCaixa(identidade(req))
+    return reply.header('Cache-Control', 'private, no-store').send({ tef: caixa.tef })
+  })
   const operarTurno = { preHandler: [...auth, middlewareDeAutorizacao('vendas:approve')], bodyLimit: 2048 }
   aplicacao.post('/caixa/turnos', operarTurno, (req) => {
     const dados = abrirTurnoSchema.safeParse(req.body)

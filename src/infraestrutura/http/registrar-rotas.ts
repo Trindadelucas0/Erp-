@@ -32,6 +32,7 @@ import { rotasDePedidosCompra } from '../../modulos/pedidos-compra/rotas-pedidos
 import { rotasDeOrcamentos } from '../../modulos/orcamentos/rotas-orcamentos.js'
 import { rotasPedidosVenda } from '../../modulos/pedidos-venda/rotas-pedidos-venda.js'
 import { rotasDeTurnoCaixaDaOrigem, rotasDeVendasCaixa } from '../../modulos/vendas-caixa/rotas-vendas-caixa.js'
+import { rotasLinhasTransporteDaOrigem } from '../../modulos/beneficios-rh/rotas-linhas-transporte-origem.js'
 import { rotasDeEstoque } from '../../modulos/estoque/rotas-estoque.js'
 import { rotasEstoqueEnderecos } from '../../modulos/estoque-enderecos/rotas-estoque-enderecos.js'
 import { rotasExpedicaoVendas } from '../../modulos/expedicao-vendas/rotas-expedicao-vendas.js'
@@ -86,6 +87,7 @@ export async function registrarRotas(aplicacao: FastifyInstance): Promise<void> 
   await aplicacao.register(rotasPedidosVenda, { prefix: '/pedidos-venda' })
   await aplicacao.register(rotasDeVendasCaixa, { prefix: '/receber-pagamento' })
   await aplicacao.register(rotasDeTurnoCaixaDaOrigem)
+  await aplicacao.register(rotasLinhasTransporteDaOrigem, { prefix: '/linhas-transporte' })
   await aplicacao.register(rotasDeEstoque, { prefix: '/estoque' })
   await aplicacao.register(rotasEstoqueEnderecos, { prefix: '/estoque-enderecos' })
   await aplicacao.register(rotasExpedicaoVendas, { prefix: '/logistica' })

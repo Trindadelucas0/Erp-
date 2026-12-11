@@ -22,10 +22,13 @@ export function montarUrlDoBancoDeDados(): string {
       .split(/\r?\n/)
       .map((linha) => linha.trim())
       .filter(Boolean)
-    if (!bancosPermitidos.includes(DB_NAME)) {
+    const destinoVpsExplicito = process.env.ERP_MAIN2_VPS === '1' &&
+      process.env.ERP_MAIN2_DB_NAME === DB_NAME &&
+      process.env.ERP_MAIN2_DB_HOST === DB_HOST
+    if (!bancosPermitidos.includes(DB_NAME) && !destinoVpsExplicito) {
       throw new Error(`Ambiente main2 aceita somente DB_NAME em: ${bancosPermitidos.join(', ') || '[não configurado]'}.`)
     }
-    if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(DB_HOST)) {
+    if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(DB_HOST) && !destinoVpsExplicito) {
       throw new Error('Ambiente main2 exige um PostgreSQL local.')
     }
   }

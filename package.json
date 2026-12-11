@@ -28,6 +28,8 @@
     "migrar:planos-financeiros": "tsx --import ./scripts/carregar-url-do-banco.ts scripts/importar-planos-financeiros.ts",
     "db:studio": "tsx scripts/executar-prisma.ts studio",
     "db:generate": "tsx scripts/executar-prisma.ts generate",
+    "deploy:preflight": "node scripts/preflight-main2-vps.mjs",
+    "deploy:backup": "node scripts/backup-main2-vps.mjs",
     "check:no-json-storage": "node scripts/verificar-sem-banco-json.mjs",
     "test": "vitest run --exclude \"frontend/**\"",
     "test:watch": "vitest",

@@ -107,10 +107,10 @@ export async function consultarCaixa({ companyId, usuarioId }: Identidade) {
       select: { id: true, nomeExibicao: true, tipo: true, permitirParcelamento: true, taxas: { select: { numeroParcelas: true } } },
       orderBy: { nomeExibicao: 'asc' },
     }),
-    db.configuracaoTef.findUnique({ where: { companyId }, select: { ativo: true, enderecoLocal: true, permitirContingencia: true } }),
+    db.configuracaoTef.findUnique({ where: { companyId }, select: { ativo: true, enderecoLocal: true, provedor: true, enderecoAgente: true, codigoLoja: true, terminal: true, permitirContingencia: true } }),
   ])
   const operador = turno ? await db.user.findUnique({ where: { id: usuarioId }, select: { name: true } }) : null
-  return { contas, planos, cartoes, tef: tef ?? { ativo: false, enderecoLocal: 'http://127.0.0.1:9090', permitirContingencia: false }, turno: turno && {
+  return { contas, planos, cartoes, tef: tef ?? { ativo: false, enderecoLocal: 'http://127.0.0.1:9090', provedor: 'simulador', enderecoAgente: 'http://localhost:8686', codigoLoja: '', terminal: '', permitirContingencia: true }, turno: turno && {
     id: turno.id, numero: turno.numero, abertoEm: turno.abertoEm, valorAbertura: turno.valorAbertura,
     carteira: turno.carteira.nome, valorVendas: somar(turno.pagamentos.map((p) => p.valor)),
     operadorNome: operador?.name ?? '', quantidadeVendas: new Set(turno.pagamentos.map((p) => p.vendaId)).size,

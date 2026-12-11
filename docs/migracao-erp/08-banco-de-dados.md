@@ -1,5 +1,11 @@
 # Banco independente da main2
 
+## Preparação da VPS para a interface completa (em desenvolvimento)
+
+Os scripts `deploy:preflight` e `deploy:backup` foram acrescentados na branch de integração e **ainda não representam uma entrega da interface**. Na VPS, o `.env` da raiz deverá conter `ERP_MAIN2_VPS=1`, `ERP_MAIN2_DB_NAME` igual a `DB_NAME` e `ERP_MAIN2_DB_HOST` igual a `DB_HOST`. A trava `.main2-db-guard` só permite o destino da VPS quando os três valores são explícitos e iguais à conexão ativa. O pré conferência exige branch `main2` limpa, URL pública HTTPS terminada em `/api`, ferramentas PostgreSQL instaladas e confirma por consulta somente leitura o nome do banco conectado. Não imprime a senha.
+
+Após o merge e push da integração validada, a ordem na raiz `~/PROJETOS/Erp-` será: `git fetch origin`, `git switch main2`, `git pull --ff-only origin main2`, `npm install`, `npm --prefix frontend install`, `npm run deploy:preflight`, `npm run deploy:backup`, `npm run db:migrate:deploy`, `npm run db:sync-permissoes`, `npm run build`, `pm2 restart erp-api erp-web`. O backup cria dump PostgreSQL e arquivo de `uploads` (quando existir) em `../erp-backups/main2`, fora do Git, com permissões restritas. Se qualquer comando anterior falhar, não reiniciar os serviços. A instalação atual não passou por esse processo nesta branch.
+
 O destino utiliza PostgreSQL com Prisma. O script `scripts/carregar-url-do-banco.ts` monta `DATABASE_URL` a partir de `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` e `DB_PASSWORD`; `prisma/schema.prisma` declara PostgreSQL. A origem usa `frontend/dados/db.json`. Não importar esse arquivo como banco definitivo nem copiar dados reais sem decisão específica.
 
 Antes de executar qualquer migration ou iniciar serviços da `main2`:

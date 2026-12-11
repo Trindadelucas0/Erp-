@@ -2315,6 +2315,10 @@ model ConfiguracaoTef {
   company               Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   ativo                 Boolean  @default(false)
   enderecoLocal         String   @default("http://127.0.0.1:9090")
+  provedor              String   @default("simulador")
+  enderecoAgente         String   @default("http://localhost:8686")
+  codigoLoja             String   @default("")
+  terminal              String   @default("")
   permitirContingencia  Boolean  @default(false)
   updatedAt             DateTime @updatedAt
 }
