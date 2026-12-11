@@ -21,7 +21,13 @@ type Dre = {
   receitas: number
   despesas: number
   resultado: number
-  vendas: { receitaMercadorias: number; custoEstimado: number; margemBruta: number; margemPercentual: number }
+  vendas: {
+    receita: number
+    custoEstimado: number | null
+    margemEstimada: number | null
+    margemPercentual: number | null
+    itensSemCusto: number
+  }
 }
 
 function Conteudo() {
@@ -75,8 +81,12 @@ function Conteudo() {
             <Indicador rotulo="Resultado" valor={moeda(dre.resultado)} tom={dre.resultado >= 0 ? 'bom' : 'ruim'} detalhe={dre.resultado >= 0 ? 'Lucro no período' : 'Prejuízo no período'} />
             <Indicador
               rotulo="Margem bruta das vendas (estimada)"
-              valor={`${dre.vendas.margemPercentual.toLocaleString('pt-BR')}%`}
-              detalhe={`${moeda(dre.vendas.receitaMercadorias)} vendidos − ${moeda(dre.vendas.custoEstimado)} de custo`}
+              valor={dre.vendas.margemPercentual == null ? '—' : `${dre.vendas.margemPercentual.toLocaleString('pt-BR')}%`}
+              detalhe={
+                dre.vendas.custoEstimado == null
+                  ? `${moeda(dre.vendas.receita)} vendidos - custo ainda não informado`
+                  : `${moeda(dre.vendas.receita)} vendidos - ${moeda(dre.vendas.custoEstimado)} de custo`
+              }
             />
           </section>
 
