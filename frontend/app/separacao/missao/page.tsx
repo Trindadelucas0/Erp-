@@ -27,11 +27,9 @@ import {
   type MetasSeparacao,
 } from '@/lib/missoes-separacao'
 import { ROTULO_PRIORIDADE, ROTULO_STATUS, ROTULO_TIPO_OPERACAO, type StatusRequisicao, type TipoOperacaoRequisicao } from '@/lib/requisicoes-wms'
-import type { MissaoTela } from '@/lib/servidor/missoes-separacao'
-import type { TarefaDoDeposito } from '@/lib/servidor/convocacao'
+import type { MissaoTela, TarefaDoDeposito, LeituraSeparacao } from '@/lib/contratos-interface-wms'
 import { EVENTO_CONVOCACAO } from '@/components/logistica/aviso-tarefa-critica'
 import { TELAS_DO_COLETOR } from '@/lib/funcoes-logistica'
-import type { LeituraSeparacao } from '@/lib/servidor/logistica'
 import { cn } from '@/lib/utils'
 
 type RespostaMinha = {

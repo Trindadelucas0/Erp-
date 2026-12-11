@@ -13,7 +13,7 @@ import { classesCampo } from '@/components/ui/classes-campo'
 import { clienteHttp } from '@/services/api'
 import { extrairMensagemApi } from '@/lib/extrair-mensagem-api'
 import { ROTULO_STATUS_CONFERENCIA, formatarQtd, type StatusConferencia } from '@/lib/missoes-separacao'
-import type { ConferenciaTela } from '@/lib/servidor/missoes-separacao'
+import type { ConferenciaTela } from '@/lib/contratos-interface-wms'
 import { cn } from '@/lib/utils'
 
 type ItemLista = Omit<ConferenciaTela, 'itens'> & { quantidadeItens: number; souSeparador: boolean; podeConferirSozinho?: boolean }

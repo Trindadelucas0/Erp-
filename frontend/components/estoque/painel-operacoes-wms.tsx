@@ -14,7 +14,7 @@ import { cabeNoCode128 } from '@/lib/codigo-barras'
 import { imprimirEtiquetas, type Etiqueta } from '@/lib/imprimir-etiquetas'
 import { extrairMensagemApi } from '@/lib/extrair-mensagem-api'
 import { formatarQtd } from '@/lib/missoes-separacao'
-import type { IndicadoresWms, LinhaCiclico, ParametrosCiclico } from '@/lib/servidor/wms-operacoes'
+import type { IndicadoresWms, LinhaCiclico, ParametrosCiclico } from '@/lib/contratos-interface-wms'
 import { clienteHttp } from '@/services/api'
 import { cn } from '@/lib/utils'
 

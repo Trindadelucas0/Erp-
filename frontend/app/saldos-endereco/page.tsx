@@ -15,7 +15,7 @@ import { classesCampo } from '@/components/ui/classes-campo'
 import { clienteHttp } from '@/services/api'
 import { extrairMensagemApi } from '@/lib/extrair-mensagem-api'
 import { formatarQtd } from '@/lib/missoes-separacao'
-import type { LinhaSaldoProduto } from '@/lib/servidor/estoque-enderecos'
+import type { LinhaSaldoProduto } from '@/lib/contratos-interface-wms'
 import { cn } from '@/lib/utils'
 
 type Movimento = {

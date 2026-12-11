@@ -10,7 +10,7 @@ import { classesCampo } from '@/components/ui/classes-campo'
 import { clienteHttp } from '@/services/api'
 import { extrairMensagemApi } from '@/lib/extrair-mensagem-api'
 import { formatarQtd } from '@/lib/missoes-separacao'
-import type { AjusteInventario } from '@/lib/servidor/estoque-enderecos'
+import type { AjusteInventario } from '@/lib/contratos-interface-wms'
 
 type Pendente = AjusteInventario & { estoque: number; semEndereco: number }
 type Dados = { pendentes: Pendente[]; decididos: AjusteInventario[]; podeDecidir: boolean }

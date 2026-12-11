@@ -25,7 +25,7 @@ import {
   type StatusConferencia,
   type StatusMissao,
 } from '@/lib/missoes-separacao'
-import type { ConferenciaTela, MissaoTela } from '@/lib/servidor/missoes-separacao'
+import type { ConferenciaTela, MissaoTela } from '@/lib/contratos-interface-wms'
 import { ROTULO_STATUS, type StatusRequisicao } from '@/lib/requisicoes-wms'
 import { cn } from '@/lib/utils'
 
