@@ -1,181 +1,378 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+/**
+ * Logística › Saldo por endereço — quanto de cada produto está em cada endereço (picking e
+ * pulmão), o que já está prometido a separações, o que está na expedição e o que ainda não
+ * tem endereço. O ajuste lança a contagem de um endereço (inventário ou guarda inicial).
+ */
+import { FormEvent, useCallback, useEffect, useState } from 'react'
 import { ProtegerRota } from '@/components/compartilhado/proteger-rota'
+import { AbasEnderecos } from '@/components/estoque/abas-enderecos'
+import { PainelOperacoesWms } from '@/components/estoque/painel-operacoes-wms'
+import { PainelAjustesInventario } from '@/components/estoque/painel-ajustes-inventario'
 import { Button } from '@/components/ui/button'
-import { CardPadrao } from '@/components/ui/card-padrao'
-import { InputPadrao } from '@/components/ui/input-padrao'
-import { TituloPagina } from '@/components/ui/titulo-pagina'
-import { usePermissao } from '@/hooks/use-permissao'
-import { extrairMensagemApi } from '@/lib/extrair-mensagem-api'
+import { classesCampo } from '@/components/ui/classes-campo'
 import { clienteHttp } from '@/services/api'
+import { extrairMensagemApi } from '@/lib/extrair-mensagem-api'
+import { formatarQtd } from '@/lib/missoes-separacao'
+import type { LinhaSaldoProduto } from '@/lib/servidor/estoque-enderecos'
+import { cn } from '@/lib/utils'
 
-type Posicao = { id: string; lote: string; quantidade: string; endereco: { codigoCompleto: string; status: string } }
-type Produto = {
-  id: string; nomeVenda: string; sku: string | null; unidade: string
-  fisico: number; reservado: number; bloqueado: number; enderecado: number; semEndereco: number; posicoes: Posicao[]
+type Movimento = {
+  id: string
+  produtoId: string
+  endereco: string
+  delta: number
+  saldo: number
+  motivo: string
+  usuarioNome: string
+  em: string
 }
-type Resultado = { linhas: Produto[]; total: number; porPagina: number }
-type Movimento = { id: string; produto: string; endereco: string; lote: string; anterior: string; quantidade: string; operador: string; motivo: string; createdAt: string }
-type Ajuste = { produto: Produto; endereco: string; lote: string; quantidade: string; motivo: string }
-const numero = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 4 })
-const fmt = (valor: number | string) => numero.format(Number(valor))
 
-function Conteudo() {
-  const podeAjustar = usePermissao('estoque:edit')
+const ROTULO_TIPO: Record<string, string> = { picking: 'Picking', pulmao: 'Pulmão' }
+const ROTULO_AREA: Record<string, string> = { recebimento: 'recebimento', expedicao: 'expedição', avaria: 'avaria (não vende)', quarentena: 'quarentena (não vende)' }
+
+function dataHora(iso: string) {
+  return new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
+function ConteudoSaldos() {
   const [busca, setBusca] = useState('')
-  const [filtro, setFiltro] = useState({ q: '', pagina: 1 })
-  const [resultado, setResultado] = useState<Resultado | null>(null)
-  const [historico, setHistorico] = useState<Movimento[]>([])
+  const [termo, setTermo] = useState('')
+  const [linhas, setLinhas] = useState<LinhaSaldoProduto[] | null>(null)
+  const [movimentos, setMovimentos] = useState<Movimento[]>([])
   const [erro, setErro] = useState('')
-  const [aviso, setAviso] = useState('')
-  const [ajuste, setAjuste] = useState<Ajuste | null>(null)
+  const [aviso, setAviso] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
+  const [produtoId, setProdutoId] = useState('')
+  const [endereco, setEndereco] = useState('')
+  const [quantidade, setQuantidade] = useState('')
+  const [motivo, setMotivo] = useState('')
   const [salvando, setSalvando] = useState(false)
-  const [recarregar, setRecarregar] = useState(0)
-  const pendente = useRef<{ chave: string; id: string } | null>(null)
+  const [guardando, setGuardando] = useState('')
+  const [avisoGuarda, setAvisoGuarda] = useState<{ produtoId: string; tipo: 'ok' | 'erro'; texto: string } | null>(null)
+  const [versaoPainel, setVersaoPainel] = useState(0)
+
+  const carregar = useCallback(async () => {
+    try {
+      const [s, m] = await Promise.all([
+        clienteHttp.get<{ linhas: LinhaSaldoProduto[] }>('/estoque-enderecos', { params: { q: termo || undefined } }),
+        clienteHttp.get<{ movimentos: Movimento[] }>('/estoque-enderecos/movimentos'),
+      ])
+      setLinhas(s.data.linhas)
+      setMovimentos(m.data.movimentos)
+      setErro('')
+    } catch (e) {
+      setErro(extrairMensagemApi(e, 'Não foi possível carregar os saldos por endereço.'))
+    }
+  }, [termo])
 
   useEffect(() => {
-    const controle = new AbortController()
-    setResultado(null)
-    setHistorico([])
-    setErro('')
-    Promise.all([
-      clienteHttp.get<Resultado>('/estoque-enderecos', { params: filtro, signal: controle.signal }),
-      clienteHttp.get<{ movimentos: Movimento[] }>('/estoque-enderecos/movimentos', { signal: controle.signal }),
-    ]).then(([saldos, movimentos]) => {
-      if (controle.signal.aborted) return
-      setResultado(saldos.data)
-      setHistorico(movimentos.data.movimentos)
-    }).catch((falha) => {
-      if (!controle.signal.aborted) setErro(extrairMensagemApi(falha, 'Não foi possível consultar o estoque por endereço.'))
-    })
-    return () => controle.abort()
-  }, [filtro, recarregar])
+    void carregar()
+  }, [carregar])
 
-  function preparar(produto: Produto, posicao?: Posicao) {
-    setAviso('')
-    setAjuste({
-      produto,
-      endereco: posicao?.endereco.codigoCompleto ?? '',
-      lote: posicao?.lote ?? '',
-      quantidade: posicao?.quantidade.replace('.', ',') ?? '',
-      motivo: '',
-    })
-    pendente.current = null
+  function preparar(l: LinhaSaldoProduto, codigo: string, atual: number) {
+    setProdutoId(l.produtoId)
+    setEndereco(codigo)
+    setQuantidade(String(atual).replace('.', ','))
+    setAviso(null)
+    document.getElementById('ajuste-quantidade')?.focus()
   }
 
-  function alterar(campo: 'endereco' | 'lote' | 'quantidade' | 'motivo', valor: string) {
-    setAjuste((atual) => atual && { ...atual, [campo]: valor })
-  }
-
-  async function salvar() {
-    if (!ajuste || salvando) return
-    const endereco = ajuste.endereco.trim().toUpperCase()
-    const lote = ajuste.lote.trim()
-    const anterior = ajuste.produto.posicoes.find((p) => p.endereco.codigoCompleto === endereco && p.lote === lote)
-    const dados = {
-      produtoId: ajuste.produto.id, endereco, lote, quantidade: ajuste.quantidade,
-      saldoEsperado: anterior?.quantidade ?? '0', motivo: ajuste.motivo,
-    }
+  async function ajustar(e: FormEvent) {
+    e.preventDefault()
     setSalvando(true)
-    setAviso('')
+    setAviso(null)
     try {
-      const chave = JSON.stringify(dados)
-      if (pendente.current?.chave !== chave) pendente.current = { chave, id: crypto.randomUUID() }
-      await clienteHttp.post('/estoque-enderecos/ajuste', { ...dados, operacaoId: pendente.current.id })
-      pendente.current = null
-      setAjuste(null)
-      setAviso('Ajuste registrado.')
-      setRecarregar((valor) => valor + 1)
+      await clienteHttp.post('/estoque-enderecos/ajuste', { produtoId, endereco, quantidade, motivo })
+      setAviso({ tipo: 'ok', texto: `Saldo de ${endereco.toUpperCase()} ajustado para ${quantidade}.` })
+      setQuantidade('')
+      setMotivo('')
+      await carregar()
     } catch (falha) {
-      setAviso(extrairMensagemApi(falha, 'Não foi possível registrar o ajuste.'))
+      setAviso({ tipo: 'erro', texto: extrairMensagemApi(falha, 'Não foi possível ajustar o saldo.') })
     } finally {
       setSalvando(false)
     }
   }
 
+  async function gerarGuarda(l: LinhaSaldoProduto) {
+    setGuardando(l.produtoId)
+    setAvisoGuarda(null)
+    try {
+      const { data } = await clienteHttp.post<{ requisicoes: { numero: number; destinoCodigo: string | null; quantidade: number | null }[] }>(
+        '/estoque-enderecos/guardar',
+        { produtoId: l.produtoId }
+      )
+      const ordens = data.requisicoes
+        .map((r) => `nº ${r.numero}: ${formatarQtd(Number(r.quantidade ?? 0))} para ${r.destinoCodigo ?? 'endereço a definir'}`)
+        .join('; ')
+      setAvisoGuarda({ produtoId: l.produtoId, tipo: 'ok', texto: `Guarda criada (${ordens}). Está em Logística › Requisições.` })
+      await carregar()
+      setVersaoPainel((v) => v + 1)
+    } catch (falha) {
+      setAvisoGuarda({ produtoId: l.produtoId, tipo: 'erro', texto: extrairMensagemApi(falha, 'Não foi possível gerar a guarda.') })
+    } finally {
+      setGuardando('')
+    }
+  }
+
+  const nomeProduto = (id: string) => linhas?.find((l) => l.produtoId === id)?.produtoNome ?? id
+
   return (
-    <main className="min-w-0 space-y-5">
-      <TituloPagina caminho="Logística > Saldo por endereço">Saldo por endereço</TituloPagina>
-      <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
-        e.preventDefault()
-        setAjuste(null)
-        setFiltro({ q: busca.trim(), pagina: 1 })
-      }}>
-        <InputPadrao rotulo="Buscar produto, SKU ou endereço" value={busca} maxLength={120} onChange={(e) => setBusca(e.target.value)} />
-        <Button type="submit">Buscar</Button>
+    <div className="mx-auto w-full max-w-6xl space-y-4">
+      <div>
+        <h1 className="text-lg font-bold">Saldo por endereço</h1>
+        <p className="text-sm text-muted-foreground">
+          A separação tira primeiro do picking e depois do pulmão. Quando o picking fica abaixo do mínimo, o sistema cria uma
+          reposição. O estoque total (físico) só baixa na expedição.
+        </p>
+      </div>
+
+      <AbasEnderecos atual="saldos" />
+
+      <PainelOperacoesWms key={versaoPainel} podeGravar aoMudar={() => void carregar()} />
+
+      <PainelAjustesInventario aoMudar={() => void carregar()} />
+
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          setTermo(busca.trim())
+        }}
+      >
+        <div className="space-y-1">
+          <label htmlFor="busca-saldos" className="text-sm font-medium">
+            Buscar produto, SKU ou endereço
+          </label>
+          <input id="busca-saldos" name="busca-saldos" className={classesCampo} value={busca} onChange={(e) => setBusca(e.target.value)} />
+        </div>
+        <Button type="submit" variant="outline">
+          Buscar
+        </Button>
       </form>
-      {aviso && <p role="status" className="rounded-md border p-3">{aviso}</p>}
-      {ajuste && podeAjustar && (
-        <CardPadrao titulo="Ajustar saldo de um endereço" descricao={ajuste.produto.nomeVenda}>
-          <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void salvar() }}>
-            <InputPadrao rotulo="Código completo do endereço WMS" required maxLength={120} value={ajuste.endereco}
-              autoFocus autoCapitalize="characters" onChange={(e) => alterar('endereco', e.target.value)} />
-            <InputPadrao rotulo="Lote (opcional)" maxLength={80} value={ajuste.lote} onChange={(e) => alterar('lote', e.target.value)} />
-            <InputPadrao rotulo="Quantidade contada" required inputMode="decimal" value={ajuste.quantidade}
-              maxLength={19} onChange={(e) => alterar('quantidade', e.target.value)} />
-            <InputPadrao rotulo="Motivo" required minLength={3} maxLength={300} value={ajuste.motivo}
-              onChange={(e) => alterar('motivo', e.target.value)} />
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar ajuste'}</Button>
-              <Button type="button" variant="outline" disabled={salvando} onClick={() => setAjuste(null)}>Cancelar</Button>
-            </div>
-          </form>
-        </CardPadrao>
-      )}
-      {erro ? <p role="alert" className="text-destructive">{erro}</p> : !resultado && <p role="status">Carregando saldos…</p>}
-      {resultado && (
-        <>
-          <p className="text-sm text-muted-foreground">O estoque legado aparece como sem endereço até a contagem de cada posição. A reserva e o bloqueio são totais do produto.</p>
-          {resultado.linhas.length === 0 && <p>Nenhum produto encontrado.</p>}
-          {resultado.linhas.map((produto) => (
-            <CardPadrao key={produto.id} titulo={produto.nomeVenda} descricao={produto.sku ?? undefined}
-              acoes={podeAjustar && <Button type="button" variant="outline" disabled={salvando} onClick={() => preparar(produto)}>Ajustar endereço</Button>}>
-              <dl className="mb-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-5">
-                {([
-                  ['Físico', produto.fisico], ['Endereçado', produto.enderecado], ['Sem endereço', produto.semEndereco],
-                  ['Reservado', produto.reservado], ['Bloqueado', produto.bloqueado],
-                ] as const).map(([rotulo, quantidade]) => (
-                  <div key={rotulo}><dt className="text-muted-foreground">{rotulo}</dt><dd className="font-medium">{fmt(quantidade)} {produto.unidade}</dd></div>
-                ))}
-              </dl>
-              {produto.posicoes.length === 0 ? <p className="text-sm">Nenhuma posição com saldo.</p> : (
-                <ul className="divide-y rounded-md border">
-                  {produto.posicoes.map((posicao) => (
-                    <li key={posicao.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-                      <div>
-                        <p className="font-medium">{posicao.endereco.codigoCompleto} · {fmt(posicao.quantidade)} {produto.unidade}</p>
-                        <p className="text-muted-foreground">{posicao.lote ? `Lote ${posicao.lote}` : 'Sem lote informado'} · {posicao.endereco.status}</p>
-                      </div>
-                      {podeAjustar && <Button type="button" variant="outline" size="sm"
-                        disabled={salvando} onClick={() => preparar(produto, posicao)}>Ajustar</Button>}
-                    </li>
-                  ))}
-                </ul>
+
+      {erro ? (
+        <p className="text-sm text-destructive" role="alert">
+          {erro}
+        </p>
+      ) : null}
+
+      <section aria-labelledby="titulo-ajuste" className="space-y-2 rounded-lg border-2 border-border bg-card p-4">
+        <h2 id="titulo-ajuste" className="font-semibold">
+          Ajustar saldo de um endereço
+        </h2>
+        <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end" onSubmit={(e) => void ajustar(e)}>
+          <div className="space-y-1 lg:col-span-2">
+            <label htmlFor="ajuste-produto" className="text-sm font-medium">
+              Produto
+            </label>
+            <select id="ajuste-produto" name="ajuste-produto" className={classesCampo} value={produtoId} onChange={(e) => setProdutoId(e.target.value)}>
+              <option value="">Escolha…</option>
+              {(linhas ?? []).map((l) => (
+                <option key={l.produtoId} value={l.produtoId}>
+                  {l.produtoNome}
+                  {l.sku ? ` (${l.sku})` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="ajuste-endereco" className="text-sm font-medium">
+              Endereço
+            </label>
+            <input id="ajuste-endereco" name="ajuste-endereco" className={classesCampo} value={endereco} onChange={(e) => setEndereco(e.target.value)} />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="ajuste-quantidade" className="text-sm font-medium">
+              Quantidade contada
+            </label>
+            <input
+              id="ajuste-quantidade"
+              name="ajuste-quantidade"
+              inputMode="decimal"
+              className={classesCampo}
+              value={quantidade}
+              onChange={(e) => setQuantidade(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="ajuste-motivo" className="text-sm font-medium">
+              Motivo
+            </label>
+            <input
+              id="ajuste-motivo"
+              name="ajuste-motivo"
+              className={classesCampo}
+              placeholder="Ex.: inventário"
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+            />
+          </div>
+          <div className="sm:col-span-2 lg:col-span-5">
+            <Button type="submit" disabled={salvando || !produtoId || !endereco.trim() || !quantidade.trim() || !motivo.trim()}>
+              Gravar saldo do endereço
+            </Button>
+          </div>
+        </form>
+        {aviso ? (
+          <p role={aviso.tipo === 'erro' ? 'alert' : 'status'} className={cn('text-sm', aviso.tipo === 'erro' ? 'text-destructive' : 'text-emerald-700')}>
+            {aviso.texto}
+          </p>
+        ) : null}
+      </section>
+
+      <section aria-labelledby="titulo-saldos" className="space-y-2">
+        <h2 id="titulo-saldos" className="font-semibold">
+          Produtos ({linhas?.length ?? 0})
+        </h2>
+        {linhas == null && !erro ? <p className="text-sm text-muted-foreground">Carregando…</p> : null}
+        {linhas?.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum produto encontrado.</p> : null}
+        <ul className="space-y-3">
+          {(linhas ?? []).map((l) => (
+            <li key={l.produtoId} className="rounded-lg border-2 border-border bg-card p-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="font-semibold">
+                  {l.produtoNome}
+                  <span className="text-sm font-normal text-muted-foreground"> · SKU {l.sku ?? '—'}</span>
+                </p>
+                <p className="text-sm">
+                  Físico {formatarQtd(l.estoque)} {l.unidade} · em endereços {formatarQtd(l.enderecado)} · na expedição{' '}
+                  {formatarQtd(l.emExpedicao)} ·{' '}
+                  <span className={cn(l.controlaEndereco && Math.abs(l.semEndereco) > 1e-9 && 'font-semibold text-amber-700')}>
+                    sem endereço {formatarQtd(l.semEndereco)}
+                  </span>
+                </p>
+              </div>
+              {l.semEndereco > 1e-9 ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <Button type="button" size="sm" variant="outline" disabled={guardando === l.produtoId} onClick={() => void gerarGuarda(l)}>
+                    Gerar guarda de {l.produtoNome}
+                  </Button>
+                  <span className="text-xs text-muted-foreground">
+                    O sistema escolhe o endereço: picking com espaço, depois pulmão, depois endereço livre.
+                  </span>
+                </div>
+              ) : null}
+              {avisoGuarda?.produtoId === l.produtoId ? (
+                <p
+                  role={avisoGuarda.tipo === 'erro' ? 'alert' : 'status'}
+                  className={cn('mt-1 text-sm', avisoGuarda.tipo === 'erro' ? 'text-destructive' : 'text-emerald-700')}
+                >
+                  {avisoGuarda.texto}
+                </p>
+              ) : null}
+              {!l.controlaEndereco ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Sem controle por endereço ainda: a separação usa o primeiro endereço do cadastro. Grave o saldo de um endereço para
+                  começar a controlar.
+                </p>
+              ) : null}
+              {l.enderecos.length ? (
+                <div className="mt-2 overflow-x-auto">
+                  <table className="w-full min-w-[40rem] text-sm">
+                    <caption className="sr-only">Endereços de {l.produtoNome}</caption>
+                    <thead>
+                      <tr className="border-b border-border text-left text-muted-foreground">
+                        <th className="px-2 py-1">Endereço</th>
+                        <th className="px-2 py-1">Tipo</th>
+                        <th className="px-2 py-1 text-right">Saldo</th>
+                        <th className="px-2 py-1 text-right">Prometido a separações</th>
+                        <th className="px-2 py-1 text-right">Mínimo / capacidade</th>
+                        <th className="px-2 py-1">Situação</th>
+                        <th className="px-2 py-1">Ação</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {l.enderecos.map((e) => {
+                        const abaixo = e.tipo === 'picking' && e.minimo > 0 && e.quantidade < e.minimo
+                        return (
+                          <tr key={e.endereco} className="border-b border-border last:border-0">
+                            <td className="px-2 py-1 font-mono">{e.endereco}</td>
+                            <td className="px-2 py-1">
+                              {e.area ? `Área de ${ROTULO_AREA[e.area] ?? e.area}` : e.tipo ? ROTULO_TIPO[e.tipo] : 'Fora do cadastro'}
+                            </td>
+                            <td className="px-2 py-1 text-right tabular-nums">{formatarQtd(e.quantidade)}</td>
+                            <td className="px-2 py-1 text-right tabular-nums">{formatarQtd(e.reservado)}</td>
+                            <td className="px-2 py-1 text-right tabular-nums">
+                              {e.minimo ? formatarQtd(e.minimo) : '—'} / {e.capacidade ? formatarQtd(e.capacidade) : '—'}
+                            </td>
+                            <td className="px-2 py-1">
+                              {e.bloqueadoAteContagem ? (
+                                <span className="font-semibold text-destructive">Bloqueado até contagem</span>
+                              ) : abaixo ? (
+                                <span className="font-semibold text-amber-700">Abaixo do mínimo</span>
+                              ) : (
+                                'OK'
+                              )}
+                            </td>
+                            <td className="px-2 py-1">
+                              <Button type="button" size="sm" variant="outline" onClick={() => preparar(l, e.endereco, e.quantidade)}>
+                                Ajustar {e.endereco}
+                              </Button>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="mt-1 text-xs text-muted-foreground">Nenhum endereço no cadastro do produto.</p>
               )}
-            </CardPadrao>
+            </li>
           ))}
-          <nav aria-label="Páginas de produtos" className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" disabled={filtro.pagina <= 1} onClick={() => setFiltro({ ...filtro, pagina: filtro.pagina - 1 })}>Anterior</Button>
-            <span className="text-sm">Página {filtro.pagina} · {resultado.total} produtos</span>
-            <Button type="button" variant="outline" disabled={filtro.pagina * resultado.porPagina >= resultado.total}
-              onClick={() => setFiltro({ ...filtro, pagina: filtro.pagina + 1 })}>Próxima</Button>
-          </nav>
-          <CardPadrao titulo="Histórico recente de ajustes">
-            {historico.length ? <ul className="divide-y">
-              {historico.map((m) => <li key={m.id} className="py-2 text-sm">
-                <p className="font-medium">{m.produto} · {m.endereco}{m.lote && ` · Lote ${m.lote}`}</p>
-                <p>{fmt(m.anterior)} → {fmt(m.quantidade)} · {m.motivo}</p>
-                <p className="text-muted-foreground">{m.operador} · {new Date(m.createdAt).toLocaleString('pt-BR')}</p>
-              </li>)}
-            </ul> : <p className="text-sm">Nenhum ajuste registrado.</p>}
-          </CardPadrao>
-        </>
-      )}
-    </main>
+        </ul>
+      </section>
+
+      <section aria-labelledby="titulo-movimentos" className="space-y-2">
+        <h2 id="titulo-movimentos" className="font-semibold">
+          Últimas movimentações
+        </h2>
+        {movimentos.length ? (
+          <div className="overflow-x-auto rounded-lg border-2 border-border bg-card">
+            <table className="w-full min-w-[48rem] text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-muted-foreground">
+                  <th className="px-3 py-2">Quando</th>
+                  <th className="px-3 py-2">Produto</th>
+                  <th className="px-3 py-2">Endereço</th>
+                  <th className="px-3 py-2 text-right">Movimento</th>
+                  <th className="px-3 py-2 text-right">Saldo depois</th>
+                  <th className="px-3 py-2">Motivo</th>
+                  <th className="px-3 py-2">Quem</th>
+                </tr>
+              </thead>
+              <tbody>
+                {movimentos.slice(0, 50).map((m) => (
+                  <tr key={m.id} className="border-b border-border last:border-0">
+                    <td className="px-3 py-2">{dataHora(m.em)}</td>
+                    <td className="px-3 py-2">{nomeProduto(m.produtoId)}</td>
+                    <td className="px-3 py-2 font-mono">{m.endereco}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">
+                      {m.delta > 0 ? '+' : ''}
+                      {formatarQtd(m.delta)}
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums">{formatarQtd(m.saldo)}</td>
+                    <td className="px-3 py-2">{m.motivo}</td>
+                    <td className="px-3 py-2">{m.usuarioNome}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Nenhuma movimentação ainda.</p>
+        )}
+      </section>
+    </div>
   )
 }
 
 export default function PaginaSaldosEndereco() {
-  return <ProtegerRota chaveDaPagina="saldos-endereco"><Conteudo /></ProtegerRota>
+  return (
+    <ProtegerRota chaveDaPagina="saldos-endereco">
+      <ConteudoSaldos />
+    </ProtegerRota>
+  )
 }

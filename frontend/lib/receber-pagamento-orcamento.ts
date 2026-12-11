@@ -4,6 +4,8 @@ import {
   type FormaPagamentoUi,
 } from '@/lib/receber-pagamento-desenvolvimento'
 import { OPCOES_CONDICAO_PAGAMENTO } from '@/lib/orcamento-layout'
+import { precoNaCondicao } from '@/lib/financeiro/condicoes-pagamento'
+import type { CustoDaCondicao, PagamentoNegociado, RegrasPagamento } from '@/lib/financeiro/regras-pagamento'
 
 export type OrcamentoRecebimento = {
   id: string
@@ -17,6 +19,26 @@ export type OrcamentoRecebimento = {
   telefone: string
   email: string
   condicaoPagamento: string
+  /** Condição cadastrada: nome e formas aceitas (vazio = orçamento antigo, aceita qualquer forma). */
+  condicaoPagamentoNome?: string | null
+  formasPagamento?: string[]
+  /** Com condição cadastrada que aceita crédito: máximo de parcelas. */
+  parcelasCredito?: number | null
+  /** Parcelas no crédito previstas no orçamento. */
+  parcelasEscolhidas?: number | null
+  /** Crédito do cliente (devoluções) disponível hoje. */
+  creditoDisponivel?: number
+  /** Crédito que não entra neste orçamento: veio de venda paga em forma mais cara que a negociada. */
+  creditoBloqueado?: number
+  /** Crédito que o vendedor marcou no orçamento para usar. */
+  creditoUsado?: number
+  /** Forma negociada no orçamento e as regras de custo da forma (Parâmetros de vendas). */
+  pagamentoNegociado?: PagamentoNegociado | null
+  regrasPagamento?: RegrasPagamento
+  /** Custos (para a empresa) cadastrados na condição do orçamento; null sem condição. */
+  custoCondicao?: CustoDaCondicao | null
+  /** % da condição que o vendedor embutiu no preço do orçamento. */
+  ajusteCondicaoPercentual?: number
   descontoTotal: number
   valorFrete: number
   outrasDespesas: number
@@ -40,6 +62,7 @@ export type OrcamentoListaReceber = {
   clienteNome: string
   vendedorId: string
   condicaoPagamento: string
+  condicaoPagamentoNome?: string | null
   total: number
   chamadoAtendente: boolean
   vendaChamadoId: string | null
@@ -52,17 +75,41 @@ export function rotuloCondicaoPagamento(valor: string) {
   return OPCOES_CONDICAO_PAGAMENTO.find((item) => item.value === valor)?.label ?? valor
 }
 
-export function tituloParcelasDoPedido(pedido: { condicaoPagamento?: string | null; parametroBoletoNome?: string | null; formaPaga?: string | null }) {
+/**
+ * Título do bloco de parcelas na tela do pedido de venda: só fala em boleto ou cartão
+ * quando a venda é mesmo nessa forma. `formaPaga` é a forma recebida no caixa (vazio = ainda não pago).
+ */
+export function tituloParcelasDoPedido(pedido: {
+  condicaoPagamento?: string | null
+  formasPagamento?: string[] | null
+  parametroBoletoNome?: string | null
+  formaPaga?: string | null
+}): string {
   const paga = pedido.formaPaga ?? ''
-  if (paga === 'boleto') return 'Parcelas do boleto'
-  if (paga === 'cartao_credito' || paga === 'cartao_debito') return 'Parcelas do cartão (a receber da adquirente)'
-  if (paga.includes('+')) return 'Parcelas do pagamento'
-  if (paga) return 'Parcelas recebidas no caixa'
-  return pedido.condicaoPagamento === 'boleto' || pedido.parametroBoletoNome ? 'Parcelas do boleto' : 'Parcelas a receber'
+  if (paga) {
+    if (paga === 'boleto') return 'Parcelas do boleto'
+    if (paga === 'cartao_credito' || paga === 'cartao_debito') return 'Parcelas do cartão (a receber da adquirente)'
+    // Pagamento dividido (formas juntas com "+"): as parcelas podem ser de mais de uma forma.
+    if (paga.includes('+')) return 'Parcelas do pagamento'
+    return 'Parcelas recebidas no caixa'
+  }
+  const formas = pedido.formasPagamento ?? []
+  const soBoleto = pedido.condicaoPagamento === 'boleto' || Boolean(pedido.parametroBoletoNome) || (formas.length === 1 && formas[0] === 'boleto')
+  return soBoleto ? 'Parcelas do boleto' : 'Parcelas a receber'
 }
 
-export function formaPadraoDoOrcamento(condicao: string): FormaPagamentoUi {
-  void condicao
+/**
+ * Forma em que o caixa abre: a combinada no orçamento. Condição que é a própria forma
+ * (cartão de crédito, boleto…) abre nela; "à vista" abre em dinheiro; condição cadastrada
+ * abre na forma aceita (Pix, se aceito; senão a primeira). Prazo antigo (30 dias…) abre em Pix.
+ */
+export function formaPadraoDoOrcamento(condicao: string, formasAceitas: readonly string[] = []): FormaPagamentoUi {
+  const valida = (f: string): f is FormaPagamentoUi => FORMAS_PAGAMENTO_UI.some((x) => x.valor === f)
+  const aceitas = formasAceitas.filter(valida)
+  const aceita = (f: FormaPagamentoUi) => !aceitas.length || aceitas.includes(f)
+  if (valida(condicao) && aceita(condicao)) return condicao
+  if (condicao === 'a_vista' && aceita('dinheiro')) return 'dinheiro'
+  if (aceitas.length) return aceitas.includes('pix') ? 'pix' : aceitas[0]
   return 'pix'
 }
 
@@ -70,6 +117,40 @@ export function formaConfirmavelNoTotem(condicao: string, formaEscolhida: FormaP
   void condicao
   if (formaEscolhida === 'dinheiro' || formaEscolhida === 'boleto') return false
   return true
+}
+
+/*
+ * O valor do pedido vem do orçamento e nunca muda no caixa, em qualquer forma ou parcela.
+ * O que o caixa não pode é receber em pagamento de custo maior para a empresa que o negociado
+ * (lib/financeiro/regras-pagamento); para isso, o vendedor ajusta o orçamento.
+ */
+
+/** Itens com o % da condição que o vendedor embutiu no preço, como no orçamento. */
+export function itensDoOrcamento(
+  orcamento: Pick<OrcamentoRecebimento, 'itens' | 'ajusteCondicaoPercentual'>
+): OrcamentoRecebimento['itens'] {
+  const pct = Number(orcamento.ajusteCondicaoPercentual) || 0
+  if (!pct) return orcamento.itens
+  return orcamento.itens.map((item) => ({ ...item, precoUnitario: precoNaCondicao(item.precoUnitario, pct) }))
+}
+
+/**
+ * Parcelas que o crédito oferece: condição de crédito, de 1x ao máximo dela; condição de outra
+ * forma, as parcelas que as condições de crédito cadastradas cobrem (o custo decide quais
+ * passam); sem condição, as do cartão.
+ */
+export function parcelasOferecidas(
+  orcamento: Pick<OrcamentoRecebimento, 'formasPagamento' | 'parcelasCredito'> & Partial<Pick<OrcamentoRecebimento, 'custoCondicao'>>,
+  doCartao: ReadonlyArray<{ numeroParcelas: number }>
+): Array<{ numeroParcelas: number }> {
+  const formas = orcamento.formasPagamento ?? []
+  const maximo = !formas.length
+    ? 0
+    : formas.includes('cartao_credito')
+      ? Math.floor(Number(orcamento.parcelasCredito)) || 0
+      : orcamento.custoCondicao?.custoOutrasParcelas?.length ?? 0
+  if (maximo) return Array.from({ length: maximo }, (_, i) => ({ numeroParcelas: i + 1 }))
+  return [...doCartao]
 }
 
 export function formaEhCartao(forma: FormaPagamentoUi) {

@@ -3,7 +3,8 @@
 /**
  * Pessoas › Feriados — calendário do ano com os feriados nacionais (fixos e móveis), os
  * pontos facultativos e os feriados estaduais/municipais da empresa. Em cada um, a empresa
- * marca se vai trabalhar ou folgar. A apuração de ponto e benefícios será ligada depois.
+ * marca se vai trabalhar ou folgar: o ponto não cobra o feriado de folga (trabalhar nele é
+ * extra a 100%) e o VA/VT do contracheque conta só os dias úteis de verdade.
  */
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
@@ -12,10 +13,10 @@ import { BotaoPrimario } from '@/components/ui/botao-primario'
 import { Button } from '@/components/ui/button'
 import { CardPadrao } from '@/components/ui/card-padrao'
 import { InputPadrao } from '@/components/ui/input-padrao'
+import { classesCampo } from '@/components/ui/classes-campo'
 import { Aviso, SelectNativo, Th, mensagemDeErroApi } from '@/components/pessoas/comum'
 import { clienteHttp } from '@/services/api'
 import { cn } from '@/lib/utils'
-import { usePermissao } from '@/hooks/use-permissao'
 import {
   ROTULO_TIPO_FERIADO,
   feriadosDoAno,
@@ -97,7 +98,6 @@ function Mes({ ano, mes, feriados }: { ano: number; mes: number; feriados: Map<s
 }
 
 function ConteudoFeriados() {
-  const podeEditar = usePermissao('pessoas:edit')
   const [ano, setAno] = useState(() => new Date().getFullYear())
   const [cal, setCal] = useState<CalendarioAno>({ decisoes: {}, locais: [] })
   const [salvo, setSalvo] = useState<string>('')
@@ -160,7 +160,7 @@ function ConteudoFeriados() {
       const { data } = await clienteHttp.put<{ calendario: CalendarioAno }>(`/feriados/${ano}`, { decisoes, locais: cal.locais })
       setCal(data.calendario)
       setSalvo(JSON.stringify(data.calendario))
-      setMensagem({ tipo: 'sucesso', texto: `Calendário de ${ano} salvo para a empresa ativa.` })
+      setMensagem({ tipo: 'sucesso', texto: `Calendário de ${ano} salvo. O ponto e o VA/VT dos contracheques já usam estas datas.` })
     } catch (e) {
       setMensagem({ tipo: 'erro', texto: mensagemDeErroApi(e, 'Não foi possível salvar o calendário.') })
     } finally {
@@ -172,17 +172,17 @@ function ConteudoFeriados() {
     <div className="space-y-4">
       <CardPadrao
         titulo={`Feriados de ${ano}`}
-        descricao="Marque se a empresa trabalha ou folga. O calendário será usado pelo Controle de ponto e pelos benefícios quando esses módulos forem integrados."
+        descricao="Marque em cada feriado se a empresa trabalha ou folga. Feriado de folga não é cobrado no ponto (trabalhar nele é extra a 100%) e não entra nos dias de VA e VT."
         acoes={
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" size="icon" name="ano-anterior" aria-label={`Ano anterior (${ano - 1})`} title={`${ano - 1}`} onClick={() => setAno((a) => a - 1)} disabled={ano <= 2000 || alterado || salvando}>
+            <Button type="button" variant="outline" size="icon" name="ano-anterior" aria-label={`Ano anterior (${ano - 1})`} title={`${ano - 1}`} onClick={() => setAno((a) => a - 1)} disabled={alterado || salvando}>
               <ChevronLeft className="size-4" aria-hidden="true" />
             </Button>
             <span className="min-w-12 text-center font-semibold tabular-nums">{ano}</span>
-            <Button type="button" variant="outline" size="icon" name="ano-seguinte" aria-label={`Próximo ano (${ano + 1})`} title={`${ano + 1}`} onClick={() => setAno((a) => a + 1)} disabled={ano >= 2100 || alterado || salvando}>
+            <Button type="button" variant="outline" size="icon" name="ano-seguinte" aria-label={`Próximo ano (${ano + 1})`} title={`${ano + 1}`} onClick={() => setAno((a) => a + 1)} disabled={alterado || salvando}>
               <ChevronRight className="size-4" aria-hidden="true" />
             </Button>
-            <BotaoPrimario type="button" name="salvar-feriados" onClick={() => void salvar()} disabled={!podeEditar || salvando || carregando}>
+            <BotaoPrimario type="button" name="salvar-feriados" onClick={() => void salvar()} disabled={salvando || carregando}>
               {salvando ? 'Salvando...' : 'Salvar calendário'}
             </BotaoPrimario>
           </div>
@@ -207,7 +207,7 @@ function ConteudoFeriados() {
       </CardPadrao>
 
       <CardPadrao titulo="Lista de feriados" descricao="Nacionais (já vêm no sistema), pontos facultativos e os estaduais/municipais que você cadastrar.">
-        <div className="relative overflow-x-auto rounded-md border border-border">
+        <div className="overflow-x-auto rounded-md border border-border">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/50">
@@ -229,13 +229,22 @@ function ConteudoFeriados() {
                   <td className="px-2 py-2 font-medium">{f.nome}</td>
                   <td className="px-2 py-2 text-muted-foreground">{ROTULO_TIPO_FERIADO[f.tipo]}</td>
                   <td className="px-2 py-1.5">
-                    <SelectNativo rotulo={`Trabalhamos em ${f.nome} (${dataBr(f.data)})?`} name={`decisao-${f.data}`}
-                      valor={f.decisao} aoMudar={(valor) => decidir(f.data, valor as DecisaoFeriado)}
-                      opcoes={[{ valor: 'folga', rotulo: 'Folga (não trabalha)' }, { valor: 'trabalha', rotulo: 'Trabalha' }]}
-                      className="w-44 [&_label]:sr-only" disabled={!podeEditar} />
+                    <label htmlFor={`decisao-${f.data}`} className="sr-only">
+                      Trabalhamos em {f.nome} ({dataBr(f.data)})?
+                    </label>
+                    <select
+                      id={`decisao-${f.data}`}
+                      name={`decisao-${f.data}`}
+                      value={f.decisao}
+                      onChange={(e) => decidir(f.data, e.target.value as DecisaoFeriado)}
+                      className={cn(classesCampo, 'w-44', f.decisao === 'folga' ? 'text-destructive' : 'text-amber-700 dark:text-amber-400')}
+                    >
+                      <option value="folga">Folga (não trabalha)</option>
+                      <option value="trabalha">Trabalha</option>
+                    </select>
                   </td>
                   <td className="px-1 py-1.5 text-center">
-                    {f.local && podeEditar && (
+                    {f.local && (
                       <Button
                         type="button"
                         variant="ghost"
@@ -256,7 +265,7 @@ function ConteudoFeriados() {
           </table>
         </div>
 
-        {podeEditar && <form onSubmit={adicionarLocal} className="mt-4 space-y-2 rounded-md border border-border p-3" noValidate>
+        <form onSubmit={adicionarLocal} className="mt-4 space-y-2 rounded-md border border-border p-3" noValidate>
           <h3 className="text-sm font-semibold">Adicionar feriado estadual ou municipal</h3>
           <div className="grid gap-3 sm:grid-cols-[11rem_1fr_11rem_auto] sm:items-end">
             <InputPadrao rotulo="Data" name="novo-feriado-data" type="date" value={novo.data} min={`${ano}-01-01`} max={`${ano}-12-31`} onChange={(e) => setNovo((n) => ({ ...n, data: e.target.value }))} />
@@ -277,7 +286,7 @@ function ConteudoFeriados() {
           </div>
           {erroNovo && <p className="text-sm text-destructive">{erroNovo}</p>}
           <p className="text-xs text-muted-foreground">Depois de adicionar, clique em “Salvar calendário”.</p>
-        </form>}
+        </form>
       </CardPadrao>
     </div>
   )

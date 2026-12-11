@@ -11,8 +11,8 @@ const LayoutPrincipal = dynamic(
   { ssr: false }
 )
 
-const ROTAS_SEM_LAYOUT = ['/login', '/terminal-ponto', '/comprovante-ponto']
-const PREFIXOS_SEM_LAYOUT = ['/portal-fornecedor', '/receber-pagamento/totem', '/orcamento-cliente/', '/admissao/']
+const ROTAS_SEM_LAYOUT = ['/login']
+const PREFIXOS_SEM_LAYOUT = ['/portal-fornecedor', '/receber-pagamento/totem', '/terminal-ponto', '/comprovante-ponto', '/admissao/', '/orcamento-cliente/']
 
 type Props = {
   children: React.ReactNode

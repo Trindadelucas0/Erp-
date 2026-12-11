@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { Plus } from 'lucide-react'
 import { ProtegerRota } from '@/components/compartilhado/proteger-rota'
 import { usePermissao } from '@/hooks/use-permissao'
-import { useSessaoDoUsuario } from '@/components/compartilhado/sessao-do-usuario'
 import { clienteHttp } from '@/services/api'
 import { extrairMensagemApi } from '@/lib/extrair-mensagem-api'
 import { CardPadrao } from '@/components/ui/card-padrao'
@@ -33,10 +32,9 @@ import {
 import { cn } from '@/lib/utils'
 
 function ConteudoLista() {
-  const { perfil } = useSessaoDoUsuario()
   const podeCriar = usePermissao('estoque:create')
-  const padraoFila = perfil?.ehAdmin ? 'todas' : 'minha'
-  const [fila, setFila] = useState<'minha' | 'todas'>(padraoFila)
+  // Painel do depósito: abre em todas as ordens. O operador recebe o trabalho pela Minha missão.
+  const [fila, setFila] = useState<'minha' | 'todas'>('todas')
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
   const [tipo, setTipo] = useState('')
@@ -47,9 +45,6 @@ function ConteudoLista() {
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
 
-  useEffect(() => {
-    if (perfil && !perfil.ehAdmin) setFila('minha')
-  }, [perfil])
 
   const carregar = useCallback(async () => {
     setCarregando(true)
@@ -94,7 +89,7 @@ function ConteudoLista() {
   return (
     <div className="space-y-4">
       <TituloPagina
-        subtitulo="Ordens do armazém — Separação reserva e baixa o kardex; reposição não muda o total da empresa."
+        subtitulo="Painel do depósito: acompanhe todas as ordens, crie tarefa manual e mude a prioridade. O operador recebe o trabalho pela tela Minha missão."
         aoLadoDoTitulo={
           podeCriar ? (
             <BotaoPrimario asChild>
@@ -109,6 +104,12 @@ function ConteudoLista() {
         Requisições
       </TituloPagina>
 
+      <p className="text-sm">
+        <Link href="/separacao/missao" className="font-medium text-primary underline">
+          Vai executar uma tarefa? Abra a Minha missão
+        </Link>
+      </p>
+
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {cards.map((c) => (
           <div key={c.chave} className="rounded-lg border-2 border-border bg-card px-3 py-2">
@@ -118,7 +119,10 @@ function ConteudoLista() {
         ))}
       </div>
 
-      <CardPadrao titulo="Fila" descricao="Prioridade crítica primeiro. Minha fila = atribuídas a você ou disponíveis sem dono.">
+      <CardPadrao
+        titulo="Ordens do depósito"
+        descricao="Prioridade crítica primeiro. Para passar uma tarefa na frente, abra a ordem e mude a prioridade para Crítica: o sistema entrega antes e, sem ninguém livre, pede a interrupção (Configurações › Logística › Distribuição do trabalho)."
+      >
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <div className="min-w-[12rem] flex-1">
             <CampoBuscaLista
@@ -156,18 +160,20 @@ function ConteudoLista() {
             <Button
               type="button"
               size="sm"
-              variant={fila === 'minha' ? 'default' : 'outline'}
-              onClick={() => setFila('minha')}
+              variant={fila === 'todas' ? 'default' : 'outline'}
+              aria-pressed={fila === 'todas'}
+              onClick={() => setFila('todas')}
             >
-              Minha fila
+              Todas as ordens
             </Button>
             <Button
               type="button"
               size="sm"
-              variant={fila === 'todas' ? 'default' : 'outline'}
-              onClick={() => setFila('todas')}
+              variant={fila === 'minha' ? 'default' : 'outline'}
+              aria-pressed={fila === 'minha'}
+              onClick={() => setFila('minha')}
             >
-              Todas da empresa
+              Só as que estão comigo
             </Button>
           </div>
         </div>

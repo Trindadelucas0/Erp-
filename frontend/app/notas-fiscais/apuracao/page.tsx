@@ -1,106 +1,220 @@
 'use client'
 
-import { FormEvent, useEffect, useRef, useState } from 'react'
+/**
+ * Notas Fiscais › Apuração de impostos (Lucro Real, mensal).
+ * Débitos vêm das notas de saída geradas no mês; créditos das notas de entrada geradas
+ * aqui mais os créditos de compras informados (ICMS das notas de compra e base de
+ * PIS/COFINS). IRPJ/CSLL usam o lucro real do período, informado na tela.
+ */
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { ProtegerRota } from '@/components/compartilhado/proteger-rota'
-import { apiFiscal, moedaFiscal } from '@/components/notas-fiscais/formulario-nota-fiscal'
-import { Button } from '@/components/ui/button'
+import { BotaoPrimario } from '@/components/ui/botao-primario'
 import { CardPadrao } from '@/components/ui/card-padrao'
-import { InputPadrao } from '@/components/ui/input-padrao'
 import { TituloPagina } from '@/components/ui/titulo-pagina'
-import { usePermissao } from '@/hooks/use-permissao'
-import { extrairMensagemApi } from '@/lib/extrair-mensagem-api'
+import { InputPadrao } from '@/components/ui/input-padrao'
+import { Aviso, SeletorCompetencia, Th, competenciaAtual, mensagemDeErroApi, nomeCompetencia } from '@/components/pessoas/comum'
 import { clienteHttp } from '@/services/api'
+import { formatarMoeda } from '@/lib/rh/folha'
+import {
+  ALIQUOTA_COFINS,
+  ALIQUOTA_CSLL,
+  ALIQUOTA_PIS,
+  CREDITOS_VAZIOS,
+  apurarLucroReal,
+  type Apuracao,
+  type CreditosInformados,
+  type NotaFiscal,
+} from '@/lib/notas-fiscais'
 
-const campos = [
-  ['icmsDebito', 'Débitos de ICMS'], ['icmsCredito', 'Créditos de ICMS'],
-  ['pisDebito', 'Débitos de PIS'], ['pisCredito', 'Créditos de PIS'],
-  ['cofinsDebito', 'Débitos de COFINS'], ['cofinsCredito', 'Créditos de COFINS'],
-  ['irpj', 'IRPJ apurado'], ['csll', 'CSLL apurada'],
-] as const
-type Apuracao = {
-  salvo: (Record<typeof campos[number][0], string> & { fonte: string; atualizadoEm: string }) | null
-  saldos: { tributo: string; debito: string; credito: string; saldoCredor: string; aRecolher: string }[]
-  notasDeEntrada: number; valorDeEntrada: string | null; notasDeTeste: number
-}
-function Conteudo() {
-  const edita = usePermissao('fiscal-emissao:edit')
-  const [mes, setMes] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }).slice(0, 7))
-  const [consulta, setConsulta] = useState(mes)
-  const [dados, setDados] = useState<Apuracao>()
+type CamposCredito = Record<keyof CreditosInformados, string>
+const paraCampos = (c: CreditosInformados): CamposCredito => ({
+  icmsCompras: c.icmsCompras ? String(c.icmsCompras) : '',
+  baseCreditoPisCofinsCompras: c.baseCreditoPisCofinsCompras ? String(c.baseCreditoPisCofinsCompras) : '',
+  saldoCredorIcmsAnterior: c.saldoCredorIcmsAnterior ? String(c.saldoCredorIcmsAnterior) : '',
+  lucroRealPeriodo: c.lucroRealPeriodo ? String(c.lucroRealPeriodo) : '',
+})
+const num = (v: string) => Number(String(v).replace(',', '.')) || 0
+
+function ConteudoApuracao() {
+  const [competencia, setCompetencia] = useState(competenciaAtual())
+  const [notas, setNotas] = useState<NotaFiscal[]>([])
+  const [campos, setCampos] = useState<CamposCredito>(paraCampos(CREDITOS_VAZIOS))
+  const [salvo, setSalvo] = useState(false)
+  const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
-  const [aviso, setAviso] = useState('')
-  const [ocupado, setOcupado] = useState(false)
-  const [revisao, setRevisao] = useState(0)
-  const envio = useRef(false)
-  useEffect(() => {
-    const controle = new AbortController()
-    clienteHttp.get<Apuracao>(apiFiscal + '/apuracao/' + consulta, { signal: controle.signal })
-      .then(({ data }) => { if (!controle.signal.aborted) setDados(data) })
-      .catch((falha) => { if (!controle.signal.aborted) setErro(extrairMensagemApi(falha, 'Não foi possível consultar a apuração.')) })
-    return () => controle.abort()
-  }, [consulta, revisao])
+  const [mensagem, setMensagem] = useState('')
+  const [salvando, setSalvando] = useState(false)
 
-  async function salvar(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    if (envio.current) return
-    envio.current = true
-    setOcupado(true)
+  const carregar = useCallback(async () => {
+    setCarregando(true)
     setErro('')
-    setAviso('')
-    const form = new FormData(e.currentTarget)
+    setMensagem('')
     try {
-      await clienteHttp.put(apiFiscal + '/apuracao/' + consulta, Object.fromEntries(form.entries()))
-      setAviso('Apuração registrada para a competência.')
-      setRevisao((v) => v + 1)
-    } catch (falha) {
-      setErro(extrairMensagemApi(falha, 'Não foi possível salvar a apuração.'))
+      const [ap, ns] = await Promise.all([
+        clienteHttp.get<{ creditos: CreditosInformados; salvo: boolean }>(`/notas-fiscais/apuracao?competencia=${competencia}`),
+        clienteHttp.get<{ notas: NotaFiscal[] }>('/notas-fiscais'),
+      ])
+      setCampos(paraCampos(ap.data.creditos))
+      setSalvo(ap.data.salvo)
+      setNotas(ns.data.notas ?? [])
+    } catch (e) {
+      setErro(mensagemDeErroApi(e, 'Não foi possível carregar a apuração.'))
     } finally {
-      envio.current = false
-      setOcupado(false)
+      setCarregando(false)
+    }
+  }, [competencia])
+
+  useEffect(() => {
+    void carregar()
+  }, [carregar])
+
+  // Mesma conta do servidor, refeita na hora com os valores digitados.
+  const apuracao: Apuracao = useMemo(
+    () =>
+      apurarLucroReal(notas, competencia, {
+        icmsCompras: num(campos.icmsCompras),
+        baseCreditoPisCofinsCompras: num(campos.baseCreditoPisCofinsCompras),
+        saldoCredorIcmsAnterior: num(campos.saldoCredorIcmsAnterior),
+        lucroRealPeriodo: num(campos.lucroRealPeriodo),
+      }),
+    [notas, competencia, campos]
+  )
+
+  async function salvar(e: FormEvent) {
+    e.preventDefault()
+    setSalvando(true)
+    setErro('')
+    try {
+      await clienteHttp.put(`/notas-fiscais/apuracao/${competencia}`, campos)
+      setSalvo(true)
+      setMensagem(`Apuração de ${nomeCompetencia(competencia)} salva.`)
+    } catch (err) {
+      setErro(mensagemDeErroApi(err, 'Não foi possível salvar a apuração.'))
+    } finally {
+      setSalvando(false)
     }
   }
 
-  return <main className="min-w-0 space-y-4">
-    <TituloPagina caminho="Notas fiscais > Apuração fiscal">Apuração fiscal</TituloPagina>
-    {erro && <p role="alert" className="text-destructive">{erro}</p>}
-    {aviso && <p role="status">{aviso}</p>}
-    <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => {
-      e.preventDefault()
-      setDados(undefined)
-      setErro('')
-      setAviso('')
-      setConsulta(mes)
-      setRevisao((v) => v + 1)
-    }}>
-      <InputPadrao rotulo="Competência" type="month" required value={mes} onChange={(e) => setMes(e.target.value)} />
-      <Button type="submit" disabled={ocupado || !mes}>Consultar</Button>
-    </form>
-    {!dados && !erro && <p role="status">Carregando apuração…</p>}
-    {dados && <>
-      <CardPadrao titulo="Documentos da competência">
-        <p>{dados.notasDeEntrada} NF-e de entrada consolidada · Valor dos documentos {moedaFiscal(dados.valorDeEntrada)}</p>
-        <p>{dados.notasDeTeste} NF-e autorizada em homologação · Fora dos saldos fiscais</p>
+  const campo = (chave: keyof CreditosInformados, rotulo: string, dica: string) => (
+    <div>
+      <InputPadrao
+        rotulo={rotulo}
+        name={`apuracao-${chave}`}
+        type="number"
+        step="0.01"
+        min={chave === 'lucroRealPeriodo' ? undefined : 0}
+        value={campos[chave]}
+        onChange={(e) => setCampos((c) => ({ ...c, [chave]: e.target.value }))}
+      />
+      <p className="mt-1 text-xs text-muted-foreground">{dica}</p>
+    </div>
+  )
+
+  return (
+    <div className="min-w-0 space-y-6">
+      <TituloPagina caminho="Notas Fiscais > Apuração de impostos">Apuração de impostos</TituloPagina>
+      {mensagem && <Aviso tipo="sucesso">{mensagem}</Aviso>}
+      {erro && <Aviso tipo="erro">{erro}</Aviso>}
+
+      <CardPadrao titulo="Mês da apuração" descricao="Lucro Real: ICMS, PIS e COFINS não cumulativos (débitos − créditos), IRPJ e CSLL sobre o lucro.">
+        <div className="flex flex-wrap items-end gap-4">
+          <SeletorCompetencia valor={competencia} aoMudar={setCompetencia} rotulo="Mês" name="competencia-apuracao" />
+          {!carregando && (
+            <p className="text-sm">
+              {apuracao.notasSaida} nota(s) de saída · {apuracao.notasEntrada} de entrada · faturamento de vendas{' '}
+              <strong>{formatarMoeda(apuracao.faturamento)}</strong>
+              {salvo ? ' · apuração salva' : ' · ainda não salva'}
+            </p>
+          )}
+        </div>
       </CardPadrao>
-      <CardPadrao titulo="Valores da escrituração" descricao="Informe os valores conferidos na escrituração fiscal da empresa.">
-        {!dados.salvo && !edita && <p>Nenhuma apuração registrada.</p>}
-        {(edita || dados.salvo) && <form key={consulta + revisao} className="space-y-3" onSubmit={(e) => void salvar(e)}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {campos.map(([id, label]) => <InputPadrao key={id} rotulo={label} name={id} required disabled={!edita} inputMode="decimal"
-              defaultValue={dados.salvo?.[id] ?? ''} maxLength={15} />)}
-            <InputPadrao rotulo="Referência da escrituração" required name="fonte" disabled={!edita} maxLength={300} defaultValue={dados.salvo?.fonte ?? ''} />
+
+      <form onSubmit={salvar} noValidate className="space-y-6">
+        <CardPadrao titulo="Créditos de compras e lucro do período" descricao="As compras ainda não geram nota de entrada no sistema: informe os créditos do mês.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {campo('icmsCompras', 'ICMS das notas de compra (R$)', 'Soma do ICMS destacado nas notas de entrada de mercadorias do mês.')}
+            {campo('saldoCredorIcmsAnterior', 'Saldo credor de ICMS do mês anterior (R$)', 'Crédito de ICMS que sobrou da apuração anterior.')}
+            {campo(
+              'baseCreditoPisCofinsCompras',
+              'Base de crédito de PIS/COFINS das compras (R$)',
+              `Compras de mercadorias para revenda e insumos (sem o ICMS). Gera crédito de ${ALIQUOTA_PIS}% de PIS e ${ALIQUOTA_COFINS}% de COFINS.`
+            )}
+            {campo('lucroRealPeriodo', 'Lucro real do mês (R$)', 'Lucro contábil ajustado pelo LALUR (adições e exclusões). Prejuízo = não há IRPJ/CSLL.')}
           </div>
-          {edita && <Button type="submit" disabled={ocupado}>Salvar apuração</Button>}
-        </form>}
+          <div className="mt-4">
+            <BotaoPrimario type="submit" disabled={salvando || carregando}>
+              {salvando ? 'Salvando...' : 'Salvar apuração do mês'}
+            </BotaoPrimario>
+          </div>
+        </CardPadrao>
+      </form>
+
+      <CardPadrao titulo={`Resultado — ${nomeCompetencia(competencia)}`}>
+        {carregando ? (
+          <p className="text-sm text-muted-foreground">Carregando…</p>
+        ) : (
+          <div className="space-y-4">
+            <div className="overflow-x-auto rounded-md border border-border">
+              <table className="w-full min-w-[640px] text-sm">
+                <caption className="sr-only">Apuração por imposto</caption>
+                <thead>
+                  <tr className="border-b border-border bg-muted/50">
+                    <Th>Imposto</Th>
+                    <Th className="text-right">Débitos (saídas)</Th>
+                    <Th className="text-right">Créditos</Th>
+                    <Th className="text-right">A recolher</Th>
+                    <Th className="text-right">Saldo credor p/ próximo mês</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {apuracao.linhas.map((l) => (
+                    <tr key={l.imposto} className="border-b border-border last:border-0">
+                      <td className="px-2 py-2 font-medium">{l.imposto}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{formatarMoeda(l.debitos)}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{formatarMoeda(l.creditos)}</td>
+                      <td className="px-2 py-2 text-right font-medium tabular-nums">{formatarMoeda(l.aRecolher)}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{l.saldoCredor ? formatarMoeda(l.saldoCredor) : '—'}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-b border-border">
+                    <td className="px-2 py-2 font-medium">IRPJ (15%)</td>
+                    <td colSpan={2} className="px-2 py-2 text-muted-foreground">sobre o lucro real do mês</td>
+                    <td className="px-2 py-2 text-right font-medium tabular-nums">{formatarMoeda(apuracao.irpj)}</td>
+                    <td />
+                  </tr>
+                  <tr className="border-b border-border">
+                    <td className="px-2 py-2 font-medium">Adicional de IRPJ (10%)</td>
+                    <td colSpan={2} className="px-2 py-2 text-muted-foreground">sobre o lucro acima de R$ 20.000,00 no mês</td>
+                    <td className="px-2 py-2 text-right font-medium tabular-nums">{formatarMoeda(apuracao.adicionalIrpj)}</td>
+                    <td />
+                  </tr>
+                  <tr>
+                    <td className="px-2 py-2 font-medium">CSLL ({ALIQUOTA_CSLL}%)</td>
+                    <td colSpan={2} className="px-2 py-2 text-muted-foreground">sobre o lucro real do mês</td>
+                    <td className="px-2 py-2 text-right font-medium tabular-nums">{formatarMoeda(apuracao.csll)}</td>
+                    <td />
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p className="text-base">
+              Total a recolher no mês: <strong>{formatarMoeda(apuracao.totalARecolher)}</strong>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Valores de apoio para conferência com a contabilidade. Notas canceladas não entram. As notas ainda não são transmitidas à
+              SEFAZ.
+            </p>
+          </div>
+        )}
       </CardPadrao>
-      {dados.saldos.length > 0 && <CardPadrao titulo="Saldo da apuração">
-        <ul className="space-y-2">{dados.saldos.map((l) => <li key={l.tributo}>
-          {l.tributo} · A recolher {moedaFiscal(l.aRecolher)} · Saldo credor {moedaFiscal(l.saldoCredor)}
-        </li>)}</ul>
-      </CardPadrao>}
-    </>}
-  </main>
+    </div>
+  )
 }
 
-export default function PaginaApuracaoFiscal() {
-  return <ProtegerRota chaveDaPagina="apuracao-fiscal"><Conteudo /></ProtegerRota>
+export default function PaginaApuracaoImpostos() {
+  return (
+    <ProtegerRota chaveDaPagina="apuracao-impostos">
+      <ConteudoApuracao />
+    </ProtegerRota>
+  )
 }

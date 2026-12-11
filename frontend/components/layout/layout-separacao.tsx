@@ -1,5 +1,6 @@
 'use client'
 
+import { AvisoTarefaCritica } from '@/components/logistica/aviso-tarefa-critica'
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -12,6 +13,7 @@ import { cn } from '@/lib/utils'
 
 const ITENS = [
   { rotulo: 'Início', href: '/inicio' },
+  { rotulo: 'Minha missão', href: '/separacao/missao' },
   { rotulo: 'Separação', href: '/separacao' },
   { rotulo: 'Conferência', href: '/requisicoes?tipo=conferencia' },
   { rotulo: 'Reposição', href: '/requisicoes?tipo=reposicao' },
@@ -21,7 +23,7 @@ const ITENS = [
 ] as const
 
 function itemAtivo(caminho: string, href: string) {
-  if (href === '/separacao') return caminho === '/separacao' || caminho.startsWith('/separacao/')
+  if (href === '/separacao') return caminho === '/separacao' || (caminho.startsWith('/separacao/') && !caminho.startsWith('/separacao/missao'))
   return caminho === href
 }
 
@@ -91,6 +93,7 @@ export function LayoutSeparacao({ children }: Props) {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <AvisoTarefaCritica />
         <header className="flex h-14 items-center justify-between gap-3 border-b border-border px-3 print:hidden md:px-4">
           <div className="flex items-center gap-2">
             <Button

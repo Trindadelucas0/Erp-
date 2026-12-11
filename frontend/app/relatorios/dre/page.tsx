@@ -1,142 +1,138 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+/**
+ * Relatórios › DRE — Demonstrativo de Resultado pelo plano financeiro.
+ * Competência: pela data de emissão das contas. Caixa: pelas baixas (o que entrou e saiu).
+ * Mostra também a margem bruta estimada das vendas (custo dos produtos vendidos).
+ */
+import { useCallback, useEffect, useState } from 'react'
 import { ProtegerRota } from '@/components/compartilhado/proteger-rota'
-import { Button } from '@/components/ui/button'
 import { CardPadrao } from '@/components/ui/card-padrao'
-import { InputPadrao } from '@/components/ui/input-padrao'
-import { SelectPadrao } from '@/components/ui/select-padrao'
 import { TituloPagina } from '@/components/ui/titulo-pagina'
-import { extrairMensagemApi } from '@/lib/extrair-mensagem-api'
+import { classesCampo } from '@/components/ui/classes-campo'
+import { Aviso, mensagemDeErroApi } from '@/components/pessoas/comum'
+import { BotaoCsv, Indicador, Periodo, hojeIso, inicioDoMes, moeda } from '@/components/relatorios/comum'
 import { clienteHttp } from '@/services/api'
 
-type Regime = 'competencia' | 'caixa'
-type Periodo = { inicio: string; fim: string; regime: Regime }
+type Linha = { id: string; codigo: string; nome: string; tipo: string; nivel: number; valor: number }
 type Dre = {
-  periodo: Periodo
-  linhas: { id: string; codigo: string; nome: string; tipo: string; nivel: number; valor: number }[]
+  linhas: Linha[]
   semPlano: { receita: number; despesa: number }
   receitas: number
   despesas: number
   resultado: number
-  vendas: { receita: number; custoEstimado: number | null; margemEstimada: number | null; margemPercentual: number | null; itensSemCusto: number }
+  vendas: { receitaMercadorias: number; custoEstimado: number; margemBruta: number; margemPercentual: number }
 }
 
-const dinheiro = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
-const regimes = [
-  { value: 'competencia', label: 'Competência (emissão)' },
-  { value: 'caixa', label: 'Caixa (baixas)' },
-] as const
-
-function periodoInicial(): Periodo {
-  const fim = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
-  return { inicio: `${fim.slice(0, 7)}-01`, fim, regime: 'competencia' }
-}
-
-function baixarCsv(dre: Dre) {
-  const celula = (valor: string | number) => {
-    const texto = typeof valor === 'number' ? String(valor).replace('.', ',') : valor
-    const literal = typeof valor === 'string' && /^[\s]*[=+\-@]/.test(texto) ? `'${texto}` : texto
-    return `"${literal.replace(/"/g, '""')}"`
-  }
-  const linhas = [
-    ['Código', 'Plano financeiro', 'Tipo', 'Valor'],
-    ...dre.linhas.map((linha) => [linha.codigo, linha.nome, linha.tipo, linha.valor]),
-    ['', 'Receitas sem plano válido', 'receita', dre.semPlano.receita],
-    ['', 'Despesas sem plano válido', 'despesa', dre.semPlano.despesa],
-    ['', 'Resultado do período', '', dre.resultado],
-  ]
-  const arquivo = new Blob(['\ufeff', linhas.map((linha) => linha.map(celula).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' })
-  const endereco = URL.createObjectURL(arquivo)
-  const link = document.createElement('a')
-  link.href = endereco
-  link.download = `dre-${dre.periodo.regime}-${dre.periodo.inicio}-${dre.periodo.fim}.csv`
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(endereco), 1000)
-}
-
-function ConteudoDre() {
-  const [filtros, setFiltros] = useState(periodoInicial)
-  const [periodo, setPeriodo] = useState(filtros)
+function Conteudo() {
+  const [inicio, setInicio] = useState(inicioDoMes())
+  const [fim, setFim] = useState(hojeIso())
+  const [regime, setRegime] = useState<'competencia' | 'caixa'>('competencia')
   const [dre, setDre] = useState<Dre | null>(null)
   const [erro, setErro] = useState('')
-  useEffect(() => {
-    const controle = new AbortController()
-    setDre(null)
+
+  const carregar = useCallback(async () => {
     setErro('')
-    clienteHttp.get<Dre>('/relatorios/dre', { params: periodo, signal: controle.signal })
-      .then(({ data }) => { if (!controle.signal.aborted) setDre(data) })
-      .catch((falha) => {
-        if (!controle.signal.aborted) setErro(extrairMensagemApi(falha, 'Não foi possível carregar o DRE.'))
-      })
-    return () => controle.abort()
-  }, [periodo])
+    try {
+      const { data } = await clienteHttp.get<Dre>('/relatorios/dre', { params: { inicio, fim, regime } })
+      setDre(data)
+    } catch (e) {
+      setErro(mensagemDeErroApi(e, 'Não foi possível montar o DRE.'))
+    }
+  }, [inicio, fim, regime])
+
+  useEffect(() => {
+    void carregar()
+  }, [carregar])
+
+  const csv: (string | number)[][] = [['Código', 'Conta', 'Tipo', 'Valor']]
+  dre?.linhas.forEach((l) => csv.push([l.codigo, `${'  '.repeat(l.nivel)}${l.nome}`, l.tipo, l.valor]))
+  if (dre) csv.push(['', 'Resultado do período', '', dre.resultado])
 
   return (
-    <main className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-6">
       <TituloPagina caminho="Relatórios > DRE">DRE — Demonstrativo de Resultado</TituloPagina>
-      <CardPadrao titulo="Período">
-        <form className="flex flex-wrap items-end gap-3" onSubmit={(evento) => {
-          evento.preventDefault()
-          setPeriodo({ ...filtros })
-        }}>
-          <InputPadrao rotulo="Início" type="date" value={filtros.inicio} required max={filtros.fim}
-            onChange={(e) => setFiltros({ ...filtros, inicio: e.target.value })} />
-          <InputPadrao rotulo="Fim" type="date" value={filtros.fim} required min={filtros.inicio}
-            onChange={(e) => setFiltros({ ...filtros, fim: e.target.value })} />
-          <SelectPadrao rotulo="Regime" valor={filtros.regime} opcoes={regimes}
-            aoMudar={(regime) => setFiltros({ ...filtros, regime: regime === 'caixa' ? 'caixa' : 'competencia' })} />
-          <Button type="submit">Consultar</Button>
-        </form>
+      <CardPadrao titulo="Período" acoes={<BotaoCsv nome={`dre_${inicio}_${fim}.csv`} linhas={csv} />}>
+        <Periodo inicio={inicio} fim={fim} aoMudarInicio={setInicio} aoMudarFim={setFim}>
+          <div className="space-y-1">
+            <label htmlFor="dre-regime" className="text-sm font-medium">
+              Regime
+            </label>
+            <select id="dre-regime" name="dre-regime" className={classesCampo} value={regime} onChange={(e) => setRegime(e.target.value as 'competencia' | 'caixa')}>
+              <option value="competencia">Competência (data de emissão)</option>
+              <option value="caixa">Caixa (pagamentos e recebimentos)</option>
+            </select>
+          </div>
+        </Periodo>
       </CardPadrao>
-      {erro ? <p role="alert" className="text-destructive">{erro}</p> : !dre && <p role="status">Carregando o DRE…</p>}
+
+      {erro && <Aviso tipo="erro">{erro}</Aviso>}
       {dre && (
         <>
-          <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              ['Receitas', dinheiro.format(dre.receitas)],
-              ['Despesas', dinheiro.format(dre.despesas)],
-              ['Resultado', dinheiro.format(dre.resultado)],
-              ['Margem bruta estimada', dre.vendas.margemPercentual == null ? '—' : `${dre.vendas.margemPercentual.toLocaleString('pt-BR')}%`],
-            ].map(([rotulo, valor]) => <div key={rotulo} className="rounded-md border p-3"><dt className="text-sm">{rotulo}</dt><dd className="text-xl font-semibold">{valor}</dd></div>)}
-          </dl>
-          <CardPadrao titulo="Demonstrativo por plano financeiro" acoes={<Button type="button" variant="outline" onClick={() => baixarCsv(dre)}>Exportar CSV</Button>}>
+          <section aria-label="Resumo do resultado" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Indicador rotulo="Receitas" valor={moeda(dre.receitas)} />
+            <Indicador rotulo="Despesas" valor={moeda(dre.despesas)} />
+            <Indicador rotulo="Resultado" valor={moeda(dre.resultado)} tom={dre.resultado >= 0 ? 'bom' : 'ruim'} detalhe={dre.resultado >= 0 ? 'Lucro no período' : 'Prejuízo no período'} />
+            <Indicador
+              rotulo="Margem bruta das vendas (estimada)"
+              valor={`${dre.vendas.margemPercentual.toLocaleString('pt-BR')}%`}
+              detalhe={`${moeda(dre.vendas.receitaMercadorias)} vendidos − ${moeda(dre.vendas.custoEstimado)} de custo`}
+            />
+          </section>
+
+          <CardPadrao titulo="Demonstrativo por plano financeiro">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[420px] text-sm">
-                <caption className="sr-only">Receitas e despesas agrupadas pelo plano financeiro</caption>
-                <thead><tr className="border-b text-left"><th scope="col" className="p-2">Código</th><th scope="col">Plano</th><th scope="col">Tipo</th><th scope="col" className="text-right">Valor</th></tr></thead>
+              <table className="w-full min-w-[560px] text-sm">
+                <caption className="sr-only">DRE por plano financeiro</caption>
+                <thead>
+                  <tr className="border-b border-border text-left text-muted-foreground">
+                    <th className="px-2 py-2 font-medium">Código</th>
+                    <th className="px-2 py-2 font-medium">Conta</th>
+                    <th className="px-2 py-2 text-right font-medium">Valor</th>
+                  </tr>
+                </thead>
                 <tbody>
-                  {dre.linhas.map((linha) => (
-                    <tr key={linha.id} className="border-b">
-                      <td className="p-2">{linha.codigo}</td>
-                      <td style={{ paddingInlineStart: Math.min(linha.nivel, 8) * 12 }}>{linha.nome}</td>
-                      <td>{linha.tipo === 'receita' ? 'Receita' : 'Despesa'}</td>
-                      <td className="text-right tabular-nums">{dinheiro.format(linha.valor)}</td>
+                  {dre.linhas.map((l) => (
+                    <tr key={l.id} className={`border-b border-border/60 ${l.nivel === 0 ? 'bg-muted/40 font-semibold' : ''}`}>
+                      <td className="px-2 py-1.5 font-mono text-xs">{l.codigo}</td>
+                      <td className="px-2 py-1.5" style={{ paddingLeft: `${0.5 + l.nivel * 1.25}rem` }}>
+                        {l.nome}
+                      </td>
+                      <td className={`px-2 py-1.5 text-right tabular-nums ${l.tipo === 'despesa' && l.valor ? 'text-destructive' : ''}`}>
+                        {l.tipo === 'despesa' && l.valor ? `(${moeda(l.valor)})` : moeda(l.valor)}
+                      </td>
                     </tr>
                   ))}
-                  {dre.linhas.length === 0 && <tr><td colSpan={4} className="p-3">Nenhum plano disponível para exibição.</td></tr>}
-                  {(dre.semPlano.receita !== 0 || dre.semPlano.despesa !== 0) && (
-                    <tr className="border-b"><td className="p-2" colSpan={3}>Resultado de lançamentos sem plano válido</td>
-                      <td className="text-right">{dinheiro.format(dre.semPlano.receita - dre.semPlano.despesa)}</td></tr>
+                  {(dre.semPlano.receita > 0 || dre.semPlano.despesa > 0) && (
+                    <tr className="border-b border-border/60">
+                      <td className="px-2 py-1.5" />
+                      <td className="px-2 py-1.5">Sem plano financeiro (receitas {moeda(dre.semPlano.receita)} / despesas {moeda(dre.semPlano.despesa)})</td>
+                      <td className="px-2 py-1.5 text-right tabular-nums">{moeda(dre.semPlano.receita - dre.semPlano.despesa)}</td>
+                    </tr>
                   )}
+                  <tr className="font-semibold">
+                    <td className="px-2 py-2" />
+                    <td className="px-2 py-2">Resultado do período</td>
+                    <td className={`px-2 py-2 text-right tabular-nums ${dre.resultado < 0 ? 'text-destructive' : ''}`}>{moeda(dre.resultado)}</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
-            <p className="mt-3 text-sm text-muted-foreground">Os valores dos planos pais incluem os lançamentos dos planos filhos.</p>
-          </CardPadrao>
-          <CardPadrao titulo="Estimativa de margem dos pedidos de venda">
-            <p className="text-sm">Receita dos itens {dinheiro.format(dre.vendas.receita)}</p>
-            {dre.vendas.itensSemCusto > 0
-              ? <p className="text-sm">Margem indisponível. {dre.vendas.itensSemCusto} item(ns) sem custo cadastrado.</p>
-              : <p className="text-sm">Custo estimado {dinheiro.format(dre.vendas.custoEstimado ?? 0)} · Margem {dinheiro.format(dre.vendas.margemEstimada ?? 0)}</p>}
-            <p className="mt-2 text-sm text-muted-foreground">A estimativa usa o custo atual do cadastro. Os pedidos não entram novamente no resultado financeiro.</p>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Entram as contas a pagar e a receber pelo plano financeiro (planos marcados “Mostrar na DRE”). A margem bruta usa o custo do produto
+              no dia da venda (ou o custo atual, nos pedidos antigos) e é só uma estimativa: não substitui a apuração do contador.
+            </p>
           </CardPadrao>
         </>
       )}
-    </main>
+    </div>
   )
 }
 
 export default function PaginaDre() {
-  return <ProtegerRota chaveDaPagina="relatorio-dre"><ConteudoDre /></ProtegerRota>
+  return (
+    <ProtegerRota chaveDaPagina="relatorio-dre">
+      <Conteudo />
+    </ProtegerRota>
+  )
 }

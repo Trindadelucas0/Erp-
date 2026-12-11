@@ -2,6 +2,7 @@
 
 import {
   formatarMoeda,
+  itensDoOrcamento,
   rotuloFormaParaComprovante,
   totalLinhaOrcamento,
   type OrcamentoRecebimento,
@@ -13,8 +14,9 @@ type Props = {
   formaPagamento?: string | null
   numeroParcelas?: number | null
   valorRecebido?: number | null
-  pagamentos?: { forma: string; valor: string; valorEntregue: string | null }[]
   pago?: boolean
+  /** Via do cliente devolvida pelo TEF (texto pronto para impressão). */
+  comprovanteTef?: string
 }
 
 export function ComprovanteRecebimento({
@@ -23,12 +25,16 @@ export function ComprovanteRecebimento({
   formaPagamento,
   numeroParcelas,
   valorRecebido,
-  pagamentos = [],
   pago = false,
+  comprovanteTef,
 }: Props) {
+  // O valor é o do orçamento em qualquer forma/parcelas (o caixa não muda o preço).
+  const total = orcamento.total
+  const itens = itensDoOrcamento(orcamento)
+  const pct = Number(orcamento.ajusteCondicaoPercentual) || 0
   const troco =
     formaPagamento === 'dinheiro' && valorRecebido != null
-      ? Math.max(0, valorRecebido - orcamento.total)
+      ? Math.max(0, valorRecebido - total)
       : null
 
   return (
@@ -54,8 +60,8 @@ export function ComprovanteRecebimento({
           </tr>
         </thead>
         <tbody>
-          {orcamento.itens.map((item) => (
-            <tr key={item.id} className="border-b border-border/60">
+          {itens.map((item, i) => (
+            <tr key={item.id ?? i} className="border-b border-border/60">
               <td className="py-1 pr-2">{item.descricao || item.codigo}</td>
               <td className="py-1 pr-2 text-right">{item.quantidade}</td>
               <td className="py-1 text-right">{formatarMoeda(totalLinhaOrcamento(item))}</td>
@@ -63,13 +69,19 @@ export function ComprovanteRecebimento({
           ))}
         </tbody>
       </table>
+      {pct ? (
+        <p className="text-muted-foreground">
+          Preços do orçamento, com {pct > 0 ? 'acréscimo' : 'desconto'} de {Math.abs(pct).toLocaleString('pt-BR')}% da condição de
+          pagamento.
+        </p>
+      ) : null}
 
       <div className="space-y-1 border-t border-border pt-2">
         <div className="flex justify-between">
           <span>Subtotal</span>
           <span>
             {formatarMoeda(
-              orcamento.itens.reduce((soma, item) => soma + totalLinhaOrcamento(item), 0)
+              itens.reduce((soma, item) => soma + totalLinhaOrcamento(item), 0)
             )}
           </span>
         </div>
@@ -83,17 +95,11 @@ export function ComprovanteRecebimento({
         </div>
         <div className="flex justify-between text-base font-bold text-primary">
           <span>Total</span>
-          <span>{formatarMoeda(orcamento.total)}</span>
+          <span>{formatarMoeda(total)}</span>
         </div>
       </div>
 
-      {pagamentos.length > 0 && <ul>
-        {pagamentos.map((p) => <li key={p.forma}>
-          {rotuloFormaParaComprovante(p.forma)} · {formatarMoeda(Number(p.valor))}
-          {p.valorEntregue !== null && ' · Troco: ' + formatarMoeda(Number(p.valorEntregue) - Number(p.valor))}
-        </li>)}
-      </ul>}
-      {formaPagamento && pagamentos.length === 0 ? (
+      {formaPagamento ? (
         <p>
           Forma: <strong>{rotuloFormaParaComprovante(formaPagamento)}</strong>
           {formaPagamento === 'cartao_credito' && numeroParcelas && numeroParcelas > 1 ? (
@@ -106,6 +112,10 @@ export function ComprovanteRecebimento({
           <p>Valor recebido: {formatarMoeda(valorRecebido)}</p>
           <p>Troco: {formatarMoeda(troco ?? 0)}</p>
         </>
+      ) : null}
+
+      {comprovanteTef ? (
+        <pre className="whitespace-pre-wrap border-t border-dashed border-border pt-2 font-mono text-xs">{comprovanteTef}</pre>
       ) : null}
 
       <p className="text-center text-muted-foreground">

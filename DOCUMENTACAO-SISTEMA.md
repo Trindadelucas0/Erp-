@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.0 — Vida do cliente
-**Última atualização:** 09/12/2026 (Vendas → Vida do cliente, Compras → Vida do fornecedor, condições de pagamento, TEF local, agentes e premiações)
+**Versão do sistema:** 1.51.1 — Vida do cliente
+**Última atualização:** 11/12/2026 (cópia da interface da origem para main2; contratos com a API ainda em adaptação)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.1 — Vida do cliente (11/12/2026).** A interface da revisão `cliente/design` em `4cc8780` foi copiada para a `main2` como etapa de integração. A API JSON da origem não foi copiada. Ações que dependem de contratos ainda não adaptados ao Fastify não estão homologadas; esta versão não está pronta para produção. A rota exclusiva `/relatorios-financeiros` foi retirada.
 - **1.51.0 — Vida do cliente (09/12/2026).** Vendas ganha Vida do cliente e Compras ganha Vida do fornecedor. Configurações passa a gravar condições de pagamento, TEF só no computador local, agentes de consulta e a distribuição de trabalho da logística. Salários aceita premiações por cargo. A espera por pagamento em Configurações → Vendas é em horas. Contas a receber mostra a data civil do vencimento. O pedido mostra o título das parcelas conforme a forma recebida no caixa. Boleto bancário continua fora desta versão.
 - **1.50.13 — Contracheques (07/12/2026).** A atualização do banco registra as permissões de Pessoas para atribuição aos perfis de Cargos, Jornadas, Funcionários e Feriados.
 - **1.50.12 — Contracheques (07/12/2026).** Folha mensal calcula admissão em mês parcial, adicionais de risco, faltas, horas extras e férias conferidas. Rescisão tem rascunho separado. A rolagem horizontal de Usuários, Configurações, Guardar mercadorias e Feriados fica dentro das tabelas.
@@ -120,6 +121,8 @@ flowchart LR
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
 
 ### 3.8 Mapa comercial
+
+**Interface da origem na main2 (em adaptação):** telas copiadas → conexão das ações ao ERP → conferência de gravação, permissões e uso. A presença da tela ainda não confirma que seus botões estejam operacionais.
 
 **Convocação com agrupamento:** marque a opção no coletor antes de receber a convocação. Confira os pedidos oferecidos, aceite e use a caixa indicada em cada venda.
 
@@ -363,11 +366,6 @@ Lista única e somente leitura das baixas de pagar e receber, com conta, documen
 **Rota:** `/extratos-bancarios`  
 Lista arquivos importados, conta, período coberto, quantidade de linhas, usuário e data. Abrir uma linha leva à conciliação do arquivo.
 
-### 6.6 Relatórios
-
-**Rota:** `/relatorios-financeiros`  
-Apresenta total do extrato, conciliado, pendente e não identificado para uma conta e período, com exportação CSV.
-
 ## 7. Regras consolidadas
 
 ### 7.1 Isolamento e permissões
@@ -401,6 +399,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+- A interface copiada da origem na `main2` está em adaptação. Use as telas somente para conferência visual até que a ação específica tenha validação de leitura, gravação e permissão no backend do ERP. A rota `/relatorios-financeiros` não faz parte dessa interface.
 - Em **Vendas → Vida do cliente** ou **Compras → Vida do fornecedor**, digite nome, CPF ou CNPJ e clique na pessoa. A tela mostra o total movimentado, o financeiro em aberto e a linha do tempo da empresa ativa.
 - Em **Configurações → Financeiro → Condições de pagamento**, cadastre o nome, a forma e os custos. O Caixa usa essas condições ao receber. Boleto continua só como rótulo; a emissão bancária não entra nesta versão.
 - Em **Configurações → Integrações → TEF**, informe somente um endereço local (`127.0.0.1` ou `localhost`). A maquininha não é acionada pelo ERP nesta versão.
@@ -486,7 +485,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.51.0 — Vida do cliente |
+| Versão do sistema  | 1.51.1 — Vida do cliente |
 | Última atualização | 09/12/2026 (Vendas → Vida do cliente, Compras → Vida do fornecedor, condições de pagamento, TEF local, agentes e premiações) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -789,8 +788,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 
 | 1.50.13 | Contracheques | Permissões de Pessoas registradas pela atualização do banco. | `/pessoas/cargos`, `/pessoas/jornadas`, `/funcionarios`, `/pessoas/feriados` |
 | 1.51.0 | Vida do cliente | Histórico de cliente e fornecedor, condições de pagamento, TEF local, agentes, distribuição logística e premiações. | `/vida-cliente`, `/vida-fornecedor`, `/configuracoes`, `/pessoas/salarios` |
+| 1.51.1 | Vida do cliente | Cópia visual da interface da origem na main2; ações ainda em adaptação ao Fastify/PostgreSQL. A rota exclusiva `/relatorios-financeiros` foi retirada. Não homologada para produção. | Telas da origem |
 
-**Versão vigente:** 1.51.0 — Vida do cliente.
+**Versão vigente:** 1.51.1 — Vida do cliente.
 
 ### Endereços em desenvolvimento local
 

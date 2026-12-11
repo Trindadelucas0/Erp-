@@ -23,12 +23,13 @@ import {
 } from '@/components/entrada-notas/conteudo-visualizacao-nota'
 import { BarraCarregamentoDownload } from '@/components/entrada-notas/barra-carregamento-download'
 import { ModalConciliarProduto } from '@/components/entrada-notas/modal-conciliar-produto'
-import { ModalLiberarParaContagem } from '@/components/entrada-notas/modal-liberar-para-contagem'
 import {
   TabelaResultadoContagem,
   type ResultadoContagem,
 } from '@/components/entrada-notas/tabela-resultado-contagem'
 import { formatarNumeroRequisicao } from '@/lib/requisicoes-wms'
+import { cabeNoCode128 } from '@/lib/codigo-barras'
+import { imprimirEtiquetas } from '@/lib/imprimir-etiquetas'
 import {
   ItemVinculoCadastroGrid,
   MSG_GRAVAR_CODIGO_ORIGINAL_SEM_FORNECEDOR,
@@ -67,7 +68,7 @@ import {
 import { ComboboxPlanoFinanceiro } from '@/components/contas-a-pagar/combobox-plano-financeiro'
 import { mapearPlanoFinanceiroOpcao, type PlanoFinanceiroOpcao } from '@/lib/contas-a-pagar'
 import { extrairSerieNumeroChave, tituloAnaliseEntrada } from '@/lib/chave-acesso-nfe'
-import { caminhoNovoFornecedorDaNota } from '@/lib/fornecedor-deep-link'
+import { gravarDeepLinkFornecedor } from '@/lib/fornecedor-deep-link'
 import { prepararImagemAteBytes } from '@/lib/comprimir-imagem-ate-bytes'
 import type { StatusDaAba } from '@/hooks/use-validacao-de-abas'
 
@@ -390,6 +391,20 @@ type DetalheNota = {
   previaFinanceira?: PreviaFinanceira | null
   resumoPedidoCompra?: ResumoPedidoCompra | null
   planoFinanceiro?: { id: string; codigo: string; nome: string } | null
+  /** Situação no motor de compras: "divergente" (falta decidir) ou "devolucao" (falta a foto assinada). */
+  situacaoCompra?: string
+  /** Só há nota de devolução quando algo veio a menos. */
+  podeDevolver?: boolean
+  devolucao?: {
+    notaNumero: number
+    valor: number
+    contaCodigo: string
+    itens: Array<{ descricao: string; quantidade: number; unidade: string; valor: number }>
+  } | null
+  divergenciaAceita?: { motivo: string; resolucao: string } | null
+  pendenciaFornecedor?: { aberta: boolean; resolvidaEm?: string | null; resolvidaPor?: string | null; texto?: string | null } | null
+  requisicoesGuarda?: Array<{ id: string; numero: number; produtoNome: string | null; destinoCodigo: string | null; quantidade: number | null }>
+  semGuarda?: string[]
 }
 
 type ProdutoBusca = {
@@ -786,17 +801,21 @@ function CardManifestoDestinatario({
   onManifestar: (tipo: 'desconhecimento' | 'nao_realizada') => void
 }) {
   return (
-    <CardPadrao titulo="Manifestação do destinatário">
+    <CardPadrao titulo="Recusar a nota (manifestação do destinatário)">
       <p className="mb-3 text-sm text-muted-foreground">
-        Use quando a nota não pode seguir no fluxo normal (ex.: CST/CFOP impeditivo ou operação que
-        a empresa não reconhece). A nota vai para o painel <strong>Canceladas</strong> e não pode
-        mais ser lançada.
+        Use quando a nota foi importada por engano ou a empresa não reconhece a operação. A nota vai
+        para o painel <strong>Canceladas</strong> e não pode mais ser lançada. A recusa fica
+        registrada no sistema; o envio à SEFAZ não está disponível nesta versão.
       </p>
+      <Label htmlFor="justificativa-recusa-nota">
+        Justificativa (obrigatória, com 15 letras ou mais, para operação não realizada)
+      </Label>
       <textarea
-        className="mb-3 min-h-[70px] w-full rounded-md border bg-background px-3 py-2 text-sm"
+        id="justificativa-recusa-nota"
+        name="justificativa-recusa-nota"
+        className="mb-3 mt-1 min-h-[70px] w-full rounded-md border bg-background px-3 py-2 text-sm"
         value={justificativa}
         onChange={(e) => onJustificativaChange(e.target.value)}
-        placeholder="Justificativa (obrigatória para operação não realizada)"
       />
       <div className="flex flex-wrap gap-2">
         <Button
@@ -958,7 +977,6 @@ function ConteudoDetalheEntrada() {
   const [downloadRotulo, setDownloadRotulo] = useState('')
   const [xmlModal, setXmlModal] = useState<{ visualizacao: VisualizacaoNota } | null>(null)
   const [modalMarcarProblema, setModalMarcarProblema] = useState(false)
-  const [modalLiberarContagem, setModalLiberarContagem] = useState(false)
   const [modalEstoqueBloqueado, setModalEstoqueBloqueado] = useState<{
     aberto: boolean
     motivo: string
@@ -1305,18 +1323,26 @@ function ConteudoDetalheEntrada() {
             )
           }
         } else if (path === '/resolver-divergencia') {
-          const motivoBloqueio =
-            data.nota.divergenciaGestao?.bloqueioExplicacao?.trim() ||
-            (typeof body?.explicacao === 'string' ? body.explicacao.trim() : '') ||
-            'Negociação com o fornecedor após contagem divergente.'
-          setSenhaDivergencia('')
           setExplicacaoDivergencia('')
           setAnexoDivergenciaArquivo(null)
           setInfoAnexoDivergencia(null)
           setMensagem(
-            `Estoque bloqueado após divergência. A nota foi para Entradas consolidadas.${sufixoContas}`
+            data.nota.situacaoCompra === 'devolucao'
+              ? 'Nota de devolução e conta a receber do fornecedor geradas. Anexe a foto da nota assinada pelo motorista para dar entrada no estoque.'
+              : `Contagem aceita: entrada no estoque feita e pendência aberta com o fornecedor.${sufixoContas}`
           )
-          setModalEstoqueBloqueado({ aberto: true, motivo: motivoBloqueio })
+        } else if (path === '/comprovante-devolucao') {
+          setAnexoDivergenciaArquivo(null)
+          setInfoAnexoDivergencia(null)
+          setMensagem(`Foto anexada e entrada no estoque feita.${sufixoContas}`)
+        } else if (path === '/desistir-devolucao') {
+          setExplicacaoDivergencia('')
+          setMensagem(
+            'Devolução desfeita: a conta a receber foi cancelada. Cancele a NF de devolução em Notas Fiscais e escolha de novo como fica a diferença.'
+          )
+        } else if (path === '/resolver-pendencia') {
+          setExplicacaoDesbloqueio('')
+          setMensagem('Pendência com o fornecedor resolvida.')
         } else if (path === '/baixar-contagem') {
           setSenha('')
           if (data.nota.statusEntrada === 'entrada_consolidada') {
@@ -1327,7 +1353,7 @@ function ConteudoDetalheEntrada() {
             setMensagem('Contagem baixada. A logística não pode mais alterar. Você pode bloquear o estoque ou voltar para contagem.')
           }
         } else if (path === '/voltar-para-contagem') {
-          setMensagem('Baixa cancelada. A logística pode contar de novo.')
+          setMensagem('Nota devolvida para a contagem. A logística pode contar de novo.')
         } else if (path === '/desbloquear-estoque') {
           setSenhaDivergencia('')
           setExplicacaoDesbloqueio('')
@@ -1337,7 +1363,9 @@ function ConteudoDetalheEntrada() {
           setMensagem('Divergências conferidas. Você pode liberar para contagem.')
         } else if (path === '/liberar-para-contagem') {
           setMensagem(
-            'Liberada para contagem — a logística confere em Contagens de entrada.'
+            data.nota.contagemResponsavelNome
+              ? `Liberada para contagem — o sistema convocou ${data.nota.contagemResponsavelNome}.`
+              : 'Liberada para contagem — ninguém disponível no coletor agora. A nota fica na fila e o sistema convoca assim que alguém ficar disponível.'
           )
         } else if (data.nota.statusEntrada === 'aguardando_chegada') {
           setMensagem(
@@ -1354,7 +1382,7 @@ function ConteudoDetalheEntrada() {
           setMensagem(`Nota lançada: ${rotuloStatusEntrada(data.nota.statusEntrada)}.${sufixoContas}`)
         } else if (path === '/manifestar') {
           setMensagem(
-            'Manifestação enviada à Focus. Nota marcada como cancelada — veja o painel Canceladas.'
+            'Nota recusada e cancelada — veja o painel Canceladas. A recusa fica registrada no sistema; o envio à SEFAZ não está disponível nesta versão.'
           )
         } else if (path === '/descancelar') {
           setMensagem('Cancelamento desfeito. Nota de volta ao painel Em análise.')
@@ -1397,6 +1425,34 @@ function ConteudoDetalheEntrada() {
     } finally {
       setAcao(false)
     }
+  }
+
+  /** Etiquetas (código de barras ou SKU) dos produtos que entraram no estoque por esta nota. */
+  function imprimirEtiquetasDaNota() {
+    if (!nota) return
+    setErro(null)
+    const numeroNf = extrairSerieNumeroChave(nota.chaveNfe).numero ?? ''
+    const etiquetas = (nota.itens ?? [])
+      .filter((i) => i.produto)
+      .map((i) => ({
+        codigo: (i.produto!.codigoBarras || i.produto!.sku || '').trim(),
+        titulo: i.produto!.nomeVenda,
+        detalhe: `SKU ${i.produto!.sku ?? '—'} · NF ${numeroNf}`,
+      }))
+    const boas = etiquetas.filter((e) => cabeNoCode128(e.codigo))
+    const semCodigo = etiquetas.filter((e) => !cabeNoCode128(e.codigo))
+    if (!boas.length) {
+      setErro('Nenhum produto desta nota tem código de barras ou SKU que o leitor leia.')
+      return
+    }
+    if (!imprimirEtiquetas(boas)) {
+      setErro('O navegador bloqueou a janela de impressão. Libere pop-ups para este endereço e tente de novo.')
+      return
+    }
+    setMensagem(
+      `${boas.length} etiqueta(s) enviada(s) para a janela de impressão.` +
+        (semCodigo.length ? ` Sem código legível: ${semCodigo.map((e) => e.titulo).join('; ')}.` : '')
+    )
   }
 
   async function aoEscolherArquivoDivergencia(file: File | null) {
@@ -1911,16 +1967,6 @@ function ConteudoDetalheEntrada() {
         />
       )}
 
-      <ModalLiberarParaContagem
-        aberto={modalLiberarContagem}
-        ocupado={acao}
-        aoFechar={() => setModalLiberarContagem(false)}
-        aoConfirmar={(responsavelId) => {
-          void postAcao('/liberar-para-contagem', { responsavelId }).then((ok) => {
-            if (ok) setModalLiberarContagem(false)
-          })
-        }}
-      />
       <ModalConfirmacao
         aberto={modalMarcarProblema}
         titulo="Marcar com problema?"
@@ -1979,7 +2025,12 @@ function ConteudoDetalheEntrada() {
                   type="button"
                   size="sm"
                   onClick={() => {
-                    router.push(caminhoNovoFornecedorDaNota(nota.id))
+                    gravarDeepLinkFornecedor({
+                      documento: nota.documentoEmitente!,
+                      nome: nota.nomeEmitente ?? undefined,
+                      retorno: `/entrada-notas/${nota.id}`,
+                    })
+                    router.push('/fornecedores')
                   }}
                 >
                   Cadastrar fornecedor
@@ -2256,7 +2307,12 @@ function ConteudoDetalheEntrada() {
                       size="sm"
                       variant="outline"
                       onClick={() => {
-                        router.push(caminhoNovoFornecedorDaNota(nota.id))
+                        gravarDeepLinkFornecedor({
+                          documento: nota.documentoEmitente!,
+                          nome: nota.nomeEmitente ?? undefined,
+                          retorno: `/entrada-notas/${nota.id}`,
+                        })
+                        router.push('/fornecedores')
                       }}
                     >
                       Cadastrar como fornecedor
@@ -2267,7 +2323,12 @@ function ConteudoDetalheEntrada() {
                     type="button"
                     size="sm"
                     onClick={() => {
-                      router.push(caminhoNovoFornecedorDaNota(nota.id))
+                      gravarDeepLinkFornecedor({
+                        documento: nota.documentoEmitente!,
+                        nome: nota.nomeEmitente ?? undefined,
+                        retorno: `/entrada-notas/${nota.id}`,
+                      })
+                      router.push('/fornecedores')
                     }}
                   >
                     Cadastrar fornecedor
@@ -2400,6 +2461,14 @@ function ConteudoDetalheEntrada() {
               </div>
             )}
           </CardPadrao>
+          {!pipelineBloqueado && (
+            <CardManifestoDestinatario
+              acao={acao}
+              justificativa={justificativaManifesto}
+              onJustificativaChange={setJustificativaManifesto}
+              onManifestar={(tipo) => void manifestar(tipo)}
+            />
+          )}
         </div>
       )}
 
@@ -2528,6 +2597,8 @@ function ConteudoDetalheEntrada() {
             {!finalizada &&
               !pipelineBloqueado &&
               (nota.analise?.negociacao?.status === 'ok' ||
+                // Diferença de preço com o pedido é aviso: mostra e deixa seguir.
+                nota.analise?.negociacao?.status === 'aviso' ||
                 (nota.criticasLiberadas && !negociacaoBloqueante)) && (
                 <div className="mt-3">
                   <Button
@@ -3158,7 +3229,7 @@ function ConteudoDetalheEntrada() {
               <p className="mb-3 text-sm text-muted-foreground">
                 {ehSemContagemFisica
                   ? 'Despesa/serviço — não movimenta estoque e não vai para contagem. Preencha o financeiro e consolide com senha de gerente.'
-                  : 'Conferência final. Liberar para contagem não movimenta estoque. Consolidar estoque (senha gerente) grava físico e fiscal no estoque.'}
+                  : 'Conferência final. Liberar para contagem não movimenta estoque: a entrada acontece depois que a logística contar.'}
               </p>
               {nota.recorrenciaFinanceira && (
                 <div className="mb-3 rounded-md border border-emerald-300/60 bg-emerald-50 px-3 py-2 text-sm dark:border-emerald-800 dark:bg-emerald-950/30">
@@ -3268,28 +3339,11 @@ function ConteudoDetalheEntrada() {
                     >
                       Liberar para contagem
                     </BotaoPrimario>
-                    <div>
-                      <Label htmlFor="senha-consolidar">Senha gerente</Label>
-                      <input
-                        id="senha-consolidar"
-                        type="password"
-                        className="mt-1 block w-full max-w-xs min-w-0 rounded-md border bg-background px-3 py-2 text-sm"
-                        value={senha}
-                        onChange={(e) => setSenha(e.target.value)}
-                      />
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={acao || !senha || abaBloqueada('lancamento')}
-                      onClick={() => postAcao('/lancar', { modo: 'consolidar', senha })}
-                    >
-                      Consolidar estoque
-                    </Button>
                   </div>
                   <p className="mt-3 text-xs text-muted-foreground">
-                    Os títulos em Contas a Pagar (mercadoria e frete, quando houver) são gerados ao
-                    consolidar — Baixar contagem OK, Consolidar ou Bloquear estoque.
+                    A mercadoria só entra no estoque depois da contagem: quando a contagem bate, entra
+                    na hora; quando não bate, ao decidir a diferença. Os títulos em Contas a Pagar são
+                    gerados nesse momento.
                   </p>
                 </>
               )}
@@ -3308,9 +3362,9 @@ function ConteudoDetalheEntrada() {
                         ? 'Contagem baixada — pronta para consolidar'
                         : 'Contagem OK — baixar para consolidar'
                       : nota.statusEntrada === 'entrada_contagem_divergente'
-                        ? nota.contagemBaixada
-                          ? 'Contagem baixada — bloquear estoque'
-                          : 'Divergência na contagem — baixar antes de bloquear'
+                        ? nota.situacaoCompra === 'devolucao'
+                          ? 'Devolução — aguardando a foto da nota assinada'
+                          : 'Contagem diferente da nota — decidir a diferença'
                         : nota.statusEntrada === 'entrada_contagem'
                           ? 'Liberada para contagem'
                           : nota.statusEntrada === 'aguardando_chegada'
@@ -3341,9 +3395,9 @@ function ConteudoDetalheEntrada() {
                               ? ' Contagem baixada. Informe a senha e consolide o estoque.'
                               : ' Contagem conferida. Baixe a contagem (com senha) para gravar no estoque.'
                             : nota.statusEntrada === 'entrada_contagem_divergente'
-                              ? nota.contagemBaixada
-                                ? ' Contagem baixada. Bloqueie o estoque com explicação e foto da negociação, ou volte para a logística contar de novo.'
-                                : ' Contagem gravada com divergência. Baixe a contagem para travar a logística; depois bloqueie o estoque.'
+                              ? nota.situacaoCompra === 'devolucao'
+                                ? ' Nota de devolução gerada. Falta anexar a foto da nota assinada pelo motorista para a mercadoria entrar.'
+                                : ' A contagem ficou diferente da nota. Escolha abaixo: resolver com o fornecedor por contato, gerar a nota de devolução ou voltar para a logística contar de novo.'
                               : nota.statusEntrada === 'entrada_consolidada' && !ehDocumental
                                 ? nota.estoqueLancado || estoqueResumo?.movimentou
                                   ? ' Estoque lançado (físico e fiscal). Veja o resumo abaixo.'
@@ -3379,7 +3433,9 @@ function ConteudoDetalheEntrada() {
                     </div>
                   )}
                   <p className="text-sm text-muted-foreground">
-                    Assim que a mercadoria chegar, libere para a logística iniciar a conferência em{' '}
+                    Assim que a mercadoria chegar, libere para contagem. O sistema convoca sozinho quem
+                    vai contar: a pessoa disponível no coletor (tela Minha missão), como na separação de
+                    pedidos. Sem ninguém disponível, a nota espera na fila em{' '}
                     <Link href="/contagens" className="text-primary underline">
                       Contagens de entrada
                     </Link>
@@ -3388,7 +3444,7 @@ function ConteudoDetalheEntrada() {
                   <BotaoPrimario
                     type="button"
                     disabled={acao || Boolean(nota.auditoriaChegada?.pendente)}
-                    onClick={() => setModalLiberarContagem(true)}
+                    onClick={() => postAcao('/liberar-para-contagem', {})}
                   >
                     Liberar para contagem
                   </BotaoPrimario>
@@ -3411,19 +3467,20 @@ function ConteudoDetalheEntrada() {
                     <>
                       {nota.contagemResponsavelNome ? (
                         <>
-                          Quem vai contar: <strong>{nota.contagemResponsavelNome}</strong>
-                          {nota.requisicaoContagemNumero != null
-                            ? ` · ${formatarNumeroRequisicao(nota.requisicaoContagemNumero)}`
-                            : ''}
-                          .{' '}
+                          Convocada para: <strong>{nota.contagemResponsavelNome}</strong>.{' '}
                         </>
-                      ) : null}
-                      Abra{' '}
+                      ) : (
+                        <>
+                          <strong>Na fila da convocação:</strong> ninguém disponível no coletor agora. O
+                          sistema convoca assim que alguém ficar disponível na tela Minha missão.{' '}
+                        </>
+                      )}
+                      A contagem é feita em{' '}
                       <Link href="/contagens" className="text-primary underline">
                         Contagens de entrada
-                      </Link>{' '}
-                      para a logística bipar os produtos. Só depois desta etapa o admin baixa a
-                      contagem.
+                      </Link>
+                      . Se bater com a nota, a mercadoria entra no estoque na hora; se não bater, a
+                      diferença volta aqui para decidir.
                     </>
                   ) : (
                     <>
@@ -3452,6 +3509,96 @@ function ConteudoDetalheEntrada() {
                   </Link>
                   .
                 </p>
+              )}
+              {nota.statusEntrada === 'entrada_consolidada' && (nota.requisicoesGuarda?.length ?? 0) > 0 && (
+                <div className="mt-3 rounded-md border border-border/80 bg-muted/20 p-3 text-sm">
+                  <p className="font-medium">
+                    {nota.requisicoesGuarda!.length} ordem(ns) de guarda criada(s) para a logística
+                  </p>
+                  <ul className="mt-1 list-disc space-y-1 pl-5">
+                    {nota.requisicoesGuarda!.map((g) => (
+                      <li key={g.id}>
+                        <Link href={`/requisicoes/${g.id}`} className="text-primary underline">
+                          {formatarNumeroRequisicao(g.numero)}
+                        </Link>
+                        {' '}— {g.produtoNome ?? 'produto'}: {g.quantidade ?? '—'} para{' '}
+                        {g.destinoCodigo ?? 'endereço a definir'}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2">
+                    A logística guarda em{' '}
+                    <Link href="/guardar-mercadorias" className="text-primary underline">
+                      Guardar mercadorias
+                    </Link>
+                    .
+                  </p>
+                </div>
+              )}
+              {nota.statusEntrada === 'entrada_consolidada' && nota.estoqueLancado && (
+                <div className="mt-3">
+                  <Button type="button" variant="outline" disabled={acao} onClick={imprimirEtiquetasDaNota}>
+                    Imprimir etiquetas dos produtos recebidos
+                  </Button>
+                </div>
+              )}
+              {nota.statusEntrada === 'entrada_consolidada' && (nota.semGuarda?.length ?? 0) > 0 && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Sem ordem de guarda (produto ainda sem controle por endereço): {nota.semGuarda!.join('; ')}.
+                </p>
+              )}
+              {nota.statusEntrada === 'entrada_consolidada' && nota.devolucao && (
+                <p className="mt-2 text-sm">
+                  Diferença resolvida com a nota de devolução nº {nota.devolucao.notaNumero} (
+                  {formatMoedaBr(nota.devolucao.valor)}), conta a receber {nota.devolucao.contaCodigo}.
+                  {nota.anexoDivergencia ? (
+                    <>
+                      {' '}
+                      <button
+                        type="button"
+                        className="text-primary underline"
+                        onClick={() =>
+                          void baixarAnexoDivergencia(nota.anexoDivergencia!.id, nota.anexoDivergencia!.nomeArquivo)
+                        }
+                      >
+                        Baixar a foto da nota assinada
+                      </button>
+                    </>
+                  ) : null}
+                </p>
+              )}
+              {nota.statusEntrada === 'entrada_consolidada' && nota.pendenciaFornecedor && (
+                <div className="mt-3 space-y-2 rounded-md border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
+                  {nota.pendenciaFornecedor.aberta ? (
+                    <>
+                      <p role="status">
+                        <strong>Pendência aberta com o fornecedor</strong>: a contagem foi aceita diferente
+                        da nota{nota.divergenciaAceita?.motivo ? ` (${nota.divergenciaAceita.motivo})` : ''}.
+                      </p>
+                      <Label htmlFor="texto-resolver-pendencia">Como a diferença foi resolvida com o fornecedor</Label>
+                      <textarea
+                        id="texto-resolver-pendencia"
+                        name="textoResolverPendencia"
+                        className="block w-full max-w-md min-h-[72px] rounded-md border bg-background px-3 py-2 text-sm"
+                        value={explicacaoDesbloqueio}
+                        onChange={(e) => setExplicacaoDesbloqueio(e.target.value)}
+                      />
+                      <Button
+                        type="button"
+                        disabled={acao || explicacaoDesbloqueio.trim().length < 5}
+                        onClick={() => postAcao('/resolver-pendencia', { texto: explicacaoDesbloqueio })}
+                      >
+                        Resolver pendência
+                      </Button>
+                    </>
+                  ) : (
+                    <p>
+                      Pendência com o fornecedor resolvida
+                      {nota.pendenciaFornecedor.resolvidaPor ? ` por ${nota.pendenciaFornecedor.resolvidaPor}` : ''}
+                      {nota.pendenciaFornecedor.texto ? `: ${nota.pendenciaFornecedor.texto}` : '.'}
+                    </p>
+                  )}
+                </div>
               )}
               {nota.statusEntrada === 'entrada_consolidada' && nota.divergenciaDesfecho === 'bloqueio' && (
                 <div className="mt-3 space-y-3 rounded-md border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
@@ -3585,10 +3732,7 @@ function ConteudoDetalheEntrada() {
                     </p>
                     {nota.contagemResponsavelNome ? (
                       <p className="mt-0.5 text-sm text-amber-800 dark:text-amber-300">
-                        Quem vai contar: <strong>{nota.contagemResponsavelNome}</strong>
-                        {nota.requisicaoContagemNumero != null
-                          ? ` · ${formatarNumeroRequisicao(nota.requisicaoContagemNumero)}`
-                          : ''}
+                        Quem contou: <strong>{nota.contagemResponsavelNome}</strong>
                       </p>
                     ) : null}
                   </div>
@@ -3599,104 +3743,124 @@ function ConteudoDetalheEntrada() {
                       Contagem finalizada com divergência (detalhe por produto indisponível).
                     </p>
                   )}
-                  {!nota.contagemBaixada ? (
-                    <>
-                      <p className="text-sm text-amber-800 dark:text-amber-300">
-                        Baixe para travar a logística e depois bloquear o estoque, ou volte para a
-                        logística contar de novo.
+                  {nota.situacaoCompra === 'devolucao' && nota.devolucao ? (
+                    <div className="space-y-3">
+                      <p role="status" className="text-sm font-medium text-amber-900 dark:text-amber-100">
+                        Nota de devolução nº {nota.devolucao.notaNumero} gerada (
+                        {formatMoedaBr(nota.devolucao.valor)}) e conta a receber{' '}
+                        {nota.devolucao.contaCodigo} aberta para o fornecedor. A mercadoria só entra no
+                        estoque depois de anexada a foto da nota de devolução assinada pelo motorista.
                       </p>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          type="button"
-                          disabled={acao}
-                          onClick={() => postAcao('/baixar-contagem', {})}
-                        >
-                          Baixar contagem
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={acao}
-                          onClick={() => postAcao('/voltar-para-contagem', {})}
-                        >
-                          Voltar para contagem
-                        </Button>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <p className="text-sm text-amber-800 dark:text-amber-300">
-                        Contagem baixada. Bloqueie o estoque (explicação + foto da negociação + senha)
-                        ou volte para a logística contar de novo. Não há emissão de nota de devolução
-                        nesta etapa.
-                      </p>
-                      <div className="space-y-2">
-                        <Label htmlFor="explicacao-divergencia">Explicação da negociação</Label>
-                        <textarea
-                          id="explicacao-divergencia"
-                          className="mt-1 block w-full max-w-md min-h-[72px] rounded-md border bg-background px-3 py-2 text-sm"
-                          value={explicacaoDivergencia}
-                          onChange={(e) => setExplicacaoDivergencia(e.target.value)}
+                      <ul className="list-disc space-y-1 pl-5 text-sm text-amber-900 dark:text-amber-200">
+                        {nota.devolucao.itens.map((d, i) => (
+                          <li key={i}>
+                            {d.descricao}: {d.quantidade} {d.unidade} ({formatMoedaBr(d.valor)})
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="space-y-1">
+                        <Label htmlFor="anexo-devolucao-assinada">
+                          Foto da nota de devolução assinada pelo motorista (JPG, PNG, WEBP ou PDF, até 2 MB)
+                        </Label>
+                        <input
+                          id="anexo-devolucao-assinada"
+                          name="anexoDevolucaoAssinada"
+                          type="file"
+                          accept=".pdf,.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp,application/pdf"
+                          className="block w-full max-w-md rounded-md border bg-background px-3 py-2 text-sm"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0] ?? null
+                            void aoEscolherArquivoDivergencia(file)
+                          }}
                         />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="anexo-divergencia">Foto ou PDF da negociação (máx. 2 MB)</Label>
-                        <label
-                          htmlFor="anexo-divergencia"
-                          className="relative flex w-full max-w-md cursor-pointer items-center gap-2 rounded-md border border-dashed border-border bg-background px-3 py-2 text-sm hover:border-muted-foreground/40"
-                        >
-                          <Paperclip className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                          <span className="min-w-0 flex-1 truncate">
-                            {anexoDivergenciaArquivo?.nomeArquivo ?? 'Clique para escolher o arquivo…'}
-                          </span>
-                          <input
-                            id="anexo-divergencia"
-                            type="file"
-                            accept=".pdf,.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp,application/pdf"
-                            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0] ?? null
-                              void aoEscolherArquivoDivergencia(file)
-                              e.target.value = ''
-                            }}
-                          />
-                        </label>
+                        {anexoDivergenciaArquivo && (
+                          <p className="text-xs text-muted-foreground">
+                            Arquivo pronto: {anexoDivergenciaArquivo.nomeArquivo}
+                          </p>
+                        )}
                         {infoAnexoDivergencia && (
                           <p className="text-xs text-muted-foreground">{infoAnexoDivergencia}</p>
                         )}
                         {erroAnexoDivergencia && (
-                          <p className="text-xs text-destructive">{erroAnexoDivergencia}</p>
+                          <p role="alert" className="text-xs text-destructive">{erroAnexoDivergencia}</p>
                         )}
                       </div>
-                      <div className="flex flex-wrap items-end gap-3">
-                        <div>
-                          <Label htmlFor="senha-divergencia">Senha gerente</Label>
-                          <input
-                            id="senha-divergencia"
-                            type="password"
-                            className="mt-1 block w-full max-w-xs min-w-0 rounded-md border bg-background px-3 py-2 text-sm"
-                            value={senhaDivergencia}
-                            onChange={(e) => setSenhaDivergencia(e.target.value)}
-                          />
-                        </div>
+                      <BotaoPrimario
+                        type="button"
+                        disabled={acao || !anexoDivergenciaArquivo}
+                        onClick={() =>
+                          postAcao('/comprovante-devolucao', { anexo: anexoDivergenciaArquivo })
+                        }
+                      >
+                        Anexar foto e dar entrada no estoque
+                      </BotaoPrimario>
+                      <div className="space-y-2 border-t border-amber-200 pt-3 dark:border-amber-800/50">
+                        <Label htmlFor="motivo-desistir-devolucao">
+                          O motorista não levou a devolução? Escreva o motivo para desistir
+                        </Label>
+                        <textarea
+                          id="motivo-desistir-devolucao"
+                          name="motivoDesistirDevolucao"
+                          className="block w-full max-w-md min-h-[72px] rounded-md border bg-background px-3 py-2 text-sm"
+                          value={explicacaoDivergencia}
+                          onChange={(e) => setExplicacaoDivergencia(e.target.value)}
+                        />
                         <Button
                           type="button"
-                          variant="destructive"
-                          disabled={
-                            acao ||
-                            !senhaDivergencia.trim() ||
-                            !explicacaoDivergencia.trim() ||
-                            !anexoDivergenciaArquivo
+                          variant="outline"
+                          disabled={acao || explicacaoDivergencia.trim().length < 5}
+                          onClick={() =>
+                            postAcao('/desistir-devolucao', { motivo: explicacaoDivergencia })
                           }
+                        >
+                          Desistir da devolução
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-sm text-amber-800 dark:text-amber-300">
+                        Escolha como fica a diferença. Resolver com o fornecedor por contato dá entrada
+                        agora do que foi contado e deixa uma pendência aberta. A nota de devolução cobra
+                        do fornecedor o que veio a menos e só dá entrada depois da foto da nota assinada
+                        pelo motorista.
+                      </p>
+                      <div className="space-y-2">
+                        <Label htmlFor="motivo-divergencia">
+                          Motivo (obrigatório para aceitar a contagem diferente da nota)
+                        </Label>
+                        <textarea
+                          id="motivo-divergencia"
+                          name="motivoDivergencia"
+                          className="block w-full max-w-md min-h-[72px] rounded-md border bg-background px-3 py-2 text-sm"
+                          value={explicacaoDivergencia}
+                          onChange={(e) => setExplicacaoDivergencia(e.target.value)}
+                        />
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <BotaoPrimario
+                          type="button"
+                          disabled={acao || explicacaoDivergencia.trim().length < 5}
                           onClick={() =>
                             postAcao('/resolver-divergencia', {
-                              senha: senhaDivergencia,
-                              explicacao: explicacaoDivergencia,
-                              anexo: anexoDivergenciaArquivo,
+                              resolucao: 'contato',
+                              motivo: explicacaoDivergencia,
                             })
                           }
                         >
-                          Bloquear estoque
+                          Resolver com o fornecedor por contato
+                        </BotaoPrimario>
+                        <Button
+                          type="button"
+                          disabled={acao || explicacaoDivergencia.trim().length < 5 || !nota.podeDevolver}
+                          onClick={() =>
+                            postAcao('/resolver-divergencia', {
+                              resolucao: 'devolucao',
+                              motivo: explicacaoDivergencia,
+                            })
+                          }
+                        >
+                          Gerar nota de devolução
                         </Button>
                         <Button
                           type="button"
@@ -3707,6 +3871,12 @@ function ConteudoDetalheEntrada() {
                           Voltar para contagem
                         </Button>
                       </div>
+                      {!nota.podeDevolver && (
+                        <p className="text-xs text-amber-800 dark:text-amber-300">
+                          A nota de devolução só cobre o que veio a menos. Aqui só veio a mais do que a
+                          nota: resolva com o fornecedor por contato ou peça a recontagem.
+                        </p>
+                      )}
                     </>
                   )}
                 </div>

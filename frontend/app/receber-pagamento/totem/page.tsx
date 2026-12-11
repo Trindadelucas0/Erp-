@@ -154,12 +154,18 @@ function ConteudoTotem() {
   }, [])
 
   const abrirOrcamento = useCallback((item: OrcamentoRecebimento) => {
-    const formaInicial = normalizarFormaTotemTouch(formaPadraoDoOrcamento(item.condicaoPagamento))
+    // Começa por uma forma aceita na condição que o totem confirma sozinho (Pix/cartão).
+    const aceitaNoTotem = (item.formasPagamento ?? []).find((f) =>
+      formaConfirmavelNoTotem(item.condicaoPagamento, f as FormaPagamentoUi)
+    )
+    const formaInicial = normalizarFormaTotemTouch(
+      (aceitaNoTotem as FormaPagamentoUi | undefined) ?? formaPadraoDoOrcamento(item.condicaoPagamento)
+    )
     setOrcamento(item)
     setForma(formaInicial)
     setNumeroParcelas(
       formaInicial === 'cartao_credito'
-        ? (opcoesTotem.parcelasCredito[0]?.numeroParcelas ?? null)
+        ? (item.parcelasEscolhidas ?? opcoesTotem.parcelasCredito[0]?.numeroParcelas ?? null)
         : null
     )
     setModoTrocarForma(false)
@@ -311,7 +317,7 @@ function ConteudoTotem() {
   function selecionarForma(nova: FormaTotemTouch) {
     setForma(nova)
     if (nova === 'cartao_credito') {
-      setNumeroParcelas(opcoesTotem.parcelasCredito[0]?.numeroParcelas ?? null)
+      setNumeroParcelas(orcamento?.parcelasEscolhidas ?? opcoesTotem.parcelasCredito[0]?.numeroParcelas ?? null)
     } else {
       setNumeroParcelas(null)
     }

@@ -18,7 +18,7 @@ import {
   tituloComAtalho,
   useTeclaDaAcao,
 } from '@/components/compartilhado/provedor-de-atalhos'
-import { usePermissao } from '@/hooks/use-permissao'
+import { useLiberacao, usePermissao } from '@/hooks/use-permissao'
 import { useSessaoDoUsuario } from '@/components/compartilhado/sessao-do-usuario'
 import { useValidacaoDeAbas, type ConfigDeAba } from '@/hooks/use-validacao-de-abas'
 import { CardPadrao } from '@/components/ui/card-padrao'
@@ -35,6 +35,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Modal } from '@/components/ui/modal'
 import { InputPadrao } from '@/components/ui/input-padrao'
+import { classesCampo } from '@/components/ui/classes-campo'
+import { formatarNcm } from '@/lib/ncm'
 import { TextareaPadrao } from '@/components/ui/textarea-padrao'
 import { SelectPadrao } from '@/components/ui/select-padrao'
 import { CampoFotoProduto } from '@/components/produtos/campo-foto-produto'
@@ -48,6 +50,7 @@ import {
 } from '@/components/produtos/lista-embalagens-master'
 import {
   ListaEnderecosEstoque,
+  enderecoEstoqueParaGravar,
   type EnderecoEstoqueForm,
 } from '@/components/produtos/lista-enderecos-estoque'
 import { haEnderecoEstoqueDuplicado } from '@/lib/enderecos-estoque-produto'
@@ -151,10 +154,11 @@ type FormProduto = {
   enderecosEstoque: EnderecoEstoqueForm[]
   nomeCompra: string
   precoCusto: string
+  precoVenda: string
+  /** Reposição (sugestão de compras): estoque mínimo/máximo e prazo de entrega do fornecedor. */
   estoqueMinimo: string
   estoqueMaximo: string
   prazoReposicaoDias: string
-  precoVenda: string
   fornecedores: FornecedorProdutoForm[]
   similares: ProdutoSimilarItem[]
   agruparSimilaresRuptura: boolean
@@ -197,10 +201,10 @@ const formVazio: FormProduto = {
   enderecosEstoque: [],
   nomeCompra: '',
   precoCusto: '',
+  precoVenda: '',
   estoqueMinimo: '',
   estoqueMaximo: '',
   prazoReposicaoDias: '',
-  precoVenda: '',
   fornecedores: [],
   similares: [],
   agruparSimilaresRuptura: false,
@@ -319,6 +323,12 @@ function ConteudoDaPagina() {
   const { estaAutenticado, carregando: carregandoSessao } = useSessaoDoUsuario()
   const podeCriar = usePermissao('produtos:create')
   const podeEditar = usePermissao('produtos:edit')
+  // Detalhe por tela (cargo): blocos de campos que a pessoa pode alterar.
+  const podeCampoPrecoVenda = useLiberacao('produtos', 'campo:preco-venda')
+  const podeCampoPrecoCusto = useLiberacao('produtos', 'campo:preco-custo')
+  const podeCampoReposicao = useLiberacao('produtos', 'campo:reposicao')
+  const podeCampoLogistica = useLiberacao('produtos', 'campo:logistica')
+  const podeCampoFiscal = useLiberacao('produtos', 'campo:fiscal')
   const podeDesativar = usePermissao('produtos:delete')
 
   const [lista, setLista] = useState<
@@ -425,7 +435,8 @@ function ConteudoDaPagina() {
             Object.keys(calcularErrosFornecedores(form.unidade, form.fornecedores)).length === 0
           const minimo = num(form.estoqueMinimo)
           const maximo = num(form.estoqueMaximo)
-          return fornecedoresOk && multiplicadorOk && (minimo == null || maximo == null || maximo >= minimo)
+          const reposicaoOk = minimo == null || maximo == null || maximo >= minimo
+          return fornecedoresOk && multiplicadorOk && reposicaoOk
         },
       },
       { id: 'fiscal', validar: () => !form.ncm || /^\d{8}$/.test(form.ncm.replace(/\D/g, '')) },
@@ -512,6 +523,16 @@ function ConteudoDaPagina() {
     if (carregandoSessao || !estaAutenticado) return
     carregarFornecedores()
   }, [carregandoSessao, estaAutenticado, carregarFornecedores])
+
+  // NCM: o produto só aceita os cadastrados e ativos em Configurações › Fiscal › NCM.
+  const [ncmsCadastrados, setNcmsCadastrados] = useState<Array<{ codigo: string; descricao: string }>>([])
+  useEffect(() => {
+    if (carregandoSessao || !estaAutenticado) return
+    clienteHttp
+      .get<{ ncms: Array<{ codigo: string; descricao: string }> }>('/ncms', { params: { ativos: 1 } })
+      .then(({ data }) => setNcmsCadastrados(data.ncms ?? []))
+      .catch(() => setNcmsCadastrados([]))
+  }, [carregandoSessao, estaAutenticado])
   function abrirNovo() {
     setForm(formVazio)
     setModoEdicao(false)
@@ -639,7 +660,7 @@ function ConteudoDaPagina() {
 
       fecharModalDuplicar()
 
-      setForm(formDuplicado)
+      setForm({ ...formOrigem, ...formDuplicado })
       setModoEdicao(false)
       setModoVisualizacao(false)
       setVeioDeDuplicacao(true)
@@ -711,8 +732,14 @@ function ConteudoDaPagina() {
       })),
       enderecosEstoque: ((p.enderecosEstoque as Array<{
         endereco: string
+        tipo?: string | null
+        minimo?: number | null
+        capacidade?: number | null
       }>) ?? []).map((e) => ({
         endereco: e.endereco,
+        tipo: e.tipo === 'picking' || e.tipo === 'pulmao' ? e.tipo : '',
+        minimo: e.minimo != null ? String(e.minimo) : '',
+        capacidade: e.capacidade != null ? String(e.capacidade) : '',
       })),
       nomeCompra: (p.nomeCompra as string | null) ?? '',
       precoCusto: p.precoCusto != null ? String(p.precoCusto) : '',
@@ -858,16 +885,13 @@ function ConteudoDaPagina() {
         .filter((e): e is NonNullable<typeof e> => e !== null),
       enderecosEstoque: form.enderecosEstoque
         .filter((e) => e.endereco.trim())
-        .map((e, ordem) => ({
-          endereco: e.endereco.trim(),
-          ordem,
-        })),
+        .map((e, ordem) => enderecoEstoqueParaGravar(e, ordem)),
       nomeCompra: form.nomeCompra.trim() || undefined,
       precoCusto: num(form.precoCusto),
-      estoqueMinimo: num(form.estoqueMinimo),
-      estoqueMaximo: num(form.estoqueMaximo),
-      prazoReposicaoDias: form.prazoReposicaoDias.trim() ? Number(form.prazoReposicaoDias) : null,
       precoVenda: num(form.precoVenda),
+      estoqueMinimo: form.estoqueMinimo.trim() ? num(form.estoqueMinimo) : null,
+      estoqueMaximo: form.estoqueMaximo.trim() ? num(form.estoqueMaximo) : null,
+      prazoReposicaoDias: form.prazoReposicaoDias.trim() ? Math.round(num(form.prazoReposicaoDias) ?? 0) : null,
       fornecedores: form.fornecedores
         .filter((f) => f.fornecedorPessoaId.trim())
         .map((f, ordem) => ({
@@ -966,7 +990,7 @@ function ConteudoDaPagina() {
     try {
       const enderecosEstoque = form.enderecosEstoque
         .filter((e) => e.endereco.trim())
-        .map((e, ordem) => ({ endereco: e.endereco.trim(), ordem }))
+        .map((e, ordem) => enderecoEstoqueParaGravar(e, ordem))
       await clienteHttp.put(`/produtos/${idEmEdicao}/enderecos-estoque`, { enderecosEstoque })
       setMensagemEnderecosProduto('Gravado neste produto.')
     } catch (err: unknown) {
@@ -1067,7 +1091,6 @@ function ConteudoDaPagina() {
   const flagsBooleanos: { campo: keyof FormProduto; rotulo: string }[] = [
     { campo: 'flagDevolucao', rotulo: 'Aceita devolução' },
     { campo: 'flagComissao', rotulo: 'Sujeito à comissão' },
-    { campo: 'permiteEstoqueNegativo', rotulo: 'Permite estoque negativo' },
     { campo: 'bloqueadoCompra', rotulo: 'Bloqueado para compra' },
     { campo: 'desativarAoZerarEstoque', rotulo: 'Desativar ao zerar o estoque' },
     { campo: 'bloqueadoVenda', rotulo: 'Bloqueado para venda' },
@@ -1096,10 +1119,18 @@ function ConteudoDaPagina() {
           Math.abs(multiploVendaNum - Math.round(multiploVendaNum)) >= 1e-9
         ? 'Quando não permite venda fracionada, o múltiplo de venda deve ser um número inteiro.'
         : undefined
+  const minimoNum = num(form.estoqueMinimo)
+  const maximoNum = num(form.estoqueMaximo)
+  const erroReposicao =
+    minimoNum != null && maximoNum != null && maximoNum < minimoNum ? 'O estoque máximo não pode ser menor que o mínimo.' : undefined
+  const ncmForaDoCadastro =
+    !!form.ncm.trim() && ncmsCadastrados.length > 0 && !ncmsCadastrados.some((n) => n.codigo === form.ncm.replace(/\D/g, ''))
   const erroNcm =
     form.ncm.trim() && !/^\d{8}$/.test(form.ncm.replace(/\D/g, ''))
       ? MENSAGEM_NCM_INVALIDO
-      : undefined
+      : ncmForaDoCadastro
+        ? 'Este NCM não está cadastrado (ou está inativo). Escolha um da lista ou cadastre em Configurações › Fiscal › NCM.'
+        : undefined
 
   const listaExibida = lista
   const paginaAtual = pagina
@@ -1543,7 +1574,27 @@ function ConteudoDaPagina() {
           )}
 
           {abaAtiva === 'logistica' && (
-            <div className="space-y-4">
+            <fieldset disabled={!podeCampoLogistica} className="m-0 min-w-0 space-y-4 border-0 p-0">
+              {!podeCampoLogistica && (
+                <p className="rounded-md border border-border bg-muted/40 p-2 text-sm text-muted-foreground" role="status">
+                  Seu acesso não permite alterar a aba Logística. Os valores aparecem só para consulta.
+                </p>
+              )}
+              <div className="space-y-1">
+                <label htmlFor="produto-permitir-estoque-negativo" className="flex items-center gap-2 text-sm font-medium">
+                  <Checkbox
+                    id="produto-permitir-estoque-negativo"
+                    name="permitir-estoque-negativo"
+                    checked={form.permiteEstoqueNegativo}
+                    onCheckedChange={(v) => setForm((f) => ({ ...f, permiteEstoqueNegativo: v === true }))}
+                    disabled={camposDesabilitados}
+                  />
+                  Permitir estoque negativo
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  Desmarcado: o orçamento só vira pedido se houver estoque disponível deste produto.
+                </p>
+              </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <InputPadrao
                   rotulo="Código de barras unidade"
@@ -1679,7 +1730,7 @@ function ConteudoDaPagina() {
                 mensagemNesteProduto={mensagemEnderecosProduto}
                 aoSalvarNesteProduto={aoSalvarEnderecosNesteProduto}
               />
-            </div>
+            </fieldset>
           )}
 
           {abaAtiva === 'compras' && (
@@ -1701,8 +1752,8 @@ function ConteudoDaPagina() {
                       precoCusto: e.target.value.replace(/[^\d,.]/g, ''),
                     }))
                   }
-                  disabled={camposDesabilitados}
-                  placeholder="Opcional. Sugere preço no pedido de compra"
+                  disabled={camposDesabilitados || !podeCampoPrecoCusto}
+                  placeholder={podeCampoPrecoCusto ? 'Opcional. Sugere preço no pedido de compra' : 'Seu acesso não permite alterar'}
                   inputMode="decimal"
                 />
                 <InputPadrao
@@ -1714,25 +1765,46 @@ function ConteudoDaPagina() {
                       precoVenda: e.target.value.replace(/[^\d,.]/g, ''),
                     }))
                   }
-                  disabled={camposDesabilitados}
-                  placeholder="Opcional. Gravado pela Precificação"
+                  disabled={camposDesabilitados || !podeCampoPrecoVenda}
+                  placeholder={podeCampoPrecoVenda ? 'Opcional. Gravado pela Precificação' : 'Seu acesso não permite alterar'}
                   inputMode="decimal"
                 />
               </div>
-              <fieldset className="space-y-2 rounded-lg border border-border p-4">
-                <legend className="px-1 text-sm font-medium">Reposição (usado na Sugestão de compras)</legend>
+              <fieldset disabled={!podeCampoReposicao} className="space-y-2 rounded-lg border border-border p-4">
+                <legend className="px-1 text-sm font-medium">Reposição (usado na Sugestão de compras){!podeCampoReposicao ? ' — seu acesso não permite alterar' : ''}</legend>
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <InputPadrao rotulo="Estoque mínimo" name="estoque-minimo" value={form.estoqueMinimo}
-                    onChange={e => setForm(f => ({ ...f, estoqueMinimo: e.target.value.replace(/[^\d,.]/g, '') }))}
-                    disabled={camposDesabilitados} placeholder="Opcional" inputMode="decimal" />
-                  <InputPadrao rotulo="Estoque máximo" name="estoque-maximo" value={form.estoqueMaximo}
-                    onChange={e => setForm(f => ({ ...f, estoqueMaximo: e.target.value.replace(/[^\d,.]/g, '') }))}
-                    disabled={camposDesabilitados} placeholder="Opcional" inputMode="decimal"
-                    mensagemDeErro={num(form.estoqueMinimo) != null && num(form.estoqueMaximo) != null && num(form.estoqueMaximo)! < num(form.estoqueMinimo)! ? 'Estoque máximo deve ser maior ou igual ao mínimo' : undefined} />
-                  <InputPadrao rotulo="Prazo de reposição (dias)" name="prazo-reposicao-dias" value={form.prazoReposicaoDias}
-                    onChange={e => setForm(f => ({ ...f, prazoReposicaoDias: e.target.value.replace(/\D/g, '').slice(0, 3) }))}
-                    disabled={camposDesabilitados} placeholder="Em branco = prazo informado na sugestão" inputMode="numeric" />
+                  <InputPadrao
+                    rotulo="Estoque mínimo"
+                    name="estoque-minimo"
+                    value={form.estoqueMinimo}
+                    onChange={(e) => setForm((f) => ({ ...f, estoqueMinimo: e.target.value.replace(/[^\d,.]/g, '') }))}
+                    disabled={camposDesabilitados}
+                    placeholder="Opcional"
+                    inputMode="decimal"
+                    mensagemDeErro={erroReposicao}
+                  />
+                  <InputPadrao
+                    rotulo="Estoque máximo"
+                    name="estoque-maximo"
+                    value={form.estoqueMaximo}
+                    onChange={(e) => setForm((f) => ({ ...f, estoqueMaximo: e.target.value.replace(/[^\d,.]/g, '') }))}
+                    disabled={camposDesabilitados}
+                    placeholder="Opcional"
+                    inputMode="decimal"
+                  />
+                  <InputPadrao
+                    rotulo="Prazo de reposição (dias)"
+                    name="prazo-reposicao-dias"
+                    value={form.prazoReposicaoDias}
+                    onChange={(e) => setForm((f) => ({ ...f, prazoReposicaoDias: e.target.value.replace(/\D/g, '').slice(0, 3) }))}
+                    disabled={camposDesabilitados}
+                    placeholder="Em branco = do fornecedor ou da tela"
+                    inputMode="numeric"
+                  />
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  Prazo de reposição = dias que o fornecedor leva para entregar este produto. Tem prioridade sobre o do fornecedor e o da tela.
+                </p>
               </fieldset>
               <ListaFornecedoresProduto
                 itens={form.fornecedores}
@@ -1780,17 +1852,46 @@ function ConteudoDaPagina() {
           )}
 
           {abaAtiva === 'fiscal' && (
+            <fieldset disabled={!podeCampoFiscal} className="m-0 min-w-0 space-y-4 border-0 p-0">
+              {!podeCampoFiscal && (
+                <p className="rounded-md border border-border bg-muted/40 p-2 text-sm text-muted-foreground" role="status">
+                  Seu acesso não permite alterar a aba Fiscal. Os valores aparecem só para consulta.
+                </p>
+              )}
             <div className="grid gap-4 sm:grid-cols-2">
-              <InputPadrao
-                rotulo="NCM"
-                value={form.ncm}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, ncm: e.target.value.replace(/\D/g, '').slice(0, 8) }))
-                }
-                disabled={camposDesabilitados}
-                mensagemDeErro={erroNcm}
-                placeholder="8 dígitos"
-              />
+              <div className="space-y-1.5">
+                <label htmlFor="produto-ncm" className="text-sm font-medium">
+                  NCM
+                </label>
+                <select
+                  id="produto-ncm"
+                  name="ncm"
+                  value={form.ncm.replace(/\D/g, '')}
+                  onChange={(e) => setForm((f) => ({ ...f, ncm: e.target.value }))}
+                  disabled={camposDesabilitados}
+                  aria-invalid={!!erroNcm}
+                  className={classesCampo}
+                >
+                  <option value="">Sem NCM</option>
+                  {ncmForaDoCadastro && (
+                    <option value={form.ncm.replace(/\D/g, '')}>{formatarNcm(form.ncm)} — não cadastrado</option>
+                  )}
+                  {ncmsCadastrados.map((n) => (
+                    <option key={n.codigo} value={n.codigo}>
+                      {formatarNcm(n.codigo)} — {n.descricao}
+                    </option>
+                  ))}
+                </select>
+                {erroNcm ? (
+                  <p className="text-sm text-destructive" role="alert">
+                    {erroNcm}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Só aparecem os NCMs cadastrados em Configurações › Fiscal › NCM.
+                  </p>
+                )}
+              </div>
               <SelectPadrao
                 rotulo="Código de origem"
                 valor={form.codigoOrigem}
@@ -1802,6 +1903,7 @@ function ConteudoDaPagina() {
                 disabled={camposDesabilitados}
               />
             </div>
+            </fieldset>
           )}
           </fieldset>
         </form>

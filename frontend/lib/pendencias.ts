@@ -4,8 +4,21 @@
 
 export type UrgenciaPendencia = 'vencido' | 'hoje' | 'semana' | 'fila'
 
+export const SETORES_PENDENCIA = [
+  { valor: 'financeiro', rotulo: 'Financeiro' },
+  { valor: 'vendas', rotulo: 'Vendas' },
+  { valor: 'compras', rotulo: 'Compras' },
+  { valor: 'logistica', rotulo: 'Logística' },
+  { valor: 'rh', rotulo: 'Pessoas (RH)' },
+  { valor: 'fiscal', rotulo: 'Fiscal' },
+] as const
+
+export type SetorPendencia = (typeof SETORES_PENDENCIA)[number]['valor']
+
 export type ItemPendencia = {
   id: string
+  /** Setor que trata o item (a tela Pendências agrupa e filtra por ele). */
+  setor?: SetorPendencia
   tipo: string
   urgencia: UrgenciaPendencia
   titulo: string
@@ -16,6 +29,7 @@ export type ItemPendencia = {
 export type ResumoPendencias = {
   total: number
   porTipo: Record<string, number>
+  porSetor?: Record<string, number>
 }
 
 export type ListaPendencias = {
@@ -23,6 +37,8 @@ export type ListaPendencias = {
   total: number
   pagina: number
   limite: number
+  /** Quantos itens a pessoa tem em cada setor (sem o filtro de setor). */
+  porSetor?: Record<string, number>
 }
 
 export const ROTULO_TIPO_PENDENCIA: Record<string, string> = {
@@ -35,6 +51,25 @@ export const ROTULO_TIPO_PENDENCIA: Record<string, string> = {
   pedido_anexo: 'Documento do pedido',
   pedido_aprovar: 'Pedido para aprovar',
   cliente_aprovacao: 'Cliente aguardando aprovação',
+  retirada_vencida: 'Retirada vencida',
+  pedido_sem_pagamento: 'Pedido sem pagamento perto do prazo',
+  admissao_conferir: 'Admissão para conferir',
+  separacao_falta: 'Falta na separação',
+  conferencia_divergente: 'Conferência com divergência',
+  entrega_sem_data: 'Entrega paga sem data',
+  ajuste_inventario: 'Diferença de inventário',
+  pedido_compra_atrasado: 'Pedido de compra atrasado',
+  recebimento_liberar: 'Nota de compra para liberar',
+  recebimento_conferir: 'Nota de compra aguardando contagem',
+  recebimento_baixar: 'Contagem conferida aguardando a baixa',
+  recebimento_divergente: 'Contagem divergente da nota',
+  recebimento_foto_devolucao: 'Devolução ao fornecedor sem a foto assinada',
+  devolucao_conferir: 'Devolução de venda para conferir',
+  guarda_parada: 'Guarda parada',
+  picking_minimo: 'Picking abaixo do mínimo',
+  contagem_ciclica: 'Contagem cíclica vencida',
+  nota_rejeitada: 'Nota fiscal rejeitada',
+  nota_erro_envio: 'Nota fiscal não enviada',
   cliente_assinatura: 'Cliente aguardando assinatura',
   contagem_sessao: 'Contagem em andamento',
   contagem_baixar: 'Contagem para baixar',

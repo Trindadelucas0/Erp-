@@ -57,7 +57,12 @@ import {
   validarCnpj,
 } from '@/lib/documentos'
 import { useConsultaDocumento } from '@/hooks/use-consulta-documento'
-import { RETORNO_RECORRENCIA_FINANCEIRA } from '@/lib/fornecedor-deep-link'
+import {
+  gravarDeepLinkFornecedor,
+  lerDeepLinkFornecedor,
+  limparDeepLinkFornecedor,
+  retornoEntradaNotasValido,
+} from '@/lib/fornecedor-deep-link'
 import { ListaContatos, type ContatoForm } from '@/components/clientes/lista-contatos'
 import { ListaEnderecos, ENDERECO_VAZIO, type EnderecoForm } from '@/components/clientes/lista-enderecos'
 import {
@@ -558,7 +563,8 @@ function gerarPendenciasDaAba(abaId: string, form: FormFornecedor): string[] {
 function calcularStatusCadastro(f: Fornecedor): { completo: boolean; pendencias: string[] } {
   const erros: string[] = []
   if (!f.nome || f.nome.trim().length < 2) erros.push('Nome obrigatório')
-  if (!f.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) erros.push('E-mail obrigatório')
+  // E-mail opcional: só pesa no status quando preenchido errado.
+  if (f.email && !RE_EMAIL.test(f.email.trim())) erros.push('E-mail inválido')
   if (!f.telefone) erros.push('Telefone obrigatório')
   if (!f.cep || f.cep.replace(/\D/g, '').length < 8) erros.push('CEP obrigatório')
   if (!f.logradouro) erros.push('Logradouro obrigatório')
@@ -640,7 +646,7 @@ function ConteudoDaPaginaDeFornecedores() {
   const podeCriar = usePermissao('fornecedores:create')
   const podeEditar = usePermissao('fornecedores:edit')
   const podeDesativar = usePermissao('fornecedores:delete')
-  const deepLinkProcessado = useRef<string | null>(null)
+  const deepLinkProcessado = useRef(false)
   const consultarDocumentoAoAbrir = useRef(false)
   const retornoAposCadastroRef = useRef<string | null>(null)
 
@@ -1056,47 +1062,37 @@ function ConteudoDaPaginaDeFornecedores() {
   }, [modalAberto, modoEdicao, modoVisualizacao, form.documento, aoSairDocumento])
 
   useEffect(() => {
-    if (searchParams.get('novo') !== '1') {
-      deepLinkProcessado.current = null
-      return
+    if (deepLinkProcessado.current) return
+    if (carregandoSessao || !estaAutenticado) return
+    if (modalAberto) return
+
+    // Fallback legado: links antigos ?novo=1&documento= → grava no storage (sem replaceState)
+    if (searchParams.get('novo') === '1') {
+      gravarDeepLinkFornecedor({
+        documento: searchParams.get('documento') ?? '',
+        nome: searchParams.get('nome') ?? undefined,
+        retorno: searchParams.get('retorno'),
+      })
     }
-    const chave = searchParams.toString()
-    if (deepLinkProcessado.current === chave || carregandoSessao || !estaAutenticado || modalAberto) return
+
+    const intent = lerDeepLinkFornecedor()
+    if (!intent) return
+
     if (!podeCriar) {
-      deepLinkProcessado.current = chave
-      setMensagemDeErro('Você não tem permissão para cadastrar fornecedores (fornecedores:create).')
+      deepLinkProcessado.current = true
+      limparDeepLinkFornecedor()
+      setMensagemDeErro(
+        'Você não tem permissão para cadastrar fornecedores (fornecedores:create).'
+      )
       return
     }
 
-    const notaId = searchParams.get('notaId')
-    if (!notaId) {
-      deepLinkProcessado.current = chave
-      retornoAposCadastroRef.current = searchParams.get('origem') === 'recorrencia' ? RETORNO_RECORRENCIA_FINANCEIRA : null
-      abrirModalNovo()
-      return
-    }
-    if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(notaId)) {
-      deepLinkProcessado.current = chave
-      setMensagemDeErro('Identificação da nota inválida.')
-      return
-    }
-
-    const controle = new AbortController()
-    const caminho = '/entrada-notas/' + encodeURIComponent(notaId)
-    clienteHttp.get<{ documento: string; nome: string | null }>(caminho + '/emitente-para-cadastro', { signal: controle.signal })
-      .then(({ data }) => {
-        if (controle.signal.aborted) return
-        deepLinkProcessado.current = chave
-        retornoAposCadastroRef.current = caminho
-        abrirModalNovo({ documento: data.documento, nome: data.nome ?? undefined })
-      })
-      .catch((erro: unknown) => {
-        if (controle.signal.aborted) return
-        deepLinkProcessado.current = chave
-        setMensagemDeErro(extrairErro(erro, 'Não foi possível consultar o emitente da nota.'))
-      })
-    return () => controle.abort()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- atalho executado uma vez por origem
+    deepLinkProcessado.current = true
+    const retorno = retornoEntradaNotasValido(intent.retorno)
+    if (retorno) retornoAposCadastroRef.current = retorno
+    // Mantém storage até fechar o modal — remount reabre o cadastro
+    abrirModalNovo({ documento: intent.documento, nome: intent.nome })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- deep-link one-shot
   }, [carregandoSessao, estaAutenticado, podeCriar, searchParams, modalAberto])
 
   function abrirModalEdicao(f: Fornecedor) {
@@ -1154,11 +1150,12 @@ function ConteudoDaPaginaDeFornecedores() {
     setErrosDaAbaAtual([])
     resetarStatus()
     resetarConsulta()
-    retornoAposCadastroRef.current = null
-    if (searchParams.get('novo') === '1') {
+    limparDeepLinkFornecedor()
+    // Limpa query legado (?novo=1) só depois que o modal já estável / fechou
+    if (typeof window !== 'undefined' && window.location.search.includes('novo=1')) {
       window.history.replaceState(null, '', '/fornecedores')
     }
-  }, [resetarStatus, resetarConsulta, searchParams])
+  }, [resetarStatus, resetarConsulta])
 
   const { solicitarFechar, dialogoConfirmacao } = useConfirmarSaida(
     form,
@@ -1288,7 +1285,7 @@ function ConteudoDaPaginaDeFornecedores() {
         .filter((par) => par.planoFinanceiroId && par.cfopId)
         .map((par) => ({ planoFinanceiroId: par.planoFinanceiroId, cfopId: par.cfopId })),
       fornecedoresVinculadosIds: form.fornecedoresVinculadosIds,
-      dadosBancarios: dadosBancariosPayload.length > 0 ? dadosBancariosPayload : undefined,
+      dadosBancarios: dadosBancariosPayload,
     }
 
     const contatosPayload =
@@ -1355,8 +1352,9 @@ function ConteudoDaPaginaDeFornecedores() {
             ? `Fornecedor cadastrado! ${n} nota(s) reanalisada(s) automaticamente.`
             : 'Fornecedor cadastrado!'
         )
-        const retorno = retornoAposCadastroRef.current
         fecharModal()
+        const retorno = retornoAposCadastroRef.current
+        retornoAposCadastroRef.current = null
         if (retorno) {
           router.push(retorno)
           return

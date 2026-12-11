@@ -16,7 +16,7 @@ import { BadgeStatus } from '@/components/ui/badge-status'
 import { BotaoPrimario } from '@/components/ui/botao-primario'
 import { Button } from '@/components/ui/button'
 import { CardPadrao } from '@/components/ui/card-padrao'
-import { classesCampo, classesCampoBase } from '@/components/ui/classes-campo'
+import { classesCampoBase } from '@/components/ui/classes-campo'
 import { TituloPagina } from '@/components/ui/titulo-pagina'
 import { CabecalhoColunaOrdenavel } from '@/components/ui/cabecalho-coluna-ordenavel'
 import { useOrdenacaoColunas } from '@/hooks/use-ordenacao-colunas'
@@ -24,6 +24,7 @@ import { ordenarLista } from '@/lib/ordenacao-lista'
 import { cn } from '@/lib/utils'
 import { Modal } from '@/components/ui/modal'
 import { SelectPadrao } from '@/components/ui/select-padrao'
+import { ResumoCnaes, cnaesDoCadastro, type CnaeForm } from '@/components/pessoas/lista-cnaes'
 import {
   ModalEnviarDocumentoCliente,
   type ClienteParaAssinatura,
@@ -53,6 +54,8 @@ type ClientePendente = {
   statusAprovacao?: string
   aceitaNFe55?: boolean
   createdAt?: string
+  cnae?: string | null
+  cnaes?: CnaeForm[] | null
 }
 
 type ClienteAguardando = {
@@ -75,8 +78,6 @@ type Usuario = {
 
 type FormAprovacao = {
   tipoCliente: string
-  limiteCredito: string
-  condicaoPagamento: string
   vendedorId: string
   calculaComissao: boolean
   motivoReprovacao: string
@@ -84,10 +85,9 @@ type FormAprovacao = {
 
 const FORM_APROVACAO_VAZIO: FormAprovacao = {
   tipoCliente: '',
-  limiteCredito: '0',
-  condicaoPagamento: '',
   vendedorId: '',
-  calculaComissao: false,
+  // Padrão: paga comissão. Desmarcar tira as vendas deste cliente da comissão dos vendedores.
+  calculaComissao: true,
   motivoReprovacao: '',
 }
 
@@ -200,8 +200,6 @@ function ConteudoAprovacao() {
           {
             acao: 'aprovar',
             tipoCliente: form.tipoCliente,
-            limiteCredito: parseFloat(form.limiteCredito.replace(',', '.')) || 0,
-            condicaoPagamento: form.condicaoPagamento,
             vendedorId: form.vendedorId || undefined,
             calculaComissao: form.calculaComissao,
           }
@@ -493,6 +491,11 @@ function ConteudoAprovacao() {
                 <strong>Exige NF-e modelo 55:</strong>{' '}
                 {clienteSelecionado.aceitaNFe55 ? 'Sim' : 'Não'}
               </p>
+              {clienteSelecionado.tipo === 'PJ' && (
+                <div className="mt-2 border-t border-border pt-2">
+                  <ResumoCnaes cnaes={cnaesDoCadastro(clienteSelecionado)} id="analise-cnaes" />
+                </div>
+              )}
             </div>
 
             <form id="form-aprovacao" onSubmit={aoSubmeter} className="space-y-4">
@@ -526,39 +529,6 @@ function ConteudoAprovacao() {
                     obrigatorio
                   />
 
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-2">
-                      <label className="text-sm font-semibold">Limite de crédito (R$) *</label>
-                      <input
-                        type="text"
-                        className={classesCampo}
-                        value={form.limiteCredito}
-                        onChange={(e) =>
-                          setForm((f) => ({
-                            ...f,
-                            limiteCredito: e.target.value.replace(/[^\d,.]/g, ''),
-                          }))
-                        }
-                        required
-                        placeholder="0,00"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-semibold">Condição de pagamento *</label>
-                      <input
-                        type="text"
-                        className={classesCampo}
-                        value={form.condicaoPagamento}
-                        onChange={(e) =>
-                          setForm((f) => ({ ...f, condicaoPagamento: e.target.value }))
-                        }
-                        required
-                        placeholder="Ex: 30 dias"
-                        maxLength={100}
-                      />
-                    </div>
-                  </div>
-
                   <SelectPadrao
                     rotulo="Vendedor responsável (opcional)"
                     valor={form.vendedorId}
@@ -573,17 +543,26 @@ function ConteudoAprovacao() {
                     Se definido, somente este vendedor poderá vender ou calcular comissão (módulo Vendas).
                   </p>
 
-                  <label className="flex cursor-pointer items-center gap-2">
+                  <div className="flex items-start gap-2">
                     <input
+                      id="calcula-comissao"
+                      name="calculaComissao"
                       type="checkbox"
                       checked={form.calculaComissao}
                       onChange={(e) =>
                         setForm((f) => ({ ...f, calculaComissao: e.target.checked }))
                       }
-                      className="h-4 w-4 rounded border-input accent-primary"
+                      className="mt-0.5 h-4 w-4 rounded border-input accent-primary"
                     />
-                    <span className="text-sm font-medium">Calcula comissão sobre este cliente?</span>
-                  </label>
+                    <label htmlFor="calcula-comissao" className="cursor-pointer text-sm">
+                      <span className="font-medium">Calcula comissão sobre este cliente?</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {form.calculaComissao
+                          ? 'Sim: as vendas para este cliente pagam comissão pelas regras de Pessoas › Salários.'
+                          : 'Não: as vendas para este cliente não pagam comissão a nenhum vendedor.'}
+                      </span>
+                    </label>
+                  </div>
                 </>
               )}
             </form>

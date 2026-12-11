@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation'
 import { ChevronRight, LogOut, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useSessaoDoUsuario } from '@/components/compartilhado/sessao-do-usuario'
-import { ResumoDoPerfil } from '@/components/layout/resumo-do-perfil'
 import { Button } from '@/components/ui/button'
 import {
   iconeDaPagina,
@@ -66,44 +65,28 @@ export function BarraLateral({ aoFecharMenuMobile, className }: Props) {
     [perfil?.paginasPermitidas]
   )
 
-  const chaveGruposAtivos = useMemo(() => {
-    return entradas
+  /** Grupo da tela em que a pessoa está. */
+  const grupoAtivo = useMemo(() => {
+    const grupo = entradas
       .filter((entrada): entrada is GrupoMontadoDoMenu => entrada.tipo === 'grupo')
-      .filter((grupo) =>
-        grupo.filhos.some((filho) => paginaEstaAtiva(caminhoAtual, filho))
-      )
-      .map((grupo) => grupo.id)
-      .join(',')
+      .find((g) => g.filhos.some((filho) => paginaEstaAtiva(caminhoAtual, filho)))
+    return grupo?.id ?? null
   }, [entradas, caminhoAtual])
 
-  const [gruposAbertos, setGruposAbertos] = useState<Record<string, boolean>>({})
+  // Um grupo aberto por vez: o menu cabe na tela sem barra de rolagem.
+  const [grupoAberto, setGrupoAberto] = useState<string | null>(grupoAtivo)
 
+  // Ao trocar de tela, abre o grupo da tela nova (e fecha o anterior).
   useEffect(() => {
-    if (!chaveGruposAtivos) return
-    const ids = chaveGruposAtivos.split(',')
-    setGruposAbertos((atual) => {
-      let mudou = false
-      const proximo = { ...atual }
-      for (const id of ids) {
-        if (!proximo[id]) {
-          proximo[id] = true
-          mudou = true
-        }
-      }
-      return mudou ? proximo : atual
-    })
-  }, [chaveGruposAtivos])
+    if (grupoAtivo) setGrupoAberto(grupoAtivo)
+  }, [grupoAtivo])
 
   function grupoEstaAberto(grupo: GrupoMontadoDoMenu) {
-    if (gruposAbertos[grupo.id] !== undefined) return gruposAbertos[grupo.id]
-    return chaveGruposAtivos.split(',').includes(grupo.id)
+    return grupoAberto === grupo.id
   }
 
   function alternarGrupo(id: string) {
-    setGruposAbertos((atual) => ({
-      ...atual,
-      [id]: !(atual[id] ?? chaveGruposAtivos.split(',').includes(id)),
-    }))
+    setGrupoAberto((atual) => (atual === id ? null : id))
   }
 
   return (
@@ -159,9 +142,7 @@ export function BarraLateral({ aoFecharMenuMobile, className }: Props) {
             }
 
             const aberto = grupoEstaAberto(entrada)
-            const grupoAtivo = entrada.filhos.some((filho) =>
-              paginaEstaAtiva(caminhoAtual, filho)
-            )
+            const ehGrupoAtivo = entrada.id === grupoAtivo
 
             return (
               <div key={entrada.id} className="space-y-1">
@@ -171,7 +152,7 @@ export function BarraLateral({ aoFecharMenuMobile, className }: Props) {
                   onClick={() => alternarGrupo(entrada.id)}
                   className={cn(
                     'flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors',
-                    grupoAtivo && !aberto
+                    ehGrupoAtivo && !aberto
                       ? 'text-foreground'
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                   )}
@@ -200,7 +181,6 @@ export function BarraLateral({ aoFecharMenuMobile, className }: Props) {
       </nav>
 
       <div className="shrink-0 border-t border-border px-6 py-4 space-y-3">
-        {estaAutenticado && perfil && <ResumoDoPerfil perfil={perfil} />}
         {estaAutenticado && (
           <Button
             type="button"

@@ -14,11 +14,10 @@ import { BotaoPrimario } from '@/components/ui/botao-primario'
 import { CardPadrao } from '@/components/ui/card-padrao'
 import { TituloPagina } from '@/components/ui/titulo-pagina'
 import { classesCampo } from '@/components/ui/classes-campo'
-import { SelectPadrao } from '@/components/ui/select-padrao'
 import { Aviso, Th, mensagemDeErroApi, useColecao } from '@/components/pessoas/comum'
 import { usePermissao } from '@/hooks/use-permissao'
 import { clienteHttp } from '@/services/api'
-import { formatarMoeda } from '@/lib/formatar-moeda'
+import { formatarMoeda } from '@/lib/rh/folha'
 import { cn } from '@/lib/utils'
 import {
   FILTROS_PADRAO,
@@ -56,6 +55,8 @@ type Linha = {
   demandaDiaria: number
   disponivel: number
   aReceber: number
+  /** Em pedido de compra em rascunho ou aguardando aprovação (já desconta da sugestão). */
+  emPedido?: number
   estoqueMinimo: number | null
   estoqueMaximo: number | null
   diasEntrega: number
@@ -95,6 +96,7 @@ function SelecaoMultipla({
   aoMudar,
   omitir,
   aoMudarOmitir,
+  soPelaBusca,
 }: {
   id: string
   rotulo: string
@@ -103,10 +105,18 @@ function SelecaoMultipla({
   aoMudar: (v: string[]) => void
   omitir?: boolean
   aoMudarOmitir?: (v: boolean) => void
+  /** Lista grande (produtos): só aparece o que foi buscado, além do que já está marcado. */
+  soPelaBusca?: boolean
 }) {
   const [busca, setBusca] = useState('')
   const termo = busca.trim().toLowerCase()
-  const visiveis = opcoes.filter((o) => !termo || o.rotulo.toLowerCase().includes(termo)).slice(0, 60)
+  const LIMITE = 60
+  const buscando = !soPelaBusca || termo.length >= 2
+  const achados = buscando ? opcoes.filter((o) => !termo || o.rotulo.toLowerCase().includes(termo)) : []
+  // Os marcados ficam sempre à vista (primeiro), para dar para desmarcar sem buscar de novo.
+  const marcados = soPelaBusca ? opcoes.filter((o) => selecionados.includes(o.valor)) : []
+  const visiveis = [...marcados, ...achados.filter((o) => !marcados.includes(o)).slice(0, LIMITE)]
+  const cortados = Math.max(0, achados.filter((o) => !marcados.includes(o)).length - LIMITE)
   return (
     <fieldset className="space-y-2 rounded-md border border-border p-3">
       <legend className="px-1 text-sm font-medium">{rotulo}</legend>
@@ -114,7 +124,7 @@ function SelecaoMultipla({
         <label htmlFor={`${id}-busca`} className="sr-only">
           Buscar em {rotulo}
         </label>
-        <input id={`${id}-busca`} name={`${id}-busca`} type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar…" className={cn(classesCampo, 'max-w-xs')} />
+        <input id={`${id}-busca`} name={`${id}-busca`} type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={soPelaBusca ? 'Digite o nome ou o código…' : 'Buscar…'} className={cn(classesCampo, 'max-w-xs')} />
         {aoMudarOmitir && (
           <label htmlFor={`${id}-omitir`} className="flex items-center gap-2 text-sm">
             <input id={`${id}-omitir`} name={`${id}-omitir`} type="checkbox" className="size-4" checked={!!omitir} onChange={(e) => aoMudarOmitir(e.target.checked)} />
@@ -141,8 +151,13 @@ function SelecaoMultipla({
             {o.rotulo}
           </label>
         ))}
-        {!visiveis.length && <p className="text-sm text-muted-foreground">Nada encontrado.</p>}
+        {!visiveis.length && (
+          <p className="text-sm text-muted-foreground">
+            {buscando ? 'Nada encontrado.' : `Digite pelo menos 2 letras ou números na busca para ver ${rotulo.toLowerCase()}s.`}
+          </p>
+        )}
       </div>
+      {cortados > 0 && <p className="text-xs text-muted-foreground">Mostrando os {LIMITE} primeiros de {cortados + LIMITE} encontrados. Digite mais para afinar a busca.</p>}
       <p className="text-xs text-muted-foreground">{selecionados.length ? `${selecionados.length} marcado(s).` : 'Nenhum marcado = todos.'}</p>
     </fieldset>
   )
@@ -161,7 +176,7 @@ function CampoNumero({ id, rotulo, valor, aoMudar, ajuda }: { id: string; rotulo
 }
 
 function Conteudo() {
-  const produtos = useColecao<Produto>('/sugestao-compras/produtos', 'produtos')
+  const produtos = useColecao<Produto>('/produtos', 'produtos')
   const fornecedores = useColecao<Fornecedor>('/fornecedores', 'fornecedores')
   const empresas = useColecao<{ id: string; name?: string; active?: boolean }>('/companies', 'empresas')
   const podeGerarPedido = usePermissao('compras:create')
@@ -174,7 +189,7 @@ function Conteudo() {
   const [marcados, setMarcados] = useState<string[]>([])
   const [fornecedorPedido, setFornecedorPedido] = useState('')
   const [gerando, setGerando] = useState(false)
-  const [pedidoGerado, setPedidoGerado] = useState<{ id: string; numero: number; itens: number; total: number; fornecedor: string } | null>(null)
+  const [pedidoGerado, setPedidoGerado] = useState<{ id: string; numero: number; itens: number; total: number; fornecedor: string; itensComCustoMedio?: number } | null>(null)
   const [erroPedido, setErroPedido] = useState('')
   // Saldo do limite de compras do mês (Configurações › Compras).
   const [limiteMes, setLimiteMes] = useState<{ limite: number | null; comprometido: number; saldo: number | null } | null>(null)
@@ -260,9 +275,9 @@ function Conteudo() {
   function exportarCsv() {
     if (!resultado) return
     const meses = resultado.meses
-    const cabecalho = ['SKU', 'Código original', 'Produto', 'Marca', 'Fornecedor', 'Curva', ...meses.map(rotuloMes), 'Média/mês', 'Disponível', 'A receber', 'Mínimo', 'Máximo', 'Prazo (dias)', 'Cobertura (dias)', 'Sugerido', 'Comprar', 'Custo', 'Valor']
+    const cabecalho = ['SKU', 'Código original', 'Produto', 'Marca', 'Fornecedor', 'Curva', ...meses.map(rotuloMes), 'Média/mês', 'Disponível', 'A receber', 'Em pedido (não aprovado)', 'Mínimo', 'Máximo', 'Prazo (dias)', 'Cobertura (dias)', 'Sugerido', 'Comprar', 'Custo', 'Valor']
     const linhas = itens.map((i) => [
-      i.sku, i.codigoOriginal, i.nome, i.marca, i.fornecedorNome, i.curva, ...meses.map((m) => i.vendasPorMes[m] ?? 0), i.mediaMensal, i.disponivel, i.aReceber,
+      i.sku, i.codigoOriginal, i.nome, i.marca, i.fornecedorNome, i.curva, ...meses.map((m) => i.vendasPorMes[m] ?? 0), i.mediaMensal, i.disponivel, i.aReceber, i.emPedido ?? 0,
       i.estoqueMinimo ?? '', i.estoqueMaximo ?? '', i.diasEntrega, i.coberturaDias ?? '', i.sugestao, qtdDe(i.produtoId), i.custo, Math.round(qtdDe(i.produtoId) * i.custo * 100) / 100,
     ])
     const csv = [cabecalho, ...linhas].map((l) => l.map((c) => `"${String(c).replace(/"/g, '""').replace('.', ',')}"`).join(';')).join('\r\n')
@@ -321,17 +336,52 @@ function Conteudo() {
           <CardPadrao titulo="Como sugerir">
             <div className="grid gap-3 lg:grid-cols-2">
               <div className="space-y-1.5">
-                <SelectPadrao id="tipo-sugestao" rotulo="Tipo de sugestão de compra baseada" valor={filtros.tipoSugestao} aoMudar={(valor) => mudar({ tipoSugestao: valor as TipoSugestao })} opcoes={TIPOS_SUGESTAO.map((t) => ({ value: t.valor, label: t.rotulo }))} />
+                <label htmlFor="tipo-sugestao" className="text-sm font-medium">
+                  Tipo de sugestão de compra baseada
+                </label>
+                <select id="tipo-sugestao" name="tipo-sugestao" value={filtros.tipoSugestao} onChange={(e) => mudar({ tipoSugestao: e.target.value as TipoSugestao })} className={classesCampo}>
+                  {TIPOS_SUGESTAO.map((t) => (
+                    <option key={t.valor} value={t.valor}>
+                      {t.rotulo}
+                    </option>
+                  ))}
+                </select>
                 {avisoTipo && <p className="text-xs text-amber-700">{avisoTipo}</p>}
               </div>
               <div className="space-y-1.5">
-                <SelectPadrao id="fornecedor-pedido" rotulo="Fornecedor para gerar pedido de compra (não é filtro)" valor={filtros.fornecedorPedidoId} aoMudar={(valor) => mudar({ fornecedorPedidoId: valor })} placeholder="Escolher depois" opcoes={opcoesFornecedores.map((f) => ({ value: f.valor, label: f.rotulo }))} />
+                <label htmlFor="fornecedor-pedido" className="text-sm font-medium">
+                  Fornecedor para gerar pedido de compra (não é filtro)
+                </label>
+                <select id="fornecedor-pedido" name="fornecedor-pedido" value={filtros.fornecedorPedidoId} onChange={(e) => mudar({ fornecedorPedidoId: e.target.value })} className={classesCampo}>
+                  <option value="">Escolher depois</option>
+                  {opcoesFornecedores.map((f) => (
+                    <option key={f.valor} value={f.valor}>
+                      {f.rotulo}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="space-y-1.5">
-                <SelectPadrao id="agrupador" rotulo="Agrupador do resultado" valor={filtros.agrupador} aoMudar={(valor) => mudar({ agrupador: valor as FiltrosSugestao['agrupador'] })} opcoes={[{ value: 'nenhum', label: 'Nenhum' }, { value: 'marca', label: 'Marca' }, { value: 'fornecedor', label: 'Fornecedor principal' }]} />
+                <label htmlFor="agrupador" className="text-sm font-medium">
+                  Agrupador do resultado
+                </label>
+                <select id="agrupador" name="agrupador" value={filtros.agrupador} onChange={(e) => mudar({ agrupador: e.target.value as FiltrosSugestao['agrupador'] })} className={classesCampo}>
+                  <option value="nenhum">Nenhum</option>
+                  <option value="marca">Marca</option>
+                  <option value="fornecedor">Fornecedor principal</option>
+                </select>
               </div>
               <div className="space-y-1.5">
-                <SelectPadrao id="ordenacao" rotulo="Ordenação" valor={filtros.ordenacao} aoMudar={(valor) => mudar({ ordenacao: valor as OrdenacaoSugestao })} opcoes={ORDENACOES_SUGESTAO.map((o) => ({ value: o.valor, label: o.rotulo }))} />
+                <label htmlFor="ordenacao" className="text-sm font-medium">
+                  Ordenação
+                </label>
+                <select id="ordenacao" name="ordenacao" value={filtros.ordenacao} onChange={(e) => mudar({ ordenacao: e.target.value as OrdenacaoSugestao })} className={classesCampo}>
+                  {ORDENACOES_SUGESTAO.map((o) => (
+                    <option key={o.valor} value={o.valor}>
+                      {o.rotulo}
+                    </option>
+                  ))}
+                </select>
                 <p className="text-xs text-muted-foreground">Dentro de cada grupo do agrupador. Curva D = não vendeu no período.</p>
               </div>
               <div className="space-y-1.5">
@@ -407,7 +457,7 @@ function Conteudo() {
                   </label>
                 ))}
               </div>
-              <SelecaoMultipla id="filtro-produto" rotulo="Produto" opcoes={opcoesProdutos} selecionados={filtros.produtoIds} aoMudar={(v) => mudar({ produtoIds: v })} omitir={filtros.omitirProdutos} aoMudarOmitir={(v) => mudar({ omitirProdutos: v })} />
+              <SelecaoMultipla id="filtro-produto" rotulo="Produto" soPelaBusca opcoes={opcoesProdutos} selecionados={filtros.produtoIds} aoMudar={(v) => mudar({ produtoIds: v })} omitir={filtros.omitirProdutos} aoMudarOmitir={(v) => mudar({ omitirProdutos: v })} />
               <SelecaoMultipla id="filtro-marca" rotulo="Marca" opcoes={opcoesMarcas} selecionados={filtros.marcas} aoMudar={(v) => mudar({ marcas: v })} omitir={filtros.omitirMarcas} aoMudarOmitir={(v) => mudar({ omitirMarcas: v })} />            </div>
           </CardPadrao>
 
@@ -482,6 +532,7 @@ function Conteudo() {
                     <Th className="text-right">Média/mês</Th>
                     <Th className="text-right">Disponível</Th>
                     <Th className="text-right">A receber</Th>
+                    <Th className="text-right">Em pedido (não aprovado)</Th>
                     <Th className="text-right">Mín / Máx</Th>
                     <Th className="text-right">Prazo</Th>
                     <Th className="text-right">Cobertura</Th>
@@ -493,7 +544,7 @@ function Conteudo() {
                 <tbody>
                   {!itens.length && (
                     <tr>
-                      <td colSpan={14 + resultado.meses.length} className="px-4 py-8 text-center text-muted-foreground">
+                      <td colSpan={15 + resultado.meses.length} className="px-4 py-8 text-center text-muted-foreground">
                         Nenhum produto com estes filtros. Desmarque “Somente itens com sugestão” para ver todos.
                       </td>
                     </tr>
@@ -521,6 +572,9 @@ function Conteudo() {
               {pedidoGerado && (
                 <Aviso tipo="sucesso">
                   Pedido de compra nº {pedidoGerado.numero} criado em rascunho para {pedidoGerado.fornecedor}: {pedidoGerado.itens} item(ns), {formatarMoeda(pedidoGerado.total)}.{' '}
+                  {pedidoGerado.itensComCustoMedio
+                    ? `${pedidoGerado.itensComCustoMedio} item(ns) sem compra anterior deste fornecedor saíram pelo custo médio: confira o preço. `
+                    : 'Preços pelo último valor pago a este fornecedor. '}
                   <Link href={`/pedidos-compra/${pedidoGerado.id}`} className="font-medium underline">
                     Abrir o pedido
                   </Link>
@@ -529,7 +583,17 @@ function Conteudo() {
               {erroPedido && <Aviso tipo="erro">{erroPedido}</Aviso>}
               <div className="flex flex-wrap items-end gap-3">
                 <div className="min-w-[16rem] space-y-1.5">
-                  <SelectPadrao id="fornecedor-do-pedido" rotulo="Fornecedor do pedido" valor={fornecedorPedido} aoMudar={setFornecedorPedido} placeholder="Escolha…" opcoes={opcoesFornecedores.map((f) => ({ value: f.valor, label: f.rotulo }))} />
+                  <label htmlFor="fornecedor-do-pedido" className="text-sm font-medium">
+                    Fornecedor do pedido
+                  </label>
+                  <select id="fornecedor-do-pedido" name="fornecedor-do-pedido" value={fornecedorPedido} onChange={(e) => setFornecedorPedido(e.target.value)} className={classesCampo}>
+                    <option value="">Escolha…</option>
+                    {opcoesFornecedores.map((f) => (
+                      <option key={f.valor} value={f.valor}>
+                        {f.rotulo}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <p className="text-sm">
                   {selecionadosComQtd.length} item(ns) marcado(s) · <strong>{formatarMoeda(totalSelecionado)}</strong>
@@ -582,7 +646,7 @@ function GrupoLinhas({
   qtdDe: (id: string) => number
 }) {
   const subtotal = linhas.reduce((s, i) => s + qtdDe(i.produtoId) * i.custo, 0)
-  const colunas = 14 + meses.length
+  const colunas = 15 + meses.length
   return (
     <>
       {grupo && (
@@ -628,6 +692,7 @@ function GrupoLinhas({
           </td>
           <td className={cn('px-2 py-2 text-right tabular-nums', i.disponivel <= 0 && 'font-semibold text-destructive')}>{qtd(i.disponivel)}</td>
           <td className="px-2 py-2 text-right tabular-nums">{qtd(i.aReceber)}</td>
+          <td className="px-2 py-2 text-right tabular-nums">{qtd(i.emPedido ?? 0)}</td>
           <td className="px-2 py-2 text-right tabular-nums">
             {qtd(i.estoqueMinimo)} / {qtd(i.estoqueMaximo)}
           </td>

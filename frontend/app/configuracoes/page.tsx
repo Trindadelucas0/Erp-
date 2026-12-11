@@ -13,25 +13,27 @@ import { PortaoAssinaturaComSenha } from '@/components/compartilhado/portao-assi
 import { PainelConfiguracaoZapsign } from '@/components/assinatura-zapsign/painel-configuracao-zapsign'
 import { ListaDocumentosZapsign } from '@/components/assinatura-zapsign/lista-documentos-zapsign'
 import { PainelConfiguracaoFocusNfe } from '@/components/focus-nfe/painel-configuracao-focus-nfe'
+import { PainelTef } from '@/components/configuracoes/painel-tef'
+import { PainelAgenteClaude } from '@/components/configuracoes/painel-agente-claude'
 import { PainelUnidadesMedida } from '@/components/configuracoes/painel-unidades-medida'
 import { PainelParametrizacaoCustos } from '@/components/configuracoes/painel-parametrizacao-custos'
-import { PainelCompras } from '@/components/configuracoes/painel-compras'
+import { PainelPromocoes } from '@/components/configuracoes/painel-promocoes'
+import { PainelMetasVendas } from '@/components/configuracoes/painel-metas-vendas'
+import { PainelParametrosVendas } from '@/components/configuracoes/painel-parametros-vendas'
 import { PainelRegrasFiscais } from '@/components/configuracoes/painel-regras-fiscais'
+import { PainelNcm } from '@/components/configuracoes/painel-ncm'
+import { PainelCompras, type SecaoCompras } from '@/components/configuracoes/painel-compras'
 import { PainelTiposVeiculo } from '@/components/configuracoes/painel-tipos-veiculo'
-import { ConteudoDaPaginaEstruturaWms } from '@/app/estrutura-wms/conteudo-pagina-estrutura-wms'
+import { PainelFrete } from '@/components/configuracoes/painel-frete'
+import { PainelDistribuicaoTrabalho } from '@/components/configuracoes/painel-distribuicao-trabalho'
 import { ConteudoDaPaginaCfops } from '@/app/cfops/conteudo-pagina-cfops'
 import { ConteudoDaPaginaPlanosFinanceiros } from '@/app/planos-financeiros/conteudo-pagina-planos-financeiros'
 import { ConteudoContas } from '@/app/contas/conteudo-contas'
 import { PainelRecorrenciasFinanceiras } from '@/components/recorrencias-financeiras/painel-recorrencias-financeiras'
 import { PainelAdquirentes } from '@/components/adquirentes/painel-adquirentes'
 import { PainelCartoesPagamento } from '@/components/cartoes-pagamento/painel-cartoes-pagamento'
-import { PainelParametrosBoleto } from '@/components/parametros-boleto/painel-parametros-boleto'
 import { PainelCondicoesPagamento } from '@/components/configuracoes/painel-condicoes-pagamento'
-import { PainelTef } from '@/components/configuracoes/painel-tef'
-import { PainelAgentesMcp } from '@/components/configuracoes/painel-agentes-mcp'
-import { PainelDistribuicaoLogistica } from '@/components/configuracoes/painel-distribuicao-logistica'
-import { ConteudoDaPaginaDeUsuarios } from '@/app/users/conteudo-pagina-usuarios'
-import { ConteudoDaPaginaDePapeis } from '@/app/papeis/conteudo-pagina-papeis'
+import { PainelParametrosBoleto } from '@/components/parametros-boleto/painel-parametros-boleto'
 import { CardPadrao } from '@/components/ui/card-padrao'
 import { TituloPagina } from '@/components/ui/titulo-pagina'
 import { Abas } from '@/components/ui/abas'
@@ -54,17 +56,24 @@ import {
 import type { AtalhoConfigurado, ChaveDaAcao } from '@/lib/atalhos/tipos'
 
 type AbaConfig = 'geral' | 'vendas' | 'compras' | 'logistica' | 'financeiro' | 'fiscal' | 'integracoes'
-type SecaoGeral = 'usuarios' | 'papeis' | 'atalhos'
-type SecaoFiscal = 'cfop' | 'regras'
-type SecaoIntegracoes = 'assinatura' | 'buscador' | 'boleto' | 'tef' | 'agentes'
-type SecaoFinanceiro = 'planos' | 'recorrencia' | 'adquirentes' | 'cartoes' | 'contas' | 'condicoes'
-type SecaoLogistica = 'unidades' | 'estrutura' | 'veiculos' | 'distribuicao'
+type SecaoGeral = 'atalhos'
+type SecaoFiscal = 'cfop' | 'regras' | 'ncm'
+type SecaoIntegracoes = 'assinatura' | 'buscador' | 'boleto' | 'tef' | 'claude'
+type SecaoFinanceiro = 'planos' | 'recorrencia' | 'adquirentes' | 'cartoes' | 'condicoes' | 'contas'
+type SecaoLogistica = 'unidades' | 'veiculos' | 'frete' | 'funcoes'
+// A comissão de vendas fica em Pessoas › Salários › aba "Comissão de vendas" (cadastro único).
+type SecaoVendas = 'parametrizacao' | 'metas' | 'promocoes' | 'parametros'
 
-const ABAS_GERAL = [
-  { id: 'usuarios', rotulo: 'Usuários' },
-  { id: 'papeis', rotulo: 'Papéis' },
-  { id: 'atalhos', rotulo: 'Atalhos' },
+const ABAS_VENDAS = [
+  { id: 'parametros', rotulo: 'Parâmetros de vendas' },
+  { id: 'parametrizacao', rotulo: 'Parametrização de custos' },
+  { id: 'metas', rotulo: 'Metas de Vendas' },
+  { id: 'promocoes', rotulo: 'Promoções' },
 ]
+
+// Usuários e papéis saíram daqui: usuários = funcionários com acesso (Cadastros ›
+// Funcionários) e papéis = cargos (Pessoas › Cargos).
+const ABAS_GERAL = [{ id: 'atalhos', rotulo: 'Atalhos' }]
 
 const ABAS_ASSINATURA = [
   { id: 'configuracao', rotulo: 'Configuração' },
@@ -74,7 +83,9 @@ const ABAS_ASSINATURA = [
 const ABAS_FISCAL = [
   { id: 'cfop', rotulo: 'CFOP' },
   { id: 'regras', rotulo: 'Regras Fiscais' },
+  { id: 'ncm', rotulo: 'NCM' },
 ]
+
 const ABAS_COMPRAS = [
   { id: 'limites', rotulo: 'Limite de compras' },
   { id: 'metas', rotulo: 'Metas de compras' },
@@ -85,23 +96,23 @@ const ABAS_FINANCEIRO = [
   { id: 'recorrencia', rotulo: 'Recorrência' },
   { id: 'adquirentes', rotulo: 'Adquirentes' },
   { id: 'cartoes', rotulo: 'Cartões de Pagamento' },
+  { id: 'condicoes', rotulo: 'Condições de Pagamento' },
   { id: 'contas', rotulo: 'Contas' },
-  { id: 'condicoes', rotulo: 'Condições de pagamento' },
 ]
 
 const ABAS_INTEGRACOES = [
-  { id: 'assinatura', rotulo: 'Assinatura digital' },
+  { id: 'assinatura', rotulo: 'ZapSign (assinatura digital)' },
   { id: 'buscador', rotulo: 'Buscador de NF' },
   { id: 'boleto', rotulo: 'Boleto' },
-  { id: 'tef', rotulo: 'TEF' },
-  { id: 'agentes', rotulo: 'Agentes MCP' },
+  { id: 'tef', rotulo: 'TEF (pinpad)' },
+  { id: 'claude', rotulo: 'Agentes Claude (IA)' },
 ]
 
 const ABAS_LOGISTICA = [
   { id: 'unidades', rotulo: 'Unidades de medida' },
-  { id: 'estrutura', rotulo: 'Estrutura WMS' },
   { id: 'veiculos', rotulo: 'Tipos de Veículos' },
-  { id: 'distribuicao', rotulo: 'Distribuição de trabalho' },
+  { id: 'frete', rotulo: 'Frete' },
+  { id: 'funcoes', rotulo: 'Distribuição do trabalho' },
 ]
 
 function extrairMensagemDeErro(erro: unknown, mensagemPadrao: string): string {
@@ -115,8 +126,8 @@ function SecaoAssinaturaDigital() {
 
   return (
     <CardPadrao
-      titulo="Assinatura digital"
-      descricao="Integração ZapSign — envio de documentos para assinatura eletrônica."
+      titulo="ZapSign"
+      descricao="Assinatura eletrônica: contratos de trabalho da contratação e outros documentos. Cole o token da ZapSign em Configuração."
     >
       <div className="space-y-4">
         <Abas abas={ABAS_ASSINATURA} abaAtiva={abaAtiva} aoMudar={setAbaAtiva} />
@@ -400,16 +411,13 @@ function ConteudoDaPaginaDeConfiguracoes() {
   const podeContas =
     (ehAdmin || usuarioPossuiAcessoAPagina(perfil, 'contas')) && podeFinanceiro
   const podeConfig = usePermissao('configuracoes:view')
-  const podeEditarConfig = usePermissao('configuracoes:edit')
+  const podeEditarConfiguracoes = usePermissao('configuracoes:edit')
 
   const podeProdutos = usePermissao('produtos:view')
-  const podeEstoque = usePermissao('estoque:view')
   const podeGeral =
     temAcessoConfiguracoes &&
     (ehAdmin || podeConfig) &&
-    (usuarioTemAbaConfig(perfil, 'geral:usuarios') ||
-      usuarioTemAbaConfig(perfil, 'geral:papeis') ||
-      usuarioTemAbaConfig(perfil, 'geral:atalhos'))
+    usuarioTemAbaConfig(perfil, 'geral:atalhos')
   const podeAssinatura =
     temAcessoConfiguracoes &&
     ehAdmin &&
@@ -422,13 +430,16 @@ function ConteudoDaPaginaDeConfiguracoes() {
     temAcessoConfiguracoes &&
     (ehAdmin || podeConfig || podeProdutos) &&
     usuarioTemAbaConfig(perfil, 'logistica:unidades')
-  const podeEstruturaWms =
-    temAcessoConfiguracoes &&
-    (ehAdmin || podeEstoque) && usuarioTemAbaConfig(perfil, 'logistica:estrutura')
   const podeTiposVeiculo =
     temAcessoConfiguracoes &&
     (ehAdmin || podeConfig) && usuarioTemAbaConfig(perfil, 'logistica:veiculos')
-  const podeLogistica = podeUnidades || podeEstruturaWms || podeTiposVeiculo
+  const podeFrete =
+    temAcessoConfiguracoes &&
+    (ehAdmin || podeConfig) && usuarioTemAbaConfig(perfil, 'logistica:frete')
+  const podeFuncoesLogistica =
+    temAcessoConfiguracoes &&
+    (ehAdmin || podeConfig) && usuarioTemAbaConfig(perfil, 'logistica:funcoes')
+  const podeLogistica = podeUnidades || podeTiposVeiculo || podeFrete || podeFuncoesLogistica
   const podeFinanceiroConfiguracoes =
     temAcessoConfiguracoes && (ehAdmin || podeFinanceiro) &&
     (usuarioTemAbaConfig(perfil, 'financeiro:planos:receitas') ||
@@ -436,22 +447,36 @@ function ConteudoDaPaginaDeConfiguracoes() {
       usuarioTemAbaConfig(perfil, 'financeiro:planos:resultado') ||
       usuarioTemAbaConfig(perfil, 'financeiro:recorrencia') ||
       usuarioTemAbaConfig(perfil, 'financeiro:adquirentes') ||
-      usuarioTemAbaConfig(perfil, 'financeiro:cartoes'))
+      usuarioTemAbaConfig(perfil, 'financeiro:cartoes') ||
+      usuarioTemAbaConfig(perfil, 'financeiro:condicoes'))
   const podeFinanceiroAba = podeFinanceiroConfiguracoes || podeContas
   const podeFiscalCfop =
     temAcessoConfiguracoes &&
     (ehAdmin || podeFinanceiro) && usuarioTemAbaConfig(perfil, 'fiscal:cfop')
   const podeBuscadorNf = temAcessoConfiguracoes && ehAdmin && usuarioTemAbaConfig(perfil, 'fiscal:buscador')
   const podeRegrasFiscais = temAcessoConfiguracoes && ehAdmin && usuarioTemAbaConfig(perfil, 'fiscal:regras')
-  const podeFiscal = podeFiscalCfop || podeRegrasFiscais
+  // NCM: ver é de quem acessa configurações; cadastrar/alterar exige Configurações: editar.
+  const podeNcm = temAcessoConfiguracoes && usuarioTemAbaConfig(perfil, 'fiscal:ncm')
+  const podeFiscal = podeFiscalCfop || podeRegrasFiscais || podeNcm
   const podeBoleto =
     temAcessoConfiguracoes &&
     (ehAdmin || podeFinanceiro) && usuarioTemAbaConfig(perfil, 'financeiro:boleto')
-  const podeIntegracoes = podeAssinatura || podeBuscadorNf || podeBoleto
-  const podeVendasParam =
+  const podeTef =
+    temAcessoConfiguracoes &&
+    (ehAdmin || podeFinanceiro) && usuarioTemAbaConfig(perfil, 'financeiro:tef')
+  // Agente Claude (IA): a chave dá acesso ao sistema, então só o Administrador configura.
+  const podeAgenteClaude = temAcessoConfiguracoes && ehAdmin
+  const podeIntegracoes = podeAssinatura || podeBuscadorNf || podeBoleto || podeTef || podeAgenteClaude
+  // Compras (limite e metas): vê quem acessa configurações; altera quem pode editar configurações.
+  const podeCompras = temAcessoConfiguracoes && usuarioTemAbaConfig(perfil, 'compras:limites')
+  const podeParametrizacao =
     temAcessoConfiguracoes &&
     ehAdmin && usuarioTemAbaConfig(perfil, 'vendas:parametrizacao')
-  const podeCompras = temAcessoConfiguracoes && (ehAdmin || podeConfig) && usuarioTemAbaConfig(perfil, 'compras:limites')
+  const podePromocoes = temAcessoConfiguracoes && ehAdmin && usuarioTemAbaConfig(perfil, 'vendas:promocoes')
+  const podeMetasVendas = temAcessoConfiguracoes && ehAdmin && usuarioTemAbaConfig(perfil, 'vendas:metas')
+  // Parâmetros de vendas: vê quem acessa configurações; altera quem pode editar configurações.
+  const podeParametrosVendas = temAcessoConfiguracoes && usuarioTemAbaConfig(perfil, 'vendas:parametros')
+  const podeVendasParam = podeParametrizacao || podeMetasVendas || podePromocoes || podeParametrosVendas
 
   const abasDisponiveis = useMemo(() => {
     const lista: Array<{ id: AbaConfig; rotulo: string }> = []
@@ -495,12 +520,13 @@ function ConteudoDaPaginaDeConfiguracoes() {
 
   const secoesIntegracoes = useMemo(
     () => ABAS_INTEGRACOES.filter((s) => {
-      if (s.id === 'tef' || s.id === 'agentes') return ehAdmin
       if (s.id === 'assinatura') return podeAssinatura
       if (s.id === 'buscador') return podeBuscadorNf
+      if (s.id === 'tef') return podeTef
+      if (s.id === 'claude') return podeAgenteClaude
       return podeBoleto
     }),
-    [ehAdmin, podeAssinatura, podeBuscadorNf, podeBoleto]
+    [podeAssinatura, podeBuscadorNf, podeBoleto, podeTef, podeAgenteClaude]
   )
 
   const secaoIntegracoes: SecaoIntegracoes =
@@ -517,9 +543,10 @@ function ConteudoDaPaginaDeConfiguracoes() {
     return ABAS_FISCAL.filter((s) => {
       if (s.id === 'cfop') return podeFiscalCfop
       if (s.id === 'regras') return podeRegrasFiscais
+      if (s.id === 'ncm') return podeNcm
       return false
     })
-  }, [podeFiscalCfop, podeRegrasFiscais])
+  }, [podeFiscalCfop, podeRegrasFiscais, podeNcm])
 
   const secaoFiscal: SecaoFiscal = useMemo(() => {
     if (
@@ -535,7 +562,6 @@ function ConteudoDaPaginaDeConfiguracoes() {
   const secoesFinanceiro = useMemo(
     () => ABAS_FINANCEIRO.filter((s) => {
       if (s.id === 'contas') return podeContas
-      if (s.id === 'condicoes') return ehAdmin
       if (!podeFinanceiroConfiguracoes) return false
       if (s.id === 'planos') {
         return ['receitas', 'despesas', 'resultado'].some((tipo) =>
@@ -544,7 +570,7 @@ function ConteudoDaPaginaDeConfiguracoes() {
       }
       return usuarioTemAbaConfig(perfil, `financeiro:${s.id}`)
     }),
-    [ehAdmin, podeContas, podeFinanceiroConfiguracoes, perfil]
+    [podeContas, podeFinanceiroConfiguracoes, perfil]
   )
 
   const secaoFinanceiro: SecaoFinanceiro =
@@ -555,12 +581,12 @@ function ConteudoDaPaginaDeConfiguracoes() {
   const secoesLogistica = useMemo(() => {
     return ABAS_LOGISTICA.filter((s) => {
       if (s.id === 'unidades') return podeUnidades
-      if (s.id === 'estrutura') return podeEstruturaWms
       if (s.id === 'veiculos') return podeTiposVeiculo
-      if (s.id === 'distribuicao') return ehAdmin
+      if (s.id === 'frete') return podeFrete
+      if (s.id === 'funcoes') return podeFuncoesLogistica
       return false
     })
-  }, [ehAdmin, podeUnidades, podeEstruturaWms, podeTiposVeiculo])
+  }, [podeUnidades, podeTiposVeiculo, podeFrete, podeFuncoesLogistica])
 
   const secaoLogistica: SecaoLogistica = useMemo(() => {
     if (
@@ -573,18 +599,32 @@ function ConteudoDaPaginaDeConfiguracoes() {
     return (secoesLogistica[0]?.id as SecaoLogistica) ?? 'unidades'
   }, [abaAtiva, secaoParam, secoesLogistica])
 
+  const secoesVendas = useMemo(
+    () =>
+      ABAS_VENDAS.filter((s) =>
+        s.id === 'parametrizacao'
+          ? podeParametrizacao
+          : s.id === 'metas'
+            ? podeMetasVendas
+            : s.id === 'parametros'
+              ? podeParametrosVendas
+              : podePromocoes
+      ),
+    [podeParametrizacao, podeMetasVendas, podePromocoes, podeParametrosVendas]
+  )
+
+  const secaoVendas: SecaoVendas =
+    abaAtiva === 'vendas' && secaoParam && secoesVendas.some((s) => s.id === secaoParam)
+      ? (secaoParam as SecaoVendas)
+      : ((secoesVendas[0]?.id as SecaoVendas) ?? 'parametrizacao')
+
+  function mudarSecaoVendas(id: string) {
+    router.replace(`/configuracoes?aba=vendas&secao=${id}`)
+  }
+
   const secoesGeral = useMemo(() => {
-    return ABAS_GERAL.filter((s) => {
-      if (s.id === 'usuarios') {
-        return ehAdmin && usuarioTemAbaConfig(perfil, 'geral:usuarios')
-      }
-      if (s.id === 'papeis') {
-        return ehAdmin && usuarioTemAbaConfig(perfil, 'geral:papeis')
-      }
-      if (s.id === 'atalhos') return podeAtalhos
-      return false
-    })
-  }, [ehAdmin, podeAtalhos, perfil])
+    return ABAS_GERAL.filter((s) => (s.id === 'atalhos' ? podeAtalhos : false))
+  }, [podeAtalhos])
 
   const secaoGeral: SecaoGeral = useMemo(() => {
     if (
@@ -602,10 +642,11 @@ function ConteudoDaPaginaDeConfiguracoes() {
     params.set('aba', id)
     if (id === 'geral' && secaoGeral) params.set('secao', secaoGeral)
     if (id === 'fiscal' && secaoFiscal) params.set('secao', secaoFiscal)
+    if (id === 'compras') params.set('secao', secaoCompras)
     if (id === 'integracoes') params.set('secao', secaoIntegracoes)
     if (id === 'financeiro') params.set('secao', secaoFinanceiro)
-    if (id === 'compras') params.set('secao', secaoParam === 'metas' ? 'metas' : 'limites')
     if (id === 'logistica' && secaoLogistica) params.set('secao', secaoLogistica)
+    if (id === 'vendas') params.set('secao', secaoVendas)
     router.replace(`/configuracoes?${params.toString()}`)
   }
 
@@ -616,6 +657,8 @@ function ConteudoDaPaginaDeConfiguracoes() {
   function mudarSecaoFiscal(id: string) {
     router.replace(`/configuracoes?aba=fiscal&secao=${id}`)
   }
+
+  const secaoCompras: SecaoCompras = abaAtiva === 'compras' && secaoParam === 'metas' ? 'metas' : 'limites'
 
   function mudarSecaoFinanceiro(id: string) {
     router.replace(`/configuracoes?aba=financeiro&secao=${id}`)
@@ -642,8 +685,6 @@ function ConteudoDaPaginaDeConfiguracoes() {
               aoMudar={mudarSecaoGeral}
             />
           )}
-          {secaoGeral === 'usuarios' && ehAdmin && <ConteudoDaPaginaDeUsuarios />}
-          {secaoGeral === 'papeis' && ehAdmin && <ConteudoDaPaginaDePapeis />}
           {secaoGeral === 'atalhos' && podeAtalhos && <SecaoAtalhosTeclado />}
           {secoesGeral.length === 0 && (
             <p className="text-sm text-muted-foreground">
@@ -653,13 +694,15 @@ function ConteudoDaPaginaDeConfiguracoes() {
         </div>
       )}
 
-      {abaAtiva === 'vendas' && podeVendasParam && <PainelParametrizacaoCustos />}
-
-      {abaAtiva === 'compras' && podeCompras && (
+      {abaAtiva === 'vendas' && podeVendasParam && (
         <div className="space-y-4">
-          <Abas abas={ABAS_COMPRAS} abaAtiva={secaoParam === 'metas' ? 'metas' : 'limites'}
-            aoMudar={id => router.replace(`/configuracoes?aba=compras&secao=${id}`)} />
-          <PainelCompras key={secaoParam === 'metas' ? 'metas' : 'limites'} secao={secaoParam === 'metas' ? 'metas' : 'limites'} podeAlterar={ehAdmin || podeEditarConfig} />
+          {secoesVendas.length > 1 && <Abas abas={secoesVendas} abaAtiva={secaoVendas} aoMudar={mudarSecaoVendas} />}
+          {secaoVendas === 'parametrizacao' && podeParametrizacao && <PainelParametrizacaoCustos />}
+          {secaoVendas === 'metas' && podeMetasVendas && <PainelMetasVendas />}
+          {secaoVendas === 'promocoes' && podePromocoes && <PainelPromocoes />}
+          {secaoVendas === 'parametros' && podeParametrosVendas && (
+            <PainelParametrosVendas podeAlterar={ehAdmin || podeEditarConfiguracoes} />
+          )}
         </div>
       )}
 
@@ -673,13 +716,13 @@ function ConteudoDaPaginaDeConfiguracoes() {
             />
           )}
           {secaoLogistica === 'unidades' && podeUnidades && <PainelUnidadesMedida />}
-          {secaoLogistica === 'estrutura' && podeEstruturaWms && (
-            <ConteudoDaPaginaEstruturaWms />
-          )}
           {secaoLogistica === 'veiculos' && podeTiposVeiculo && (
             <PainelTiposVeiculo podeAlterar={podeTiposVeiculo} />
           )}
-          {secaoLogistica === 'distribuicao' && ehAdmin && <PainelDistribuicaoLogistica />}
+          {secaoLogistica === 'frete' && podeFrete && <PainelFrete podeAlterar={podeFrete} />}
+          {secaoLogistica === 'funcoes' && podeFuncoesLogistica && (
+            <PainelDistribuicaoTrabalho podeAlterar={ehAdmin || podeEditarConfiguracoes} />
+          )}
         </div>
       )}
 
@@ -694,8 +737,15 @@ function ConteudoDaPaginaDeConfiguracoes() {
           {secaoFinanceiro === 'recorrencia' && <PainelRecorrenciasFinanceiras />}
           {secaoFinanceiro === 'adquirentes' && <PainelAdquirentes />}
           {secaoFinanceiro === 'cartoes' && <PainelCartoesPagamento />}
+          {secaoFinanceiro === 'condicoes' && <PainelCondicoesPagamento />}
           {secaoFinanceiro === 'contas' && podeContas && <ConteudoContas />}
-          {secaoFinanceiro === 'condicoes' && ehAdmin && <PainelCondicoesPagamento />}
+        </div>
+      )}
+
+      {abaAtiva === 'compras' && podeCompras && (
+        <div className="space-y-4">
+          <Abas abas={ABAS_COMPRAS} abaAtiva={secaoCompras} aoMudar={(id) => router.replace(`/configuracoes?aba=compras&secao=${id}`)} />
+          <PainelCompras key={secaoCompras} secao={secaoCompras} podeAlterar={ehAdmin || podeEditarConfiguracoes} />
         </div>
       )}
 
@@ -704,6 +754,7 @@ function ConteudoDaPaginaDeConfiguracoes() {
           <Abas abas={secoesFiscal} abaAtiva={secaoFiscal} aoMudar={mudarSecaoFiscal} />
           {secaoFiscal === 'cfop' && podeFiscalCfop && <ConteudoDaPaginaCfops />}
           {secaoFiscal === 'regras' && podeRegrasFiscais && <PainelRegrasFiscais />}
+          {secaoFiscal === 'ncm' && podeNcm && <PainelNcm podeAlterar={ehAdmin || podeEditarConfiguracoes} />}
         </div>
       )}
       {abaAtiva === 'integracoes' && podeIntegracoes && (
@@ -715,8 +766,8 @@ function ConteudoDaPaginaDeConfiguracoes() {
           />
           {secaoIntegracoes === 'assinatura' && podeAssinatura && <SecaoAssinaturaDigital />}
           {secaoIntegracoes === 'boleto' && podeBoleto && <PainelParametrosBoleto />}
-          {secaoIntegracoes === 'tef' && ehAdmin && <PainelTef />}
-          {secaoIntegracoes === 'agentes' && ehAdmin && <PainelAgentesMcp />}
+          {secaoIntegracoes === 'tef' && podeTef && <PainelTef podeAlterar={ehAdmin || podeEditarConfiguracoes} />}
+          {secaoIntegracoes === 'claude' && podeAgenteClaude && <PainelAgenteClaude />}
           {secaoIntegracoes === 'buscador' && podeBuscadorNf && (
             <div className="space-y-4">
               <div>

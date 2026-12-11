@@ -7,6 +7,8 @@ import {
   type ItemOrcamentoLayout,
   type OrcamentoLayout,
 } from './orcamento-layout'
+import type { CalculoFreteSalvo } from './frete'
+import { exigeAgendamento } from './entrega-agendada'
 
 export type EnderecoOrcamento = {
   cep: string
@@ -15,6 +17,11 @@ export type EnderecoOrcamento = {
   bairro: string
   cidade: string
   uf: string
+  /** Ponto marcado no mapa — referência para o motorista. */
+  latitude?: number | null
+  longitude?: number | null
+  /** Ponto de referência escrito (ex.: "portão azul, ao lado da padaria"). */
+  referencia?: string
 }
 
 export type ItemOrcamentoApi = {
@@ -52,13 +59,24 @@ export type OrcamentoApi = {
   prazosBoleto?: number[]
   parcelasCredito?: number | null
   condicaoPagamento: string
+  condicaoPagamentoId?: string | null
+  condicaoPagamentoNome?: string | null
+  formasPagamento?: string[]
+  acrescimoParcelas?: number[]
+  ajusteGeralPercentual?: number
+  parcelasEscolhidas?: number | null
+  ajusteCondicaoPercentual?: number
   prazoEntrega: string
+  dataEntrega?: string | null
+  periodoEntrega?: string | null
   frete: string
   mensagem: string
   descontoTotal: number
   valorFrete: number
   outrasDespesas: number
   converterEmPedido: boolean
+  creditoUsado?: number
+  calculoFrete?: CalculoFreteSalvo | null
   endereco: EnderecoOrcamento
   complementares: string
   observacoes: string
@@ -126,6 +144,7 @@ export function orcamentoEmBranco(opcoes?: {
     valorFrete: 0,
     outrasDespesas: 0,
     converterEmPedido: false,
+    calculoFrete: null,
     pedidoVenda: null,
     historico: [],
     itens: [],
@@ -165,17 +184,26 @@ export function montarCorpoOrcamento(
     parametroBoletoId: orcamento.parametroBoletoId ?? null,
     prazosBoleto: orcamento.prazosBoleto ?? [],
     parcelasCredito: orcamento.parcelasCredito ?? null,
+    condicaoPagamentoId: orcamento.condicaoPagamentoId ?? null,
+    ajusteCondicaoPercentual: orcamento.ajusteCondicaoPercentual ?? 0,
+    parcelasEscolhidas: orcamento.parcelasEscolhidas ?? null,
     prazoEntrega: orcamento.prazoEntrega,
+    // Data e período só valem para "Entregar".
+    dataEntrega: exigeAgendamento(orcamento.prazoEntrega) ? orcamento.dataEntrega || null : null,
+    periodoEntrega: exigeAgendamento(orcamento.prazoEntrega) ? orcamento.periodoEntrega || null : null,
     frete: semFrete ? '' : orcamento.frete,
     mensagem: orcamento.mensagem,
     descontoTotal: orcamento.descontoTotal,
     valorFrete: semFrete ? 0 : orcamento.valorFrete,
     outrasDespesas: orcamento.outrasDespesas,
     converterEmPedido: orcamento.converterEmPedido,
+    creditoUsado: Math.max(0, Number(orcamento.creditoUsado) || 0),
+    calculoFrete: semFrete ? null : orcamento.calculoFrete ?? null,
     endereco: enderecoGravar,
     complementares,
     observacoes,
     itens: orcamento.itens.filter(linhaPreenchida).map((item) => ({
+      id: item.id,
       produtoId: item.produtoId,
       codigo: item.codigo,
       descricao: item.descricao,
@@ -196,7 +224,8 @@ export function deOrcamentoApi(api: OrcamentoApi): {
   complementares: string
   observacoes: string
 } {
-  const itens: ItemOrcamentoLayout[] = api.itens.map((item) => ({ ...item }))
+  // Item gravado sem id (versão antiga): id local para a tela não misturar as linhas.
+  const itens: ItemOrcamentoLayout[] = api.itens.map((item, i) => ({ ...item, id: item.id || `item-${i + 1}` }))
 
   return {
     orcamento: {
@@ -215,13 +244,24 @@ export function deOrcamentoApi(api: OrcamentoApi): {
       parametroBoletoId: api.parametroBoletoId ?? null,
       prazosBoleto: api.prazosBoleto ?? [],
       parcelasCredito: api.parcelasCredito ?? null,
+      condicaoPagamentoId: api.condicaoPagamentoId ?? null,
+      condicaoPagamentoNome: api.condicaoPagamentoNome ?? null,
+      formasPagamento: Array.isArray(api.formasPagamento) ? api.formasPagamento : [],
+      acrescimoParcelas: Array.isArray(api.acrescimoParcelas) ? api.acrescimoParcelas : [],
+      ajusteGeralPercentual: api.ajusteGeralPercentual,
+      parcelasEscolhidas: api.parcelasEscolhidas ?? null,
+      ajusteCondicaoPercentual: Number(api.ajusteCondicaoPercentual) || 0,
       prazoEntrega: api.prazoEntrega,
+      dataEntrega: api.dataEntrega ?? '',
+      periodoEntrega: api.periodoEntrega ?? '',
       frete: api.frete,
       mensagem: api.mensagem,
       descontoTotal: api.descontoTotal,
       valorFrete: api.valorFrete,
       outrasDespesas: api.outrasDespesas,
       converterEmPedido: api.converterEmPedido,
+      creditoUsado: Number(api.creditoUsado) || 0,
+      calculoFrete: api.calculoFrete ?? null,
       pedidoVenda: api.pedidoVenda ?? null,
       historico: api.historico ?? [],
       itens,

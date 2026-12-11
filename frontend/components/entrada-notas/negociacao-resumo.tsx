@@ -79,7 +79,7 @@ const META_CATEGORIA: Record<
   },
   preco: {
     rotulo: 'Preço',
-    dica: 'Preço unitário da NF diferente do pedido. Acima bloqueia; abaixo só avisa.',
+    dica: 'Preço unitário da NF (na unidade de estoque) diferente do combinado no pedido. É um aviso: confira com o comprador antes de lançar.',
     Icon: Tag,
   },
   prazo: {

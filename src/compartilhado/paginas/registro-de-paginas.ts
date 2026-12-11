@@ -256,12 +256,6 @@ export const PAGINAS_VINCULAVEIS: readonly PaginaDoSistema[] = [
     modulo: 'financeiro',
   },
   {
-    chave: 'relatorios-financeiros',
-    caminho: '/relatorios-financeiros',
-    rotulo: 'Relatórios',
-    modulo: 'financeiro',
-  },
-  {
     chave: 'pendencias',
     caminho: '/pendencias',
     rotulo: 'Pendências',

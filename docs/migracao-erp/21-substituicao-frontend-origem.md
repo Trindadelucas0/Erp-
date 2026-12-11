@@ -1,0 +1,24 @@
+# Substituição do frontend pela origem `4cc8780` — cópia visual na main2
+
+Branch isolada: `codex/frontend-origem-4cc8780`, criada de `main2` em `e417532`.
+Origem somente leitura: `D:\Area de Trabalho\erp-frontend-`, `cliente/design` em `4cc8780`.
+
+Por decisão explícita do usuário em 11/12/2026, a cópia visual entra na `main2` antes da adaptação funcional completa. A cópia de páginas, componentes e utilitários da interface foi iniciada, mantendo fora a API Next.js `app/api`, o armazenamento JSON da origem, `next.config.ts`, `middleware.ts` e o cliente HTTP da `main2`. A rota exclusiva `/relatorios-financeiros` foi retirada da página e do registro de páginas. A alteração local anterior em `frontend/tsconfig.tsbuildinfo` não pertence a esta migração.
+
+## Evidências da primeira checagem
+
+- A origem tem 92 arquivos `page.tsx`; as mesmas rotas já existiam na `main2`, além de `/relatorios-financeiros`.
+- Entre arquivos de código do frontend rastreados pelo Git, há 208 exclusivos da origem e 142 arquivos compartilhados com conteúdo diferente; 62 destes são páginas. A primeira cópia trouxe 131 arquivos modificados e 92 novos, excluindo servidor JSON e testes.
+- `npm run check:no-json-storage` falha em cinco gravações locais da interface copiada: disponibilidade de missão, duas ações de orçamento, estado do dock de pendências e deep link de fornecedor.
+- O TypeScript ainda falha por tipos importados dos módulos de servidor JSON, dependência `leaflet` ausente e testes antigos incompatíveis com utilitários copiados.
+- A tela de missão da origem chama `/missoes-separacao/*`, enquanto o Fastify registra `/missoes-wms/*`. A origem também chama raízes como `/contracheques`, `/registros-ponto` e `/admissoes`, que no destino são registradas sob `/folha-rh`, `/ponto` e `/admissoes-rh`. A equivalência de payloads e regras ainda não foi demonstrada.
+
+## Bloqueios para homologar e publicar
+
+1. Extrair os tipos usados por páginas do código de servidor da origem para contratos compartilhados, sem portar persistência JSON.
+2. Adaptar cada chamada e resposta às rotas Fastify existentes ou implementar a capacidade faltante no Fastify e no PostgreSQL, com sessão, empresa ativa e autorização no servidor.
+3. Remover as gravações locais não autorizadas e preservar o comportamento por estado de UI, URL ou persistência aprovada no backend.
+4. Validar regras fiscais, financeiras, estoque e permissões da documentação oficial nas telas copiadas.
+5. Atualizar `DOCUMENTACAO-SISTEMA.md`, guia, inventário e versão após o comportamento estar efetivamente funcional; validar build, testes, banco isolado e navegação antes do merge.
+
+Não executar migrations nem publicar esta cópia em produção enquanto esses pontos estiverem abertos. O merge da cópia visual na `main2` não representa integração funcional.

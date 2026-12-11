@@ -9,7 +9,6 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { clienteHttp } from '@/services/api'
 import { extrairMensagemApi } from '@/lib/extrair-mensagem-api'
 import { classesCampo } from '@/components/ui/classes-campo'
-import { SelectPadrao } from '@/components/ui/select-padrao'
 import { cn } from '@/lib/utils'
 
 export type Opcao = { valor: string; rotulo: string }
@@ -42,8 +41,28 @@ export function SelectNativo({
   const id = `campo-${name}`
   return (
     <div className={cn('space-y-1.5', className)}>
-      <SelectPadrao id={id} rotulo={rotulo} valor={valor} aoMudar={aoMudar} opcoes={opcoes.map((o) => ({ value: o.valor, label: o.rotulo }))} placeholder={placeholder} obrigatorio={obrigatorio} mensagemDeErro={mensagemDeErro} disabled={disabled} />
+      <label htmlFor={id} className="text-sm font-medium">
+        {rotulo}
+        {obrigatorio && <span className="ml-0.5 text-destructive">*</span>}
+      </label>
+      <select
+        id={id}
+        name={name}
+        value={valor}
+        disabled={disabled}
+        aria-invalid={!!mensagemDeErro}
+        onChange={(e) => aoMudar(e.target.value)}
+        className={classesCampo}
+      >
+        <option value="">{placeholder}</option>
+        {opcoes.map((o) => (
+          <option key={o.valor} value={o.valor}>
+            {o.rotulo}
+          </option>
+        ))}
+      </select>
       {dica && !mensagemDeErro && <p className="text-xs text-muted-foreground">{dica}</p>}
+      {mensagemDeErro && <p className="text-sm text-destructive">{mensagemDeErro}</p>}
     </div>
   )
 }

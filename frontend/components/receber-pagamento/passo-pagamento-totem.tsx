@@ -10,11 +10,15 @@ import {
   formaConfirmavelNoTotem,
   formaEhCartao,
   formatarMoeda,
+  itensDoOrcamento,
+  parcelasOferecidas,
   rotuloCondicaoPagamento,
   totalLinhaOrcamento,
   type OrcamentoRecebimento,
 } from '@/lib/receber-pagamento-orcamento'
 import type { FormaPagamentoUi } from '@/lib/receber-pagamento-desenvolvimento'
+import { rotuloFormas } from '@/lib/financeiro/condicoes-pagamento'
+import { normalizarRegrasPagamento, recusaFormaNoCaixa } from '@/lib/financeiro/regras-pagamento'
 import {
   normalizarFormaTotemTouch,
   type FormaTotemTouch,
@@ -66,21 +70,41 @@ export function PassoPagamentoTotem({
   onChamarAtendente,
   onVoltar,
 }: Props) {
-  const creditoDisponivel = opcoes.parcelasCredito.length > 0
+  const formasAceitas = orcamento.formasPagamento ?? []
+  // Condição com crédito: de 1x ao máximo dela. O valor é o do orçamento em qualquer parcela.
+  const parcelasMax = formasAceitas.length ? orcamento.parcelasCredito ?? null : null
+  const parcelasPermitidas = parcelasOferecidas(orcamento, opcoes.parcelasCredito)
+  const totalAPagar = orcamento.total
+  const creditoDisponivel = parcelasPermitidas.length > 0
   const formaUi = forma as FormaPagamentoUi
   const creditoSemParcela = forma === 'cartao_credito' && !numeroParcelas
+  // Outra forma que a da condição: só se custar para a empresa igual ou menos que o negociado
+  // (sem os custos na resposta, vale só a forma da condição).
+  const recusaForma = recusaFormaNoCaixa(
+    normalizarRegrasPagamento(orcamento.regrasPagamento),
+    formasAceitas,
+    orcamento.pagamentoNegociado ?? null,
+    orcamento.custoCondicao ?? null,
+    forma,
+    forma === 'cartao_credito' ? numeroParcelas ?? 1 : null
+  )
 
   return (
     <div className="flex flex-1 flex-col gap-5 print:hidden">
       <div className="rounded-2xl border border-border bg-card p-5">
         <p className="text-sm text-muted-foreground">Total do pedido</p>
-        <p className="text-4xl font-bold text-primary">{formatarMoeda(orcamento.total)}</p>
+        <p className="text-4xl font-bold text-primary">{formatarMoeda(totalAPagar)}</p>
         <p className="mt-2 text-base text-foreground">
           {orcamento.clienteNome}
           <span className="text-muted-foreground"> · </span>
           {orcamento.numero}
         </p>
-        {orcamento.condicaoPagamento ? (
+        {formasAceitas.length ? (
+          <p className="mt-2 text-sm text-muted-foreground">
+            Condição no orçamento: {orcamento.condicaoPagamentoNome || rotuloFormas(formasAceitas)}
+            {parcelasMax ? ` · crédito em até ${parcelasMax}x` : ''}
+          </p>
+        ) : orcamento.condicaoPagamento ? (
           <p className="mt-2 text-sm text-muted-foreground">
             Condição no orçamento: {rotuloCondicaoPagamento(orcamento.condicaoPagamento)}
           </p>
@@ -136,7 +160,7 @@ export function PassoPagamentoTotem({
       {forma === 'cartao_credito' && !modoTrocarForma && creditoDisponivel ? (
         <GradeParcelasTotem
           total={orcamento.total}
-          parcelas={opcoes.parcelasCredito}
+          parcelas={parcelasPermitidas}
           selecionada={numeroParcelas}
           disabled={gravando}
           onSelecionar={onParcelas}
@@ -146,6 +170,12 @@ export function PassoPagamentoTotem({
       {forma === 'cartao_credito' && !creditoDisponivel && !modoTrocarForma ? (
         <p className="text-center text-sm text-muted-foreground">
           Cadastre cartões de crédito em Configurações → Financeiro → Cartões de Pagamento.
+        </p>
+      ) : null}
+
+      {recusaForma && !modoTrocarForma ? (
+        <p className="text-center text-base text-destructive" role="alert">
+          {recusaForma}
         </p>
       ) : null}
 
@@ -167,17 +197,17 @@ export function PassoPagamentoTotem({
 
       {exibirItens ? (
         <ul className="max-h-56 space-y-2 overflow-y-auto rounded-xl border border-border p-4 text-base">
-          {orcamento.itens.map((item) => (
-            <li key={item.id} className="flex justify-between gap-2 border-b border-border/60 pb-2 last:border-0">
+          {itensDoOrcamento(orcamento).map((item, i) => (
+            <li key={item.id ?? i} className="flex justify-between gap-2 border-b border-border/60 pb-2 last:border-0">
               <span>
-                {item.descricao || item.codigo} · {item.quantidade} {item.unidade}
+                {item.descricao || item.codigo} · {item.quantidade} {item.unidade} × {formatarMoeda(item.precoUnitario)}
               </span>
               <span className="shrink-0">{formatarMoeda(totalLinhaOrcamento(item))}</span>
             </li>
           ))}
           <li className="flex justify-between pt-2 font-semibold text-primary">
             <span>Total</span>
-            <span>{formatarMoeda(orcamento.total)}</span>
+            <span>{formatarMoeda(totalAPagar)}</span>
           </li>
         </ul>
       ) : null}
@@ -187,7 +217,7 @@ export function PassoPagamentoTotem({
           <BotaoPrimario
             type="button"
             className="min-h-16 w-full text-xl"
-            disabled={gravando || creditoSemParcela}
+            disabled={gravando || creditoSemParcela || !!recusaForma}
             onClick={onConfirmar}
           >
             {rotuloAcaoPagamento(forma, gravando)}

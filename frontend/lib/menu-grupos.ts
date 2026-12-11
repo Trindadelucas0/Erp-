@@ -1,9 +1,22 @@
 import type { LucideIcon } from 'lucide-react'
 import {
-  Archive,
+  Briefcase,
+  Bus,
+  Calculator,
+  CalendarClock,
+  CalendarDays,
+  FilePen,
+  Clock,
+  Plane,
+  Receipt,
+  TrendingUp,
+  UserPlus,
+  Wallet,
   Banknote,
   HandCoins,
   Landmark,
+  LayoutDashboard,
+  Lightbulb,
   Bell,
   Building2,
   CircleDollarSign,
@@ -12,7 +25,11 @@ import {
   Factory,
   FileInput,
   FileText,
+  BadgePercent,
+  Boxes,
+  IdCard,
   MapPin,
+  MonitorSmartphone,
   Package,
   PackageCheck,
   ScrollText,
@@ -21,12 +38,15 @@ import {
   Shield,
   ShoppingCart,
   Truck,
+  Undo2,
   UserCheck,
   UserCog,
   Users,
-  CalendarDays,
   Warehouse,
+  Gauge,
+  Smartphone,
 } from 'lucide-react'
+import { TELAS_DO_COLETOR } from '@/lib/funcoes-logistica'
 import type { PaginaDoSistema } from '@/types/sessao'
 
 export type GrupoDoMenu = {
@@ -44,44 +64,42 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
       'clientes-aprovacao',
       'fornecedores',
       'transportadoras',
-      'produtos',
       'funcionarios',
+      'produtos',
       'cadastros',
     ],
   },
   {
     id: 'vendas',
     rotulo: 'Vendas',
-    chaves: ['orcamentos', 'pedidos-venda', 'receber-pagamento', 'devolucoes-venda', 'vida-cliente'],
+    chaves: ['orcamentos', 'pedidos-venda', 'devolucoes-venda', 'receber-pagamento', 'vida-cliente'],
+  },
+  {
+    id: 'notas-fiscais',
+    rotulo: 'Notas Fiscais',
+    chaves: ['emissao-nf', 'apuracao-impostos', 'nota-manual'],
   },
   {
     id: 'compras',
     rotulo: 'Compras',
-    chaves: ['pedidos-compra', 'sugestao-compras', 'entrada-notas', 'auditoria-entradas', 'vida-fornecedor'],
+    chaves: ['sugestao-compras', 'pedidos-compra', 'entrada-notas', 'auditoria-entradas', 'vida-fornecedor'],
   },
   {
     id: 'logistica',
     rotulo: 'Logística',
     chaves: [
+      'minha-missao',
       'contagens',
       'estoque',
       'enderecos-wms',
       'saldos-endereco',
+      'requisicoes',
+      'separacao',
+      'indicadores-separacao',
       'entregas',
       'totem-retirada',
       'confirmar-devolucao',
-      'requisicoes',
-      'guardar-mercadorias',
-      'separacao',
-      'separacao-missao',
-      'separacao-conferencia',
-      'separacao-indicadores',
     ],
-  },
-  {
-    id: 'notas-fiscais',
-    rotulo: 'Notas fiscais',
-    chaves: ['emissao-fiscal', 'nota-fiscal-manual', 'apuracao-fiscal'],
   },
   {
     id: 'financeiro',
@@ -93,20 +111,48 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
       'conciliacao-bancaria',
       'movimentacoes-financeiras',
       'extratos-bancarios',
-      'relatorios-financeiros',
     ],
   },
   {
     id: 'relatorios',
     rotulo: 'Relatórios',
-    chaves: ['dashboard', 'relatorio-vendas', 'comissao-vendas', 'relatorio-estoque', 'relatorio-dre'],
+    chaves: ['dashboard', 'relatorio-vendas', 'relatorio-dre', 'relatorio-comissao', 'relatorio-estoque'],
   },
   {
     id: 'pessoas',
     rotulo: 'Pessoas',
-    chaves: ['cargos', 'jornadas', 'feriados', 'desempenho', 'contratacao', 'aprovacoes-pendentes', 'controle-ponto', 'terminal-ponto', 'comprovante-ponto', 'ferias', 'vale-transporte', 'salarios-rh', 'contracheques-rh'],
+    chaves: [
+      'jornadas',
+      'feriados',
+      'cargos',
+      'controle-ponto',
+      'contratacao',
+      'salarios',
+      'vale-transporte',
+      'contra-cheques',
+      'desempenho',
+      'ferias',
+    ],
   },
 ]
+
+/**
+ * Telas que abrem por dentro de outra (por uma aba ou botão na tela principal): saem do menu
+ * quando a pessoa também tem a tela principal. Quem só tem a tela de dentro continua vendo-a.
+ */
+export const TELA_PRINCIPAL_DE: Readonly<Record<string, string>> = {
+  'enderecos-wms': 'saldos-endereco',
+  'indicadores-separacao': 'separacao',
+}
+
+/**
+ * Telas que continuam existindo (abrem por link de outra tela) mas não têm item no menu.
+ * Guardar mercadorias: a guarda chega ao operador pela Minha missão; a lista é só um filtro de Requisições.
+ */
+export const TELAS_FORA_DO_MENU: readonly string[] = ['guardar-mercadorias']
+
+/** Item do menu que não é uma tela do cargo: aparece para quem tem alguma tela do coletor. */
+export const PAGINA_MINHA_MISSAO: PaginaDoSistema = { chave: 'minha-missao', caminho: '/separacao/missao', rotulo: 'Minha missão' }
 
 const CHAVES_AVULSAS = [
   'pendencias',
@@ -119,27 +165,37 @@ const ICONES_POR_CHAVE: Record<string, LucideIcon> = {
   clientes: Users,
   fornecedores: Factory,
   transportadoras: Truck,
+  funcionarios: IdCard,
   produtos: Package,
   orcamentos: FileText,
   'pedidos-venda': ShoppingCart,
-  'receber-pagamento': HandCoins,
+  'devolucoes-venda': Undo2,
   'vida-cliente': UserCheck,
+  'vida-fornecedor': Factory,
+  'confirmar-devolucao': PackageCheck,
+  'emissao-nf': FileText,
+  'apuracao-impostos': Calculator,
+  'nota-manual': FilePen,
+  'receber-pagamento': HandCoins,
   'pedidos-compra': ShoppingCart,
-  'sugestao-compras': ShoppingCart,
+  'sugestao-compras': Lightbulb,
+  dashboard: LayoutDashboard,
+  'relatorio-dre': FileText,
+  'relatorio-comissao': BadgePercent,
+  'relatorio-vendas': TrendingUp,
+  'relatorio-estoque': Boxes,
   'entrada-notas': FileInput,
   contagens: ClipboardCheck,
   'auditoria-entradas': SearchCheck,
-  'vida-fornecedor': Factory,
   estoque: Warehouse,
-  'relatorio-estoque': FileText,
-  'relatorio-dre': FileText,
   'enderecos-wms': MapPin,
-  'saldos-endereco': MapPin,
-  entregas: Truck,
-  'totem-retirada': Truck,
+  'saldos-endereco': Boxes,
   requisicoes: ClipboardList,
-  'guardar-mercadorias': Archive,
+  'minha-missao': Smartphone,
   separacao: PackageCheck,
+  'indicadores-separacao': Gauge,
+  entregas: Truck,
+  'totem-retirada': MonitorSmartphone,
   'contas-a-pagar': Banknote,
   'contas-a-receber': CircleDollarSign,
   contas: Landmark,
@@ -147,17 +203,21 @@ const ICONES_POR_CHAVE: Record<string, LucideIcon> = {
   'conciliacao-bancaria': Landmark,
   'movimentacoes-financeiras': ScrollText,
   'extratos-bancarios': FileText,
-  'relatorios-financeiros': FileText,
+  jornadas: CalendarClock,
+  feriados: CalendarDays,
+  cargos: Briefcase,
+  'controle-ponto': Clock,
+  contratacao: UserPlus,
+  salarios: Wallet,
+  'vale-transporte': Bus,
+  'contra-cheques': Receipt,
+  desempenho: TrendingUp,
+  ferias: Plane,
   pendencias: Bell,
   configuracoes: Settings,
   usuarios: UserCog,
   papeis: Shield,
   auditoria: ScrollText,
-  jornadas: CalendarDays,
-  cargos: UserCog,
-  funcionarios: Users,
-  desempenho: ClipboardCheck,
-  feriados: CalendarDays,
   'clientes-aprovacao': UserCheck,
 }
 
@@ -184,6 +244,10 @@ export function paginaEstaAtiva(caminhoAtual: string, pagina: PaginaDoSistema): 
   if (pagina.chave === 'configuracoes') {
     return caminhoAtual === '/configuracoes' || caminhoAtual.startsWith('/configuracoes/')
   }
+  // O cadastro de endereços abre por dentro de Saldo por endereço.
+  if (pagina.chave === 'saldos-endereco' && (caminhoAtual === '/enderecos-wms' || caminhoAtual.startsWith('/enderecos-wms/'))) return true
+  // Minha missão tem item próprio: não acende também a Separação de pedidos.
+  if (pagina.chave === 'separacao' && (caminhoAtual === PAGINA_MINHA_MISSAO.caminho || caminhoAtual.startsWith(`${PAGINA_MINHA_MISSAO.caminho}/`))) return false
   if (caminhoAtual === caminhoBase) return true
   if (caminhoBase !== '/' && caminhoAtual.startsWith(`${caminhoBase}/`)) return true
   return false
@@ -198,11 +262,18 @@ export function montarEntradasDoMenu(paginas: PaginaDoSistema[]): EntradaDoMenu[
       rotulo: 'Configurações',
     })
   }
-  const usadas = new Set<string>(['contas'])
+  if (TELAS_DO_COLETOR.some((tela) => porChave.has(tela))) porChave.set(PAGINA_MINHA_MISSAO.chave, PAGINA_MINHA_MISSAO)
+  const usadas = new Set<string>(['contas', ...TELAS_FORA_DO_MENU])
   const entradas: EntradaDoMenu[] = []
 
   for (const grupo of GRUPOS_DO_MENU) {
     const filhos = grupo.chaves
+      .filter((chave) => {
+        const principal = TELA_PRINCIPAL_DE[chave]
+        if (!principal || !porChave.has(chave) || !porChave.has(principal)) return true
+        usadas.add(chave)
+        return false
+      })
       .map((chave) => porChave.get(chave))
       .filter((pagina): pagina is PaginaDoSistema => Boolean(pagina))
     if (filhos.length === 0) continue

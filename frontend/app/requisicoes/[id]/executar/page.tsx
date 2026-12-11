@@ -12,6 +12,7 @@ import {
   BadgeStatusRequisicao,
 } from '@/components/requisicoes-wms/badges-requisicao'
 import { TelaExecucaoRequisicao } from '@/components/requisicoes-wms/tela-execucao-requisicao'
+import { ConferenciaQualidadeForm, RegistroQualidade, type DadosQualidade } from '@/components/compartilhado/conferencia-qualidade'
 import { clienteHttp } from '@/services/api'
 import { extrairMensagemApi } from '@/lib/extrair-mensagem-api'
 import {
@@ -74,6 +75,15 @@ function ConteudoExecutar() {
     }
   }
 
+  async function registrarQualidade(dados: DadosQualidade) {
+    try {
+      const { data } = await clienteHttp.post<{ requisicao: RequisicaoWms }>(`/requisicoes/${id}/qualidade`, dados)
+      setItem(data.requisicao)
+    } catch (e) {
+      throw new Error(extrairMensagemApi(e, 'Não foi possível registrar a conferência.'))
+    }
+  }
+
   async function acao(nome: 'pausar' | 'retomar' | 'concluir') {
     setOcupado(nome)
     setErro('')
@@ -83,10 +93,14 @@ function ConteudoExecutar() {
       )
       setItem(data.requisicao)
       if (nome === 'concluir') {
+        // Veio da convocação (Minha missão): volta para lá, onde a próxima tarefa aparece.
+        const veioDaMissao = new URLSearchParams(window.location.search).get('voltar') === 'missao'
         router.push(
-          data.requisicao.tipoOperacao === 'armazenagem'
-            ? '/guardar-mercadorias'
-            : `/requisicoes/${id}`
+          veioDaMissao
+            ? '/separacao/missao'
+            : data.requisicao.tipoOperacao === 'armazenagem'
+              ? '/guardar-mercadorias'
+              : `/requisicoes/${id}`
         )
       }
     } catch (e) {
@@ -135,16 +149,49 @@ function ConteudoExecutar() {
           </Link>
         </p>
       ) : (
-        <TelaExecucaoRequisicao
-          item={item}
-          usuarioId={perfil?.usuario.id ?? ''}
-          ocupado={ocupado}
-          erro={erro}
-          onConferir={conferir}
-          onPausar={() => void acao('pausar')}
-          onRetomar={() => void acao('retomar')}
-          onConcluir={() => void acao('concluir')}
-        />
+        <>
+          {item.devolucaoId && (
+            <section className="space-y-2 rounded-lg border-2 border-amber-500/60 bg-card p-4" aria-label="Conferência de qualidade da devolução">
+              <h2 className="font-semibold">Mercadoria de devolução nº {item.devolucaoNumero}</h2>
+              <p className="text-sm text-muted-foreground">
+                Antes de concluir, confira a condição da mercadoria e tire a foto. {item.bloqueadoParaNome ? `Quem deu a baixa (${item.bloqueadoParaNome}) não pode guardar.` : ''}
+              </p>
+              {item.destinoSugerido === 'avaria' ? (
+                <p role="status" className="rounded-md border border-amber-500/60 bg-amber-500/10 px-3 py-2 text-sm font-medium">
+                  Mercadoria com problema: o destino é a área de avaria ({item.destinoCodigo}). Ela não volta à venda.
+                </p>
+              ) : item.destinoSugerido === 'avaria_sem_area' ? (
+                <p role="alert" className="rounded-md border border-destructive/60 bg-destructive/10 px-3 py-2 text-sm font-medium">
+                  Mercadoria com problema, mas não há endereço do tipo Avaria cadastrado. Cadastre em{' '}
+                  <Link className="underline" href="/enderecos-wms">
+                    Endereços WMS
+                  </Link>{' '}
+                  e não guarde junto com a mercadoria de venda.
+                </p>
+              ) : null}
+              {item.qualidade ? (
+                <RegistroQualidade registro={item.qualidade} />
+              ) : (
+                <ConferenciaQualidadeForm
+                  idBase={`qualidade-req-${item.id}`}
+                  descricao={item.produtoNome ?? 'mercadoria'}
+                  desabilitado={item.status !== 'em_execucao' || item.responsavelId !== perfil?.usuario.id}
+                  aoRegistrar={registrarQualidade}
+                />
+              )}
+            </section>
+          )}
+          <TelaExecucaoRequisicao
+            item={item}
+            usuarioId={perfil?.usuario.id ?? ''}
+            ocupado={ocupado}
+            erro={erro}
+            onConferir={conferir}
+            onPausar={() => void acao('pausar')}
+            onRetomar={() => void acao('retomar')}
+            onConcluir={() => void acao('concluir')}
+          />
+        </>
       )}
     </div>
   )

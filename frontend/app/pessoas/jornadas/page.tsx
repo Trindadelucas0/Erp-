@@ -8,13 +8,13 @@ import { FormEvent, useMemo, useState } from 'react'
 import { Calculator, Trash2 } from 'lucide-react'
 import { ProtegerRota } from '@/components/compartilhado/proteger-rota'
 import { LinhaTabelaClicavel } from '@/components/compartilhado/linha-tabela-clicavel'
+import { BadgeStatus } from '@/components/ui/badge-status'
 import { BotaoPrimario } from '@/components/ui/botao-primario'
 import { Button } from '@/components/ui/button'
 import { CardPadrao } from '@/components/ui/card-padrao'
 import { InputPadrao } from '@/components/ui/input-padrao'
 import { Modal } from '@/components/ui/modal'
 import { classesCampo } from '@/components/ui/classes-campo'
-import { SelectPadrao } from '@/components/ui/select-padrao'
 import { clienteHttp } from '@/services/api'
 import { cn } from '@/lib/utils'
 import {
@@ -41,6 +41,7 @@ import {
   type Jornada,
   type PeriodoJornada,
 } from '@/lib/rh/jornadas'
+import type { Funcionario } from '@/lib/funcionarios'
 
 type FormJornada = Omit<Jornada, 'id'>
 const ID_FORM = 'form-jornada'
@@ -84,6 +85,7 @@ function CalculadoraHoras({ form }: { form: FormJornada }) {
 
 function ConteudoJornadas() {
   const jornadas = useColecao<Jornada>('/jornadas', 'jornadas')
+  const funcionarios = useColecao<Funcionario>('/funcionarios', 'funcionarios')
   const [modalAberto, setModalAberto] = useState(false)
   const [idEdicao, setIdEdicao] = useState<string | null>(null)
   const [form, setForm] = useState<FormJornada>(JORNADA_VAZIA)
@@ -93,6 +95,11 @@ function ConteudoJornadas() {
   const [mensagem, setMensagem] = useState('')
 
   const erros = useMemo(() => validarJornada(form), [form])
+  const usoPorJornada = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const f of funcionarios.itens) if (f.jornadaId) m.set(f.jornadaId, (m.get(f.jornadaId) ?? 0) + 1)
+    return m
+  }, [funcionarios.itens])
 
   function abrir(j?: Jornada) {
     setIdEdicao(j?.id ?? null)
@@ -157,6 +164,10 @@ function ConteudoJornadas() {
 
   async function excluir() {
     if (!idEdicao) return
+    if (usoPorJornada.get(idEdicao)) {
+      setErroSalvar('Há funcionários nesta jornada. Troque a jornada deles antes de excluir.')
+      return
+    }
     setSalvando(true)
     try {
       await clienteHttp.delete(`/jornadas/${idEdicao}`)
@@ -319,7 +330,11 @@ function ConteudoJornadas() {
                   {form.periodos.map((p, i) => (
                     <tr key={i} className="border-b border-border last:border-0">
                       <td className="px-2 py-1.5">
-                        <SelectPadrao id={`periodo-${i}-tipo`} rotulo={`Tipo do período ${i + 1}`} valor={p.tipo} aoMudar={(valor) => alterarPeriodo(i, 'tipo', valor)} opcoes={[{ value: 'trabalho', label: 'Trabalho' }, { value: 'intervalo', label: 'Intervalo' }]} />
+                        <label className="sr-only" htmlFor={`periodo-${i}-tipo`}>Tipo do período {i + 1}</label>
+                        <select id={`periodo-${i}-tipo`} name={`periodo-${i}-tipo`} value={p.tipo} onChange={(e) => alterarPeriodo(i, 'tipo', e.target.value)} className={cn(classesCampo, 'w-full')}>
+                          <option value="trabalho">Trabalho</option>
+                          <option value="intervalo">Intervalo</option>
+                        </select>
                       </td>
                       <td className="px-2 py-1.5">
                         <label className="sr-only" htmlFor={`periodo-${i}-nome`}>Nome do período {i + 1}</label>
@@ -386,7 +401,7 @@ function ConteudoJornadas() {
 
       <CardPadrao
         titulo="Jornadas"
-        descricao="Defina os dias e horários de trabalho da empresa. O vínculo com funcionários será integrado em outra etapa."
+        descricao="Escalas de trabalho usadas no cadastro de funcionários, no controle de ponto e no contracheque."
         acoes={
           <BotaoPrimario type="button" onClick={() => abrir()}>
             + Nova jornada
@@ -403,12 +418,13 @@ function ConteudoJornadas() {
                 <Th>Horários</Th>
                 <Th>Carga</Th>
                 <Th>Horas a mais</Th>
+                <Th>Funcionários</Th>
               </tr>
             </thead>
             <tbody>
-              {jornadas.carregando && <LinhasCarregando colunas={5} />}
+              {jornadas.carregando && <LinhasCarregando colunas={6} />}
               {!jornadas.carregando && ordenadas.length === 0 && (
-                <LinhaVazia colunas={5}>Nenhuma jornada cadastrada. Clique em “+ Nova jornada”.</LinhaVazia>
+                <LinhaVazia colunas={6}>Nenhuma jornada cadastrada. Clique em “+ Nova jornada”.</LinhaVazia>
               )}
               {!jornadas.carregando &&
                 ordenadas.map((j) => (
@@ -427,6 +443,11 @@ function ConteudoJornadas() {
                     </td>
                     <td className={cn('whitespace-nowrap px-2 py-2', !j.compensacao && 'text-amber-700 dark:text-amber-400')}>
                       {j.compensacao ? rotuloCompensacao(j.compensacao) : 'Não definido: abra e escolha'}
+                    </td>
+                    <td className="px-2 py-2">
+                      <BadgeStatus variante={usoPorJornada.get(j.id) ? 'ativo' : 'inativo'}>
+                        {usoPorJornada.get(j.id) ?? 0}
+                      </BadgeStatus>
                     </td>
                   </LinhaTabelaClicavel>
                 ))}

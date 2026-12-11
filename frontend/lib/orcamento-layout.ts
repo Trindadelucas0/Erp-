@@ -1,4 +1,5 @@
 import { mascaraCep, mascaraCnpj, mascaraCpf, mascaraTelefone } from '@/lib/documentos'
+import { precoNaCondicao } from '@/lib/financeiro/condicoes-pagamento'
 
 export const AVISO_SEM_GRAVACAO =
   'Gravação, impressão e envio ficam para a próxima etapa.'
@@ -18,11 +19,22 @@ export const OPCOES_STATUS_ORCAMENTO: readonly OpcaoFixa[] = [
   { value: 'em_aberto', label: 'Em aberto' },
   { value: 'expirado', label: 'Expirado' },
   { value: 'convertido', label: 'Convertido' },
+  { value: 'perdido', label: 'Perdido' },
 ]
 
-export const OPCOES_VENDEDOR_ORCAMENTO: readonly OpcaoFixa[] = [
-  { value: '199', label: '199 - Edson Feliciano' },
-]
+/** Pessoa que pode aparecer como vendedor (vem de GET /users: funcionários com acesso). */
+export type VendedorOpcao = { id: string; name: string; cargo?: string | null; active?: boolean }
+
+/** Vendedor e Administrador vendem. */
+export function ehCargoVendedor(cargo?: string | null): boolean {
+  return /vendedor|administrador/i.test(cargo ?? '')
+}
+
+/** Nome do vendedor pelo id (ou o próprio id, se não estiver na lista). */
+export function nomeDoVendedor(id: string | null | undefined, vendedores: VendedorOpcao[]): string {
+  if (!id) return '—'
+  return vendedores.find((v) => v.id === id)?.name ?? id
+}
 
 export const OPCOES_CONDICAO_PAGAMENTO: readonly OpcaoFixa[] = [
   { value: 'dinheiro', label: 'Dinheiro' },
@@ -52,6 +64,17 @@ export function entregaNoAto(prazoEntrega: string): boolean {
 
 export function entregaSemEndereco(prazoEntrega: string): boolean {
   return prazoEntrega === 'no_ato' || prazoEntrega === 'a_retirar'
+}
+
+/** Entregar e por encomenda exigem a observação interna (para a logística/compras). */
+export function exigeObservacaoInterna(prazoEntrega: unknown): boolean {
+  return prazoEntrega === 'entregar' || prazoEntrega === 'por_encomenda' || prazoEntrega === 'encomenda'
+}
+
+/** Mensagem de erro quando falta a observação interna obrigatória; null = ok. */
+export function faltaObservacaoInterna(prazoEntrega: unknown, observacao: unknown): string | null {
+  if (!exigeObservacaoInterna(prazoEntrega) || String(observacao ?? '').trim()) return null
+  return `Preencha a observação interna: ela é obrigatória para ${prazoEntrega === 'entregar' ? 'entregar' : 'por encomenda'}.`
 }
 
 export function entregaSemFrete(prazoEntrega: string): boolean {
@@ -106,13 +129,36 @@ export type OrcamentoLayout = {
   prazosBoleto?: number[]
   parcelasCredito?: number | null
   condicaoPagamento: string
+  /** Condição cadastrada em Configurações › Financeiro › Condições de Pagamento. */
+  condicaoPagamentoId?: string | null
+  condicaoPagamentoNome?: string | null
+  /** Formas aceitas pela condição (vazio = orçamento antigo, de uma forma só). */
+  formasPagamento?: string[]
+  /** Crédito: acréscimo % por quantidade de parcelas (posição 0 = 1x), copiado da condição. */
+  acrescimoParcelas?: number[]
+  /** Ajuste % da condição nas formas sem parcelas. */
+  ajusteGeralPercentual?: number
+  /** Parcelas no crédito previstas pelo vendedor (null = não definido). */
+  parcelasEscolhidas?: number | null
+  /** Acréscimo (+) ou desconto (−) da condição, em % sobre os produtos. */
+  ajusteCondicaoPercentual?: number
   prazoEntrega: string
+  /** Entrega agendada (tipo "Entregar"): data AAAA-MM-DD e período manha/tarde. */
+  dataEntrega?: string
+  periodoEntrega?: string
   frete: string
   mensagem: string
   descontoTotal: number
   valorFrete: number
   outrasDespesas: number
   converterEmPedido: boolean
+  /**
+   * Crédito do cliente (devolução) que o vendedor marcou para abater neste orçamento.
+   * No recebimento entra como forma de pagamento "Crédito do cliente".
+   */
+  creditoUsado?: number
+  /** Último cálculo de frete pela rota (veículo, distância, tempo e valor). */
+  calculoFrete?: import('./frete').CalculoFreteSalvo | null
   pedidoVenda: { id: string; numero: string } | null
   historico: Array<{
     id: string
@@ -129,6 +175,8 @@ export type ResumoOrcamento = {
   descontoTotal: number
   frete: number
   outrasDespesas: number
+  /** Acréscimo (+) ou desconto (−) da condição de pagamento, em R$. */
+  ajusteCondicao: number
   total: number
   totalSt: number
   qtdItens: number
@@ -165,14 +213,22 @@ export function valorLiquidoUnitario(item: ItemOrcamentoLayout): number {
   return liquido4 / 10000
 }
 
+/** Item com o preço unitário já com o acréscimo/desconto da condição de pagamento. */
+export function itemNaCondicao<T extends ItemOrcamentoLayout>(item: T, ajustePercentual: unknown): T {
+  return Number(ajustePercentual) ? { ...item, precoUnitario: precoNaCondicao(item.precoUnitario, ajustePercentual) } : item
+}
+
 export function totalLinha(item: ItemOrcamentoLayout): number {
   return centavosLinha(item) / 100
 }
 
 export function resumirOrcamento(
-  orcamento: Pick<OrcamentoLayout, 'itens' | 'descontoTotal' | 'valorFrete' | 'outrasDespesas'>
+  orcamento: Pick<OrcamentoLayout, 'itens' | 'descontoTotal' | 'valorFrete' | 'outrasDespesas' | 'ajusteCondicaoPercentual'>
 ): ResumoOrcamento {
-  const preenchidos = orcamento.itens.filter(linhaPreenchida)
+  const pct = Number(orcamento.ajusteCondicaoPercentual) || 0
+  // Acréscimo/desconto da condição embutido no preço unitário de cada item.
+  const preenchidos = orcamento.itens.filter(linhaPreenchida).map((item) => itemNaCondicao(item, pct))
+  const liquidoSemCondicao = orcamento.itens.reduce((soma, item) => soma + centavosLinha(item), 0)
   const subtotalCentavos = preenchidos.reduce(
     (soma, item) => soma + Math.round(item.precoUnitario * item.quantidade * 100),
     0
@@ -186,12 +242,15 @@ export function resumirOrcamento(
   const freteCentavos = Math.round(orcamento.valorFrete * 100)
   const outrasCentavos = Math.round(orcamento.outrasDespesas * 100)
   const qtdTotal = preenchidos.reduce((soma, item) => soma + item.quantidade, 0)
+  // Quanto a condição mudou nos produtos (já está dentro dos preços e do total).
+  const ajusteCentavos = liquidoCentavos - liquidoSemCondicao
 
   return {
     subtotal: subtotalCentavos / 100,
     descontoTotal: descontoCentavos / 100,
     frete: freteCentavos / 100,
     outrasDespesas: outrasCentavos / 100,
+    ajusteCondicao: ajusteCentavos / 100,
     total: (liquidoCentavos + freteCentavos + outrasCentavos + totalStCentavos) / 100,
     totalSt: totalStCentavos / 100,
     qtdItens: preenchidos.length,
@@ -199,25 +258,33 @@ export function resumirOrcamento(
   }
 }
 
-export function opcoesVendedorOrcamento(usuario?: {
-  id: string
-  name: string
-} | null, valorAtual?: string): OpcaoFixa[] {
-  const opcoes: OpcaoFixa[] = [...OPCOES_VENDEDOR_ORCAMENTO]
+/**
+ * Opções do campo Vendedor: pessoas ativas com cargo de Vendedor/Administrador, o usuário
+ * logado e o vendedor já gravado no orçamento (sempre com o nome, nunca o id).
+ */
+export function opcoesVendedorOrcamento(
+  usuario?: { id: string; name: string } | null,
+  valorAtual?: string,
+  vendedores: VendedorOpcao[] = []
+): OpcaoFixa[] {
+  const opcoes: OpcaoFixa[] = vendedores
+    .filter((v) => v.active !== false && ehCargoVendedor(v.cargo))
+    .map((v) => ({ value: v.id, label: v.name }))
   if (usuario?.id && !opcoes.some((opcao) => opcao.value === usuario.id)) {
     opcoes.push({ value: usuario.id, label: usuario.name })
   }
   if (valorAtual && !opcoes.some((opcao) => opcao.value === valorAtual)) {
-    opcoes.push({ value: valorAtual, label: valorAtual })
+    opcoes.push({ value: valorAtual, label: nomeDoVendedor(valorAtual, vendedores) })
   }
-  return opcoes
+  return opcoes.sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'))
 }
 
 export function vendedorIdNovoOrcamento(usuario?: {
   id: string
   cargo?: string | null
 } | null): string {
-  if (usuario?.id && /vendedor/i.test(usuario.cargo ?? '')) return usuario.id
+  // Vendedor e Administrador vendem: o orçamento já nasce no nome deles.
+  if (usuario?.id && ehCargoVendedor(usuario.cargo)) return usuario.id
   return ''
 }
 
@@ -234,13 +301,87 @@ export function avisoQuantidadeForaDoMultiplo(
   return null
 }
 
+// ─── Item repetido ───────────────────────────────────────────────────────────
+// O mesmo produto não pode aparecer em duas linhas do orçamento: para vender mais, aumenta a
+// quantidade da linha que já existe.
+
+type ItemComProduto = { produtoId?: string | null; descricao?: string; codigo?: string }
+
+/** Número da linha (1, 2, …) em que o produto já está no orçamento, ou 0. */
+export function linhaDoProduto(itens: readonly ItemComProduto[], produtoId: string | null | undefined): number {
+  if (!produtoId) return 0
+  return itens.findIndex((i) => i.produtoId === produtoId) + 1
+}
+
+/** Texto do aviso quando tentam adicionar um produto que já está no orçamento. */
+export function avisoProdutoRepetido(item: ItemComProduto, linha: number): string {
+  return `${item.descricao || item.codigo || 'Este produto'} já está no orçamento (linha ${linha}). Para vender mais, aumente a quantidade nessa linha.`
+}
+
+/** Produtos que aparecem em mais de uma linha (para impedir salvar), com as linhas de cada um. */
+export function produtosRepetidos(itens: readonly ItemComProduto[]): { nome: string; linhas: number[] }[] {
+  const porProduto = new Map<string, { nome: string; linhas: number[] }>()
+  itens.forEach((i, indice) => {
+    if (!i.produtoId) return
+    const atual = porProduto.get(i.produtoId) ?? { nome: i.descricao || i.codigo || 'Produto', linhas: [] }
+    atual.linhas.push(indice + 1)
+    porProduto.set(i.produtoId, atual)
+  })
+  return [...porProduto.values()].filter((p) => p.linhas.length > 1)
+}
+
+/** Mensagem de erro para salvar um orçamento com produto repetido ('' = sem repetição). */
+export function erroProdutosRepetidos(itens: readonly ItemComProduto[]): string {
+  const repetidos = produtosRepetidos(itens)
+  if (!repetidos.length) return ''
+  const lista = repetidos.map((p) => `${p.nome} (linhas ${p.linhas.join(' e ')})`).join('; ')
+  return `Produto repetido no orçamento: ${lista}. Deixe uma linha só para cada produto (some as quantidades e apague a repetida).`
+}
+
+/**
+ * Itens da importação com IA: o produto que já está no orçamento fica de fora; o que vem
+ * repetido na própria importação vira uma linha só, somando as quantidades.
+ */
+export function separarImportados<T extends { produtoId: string; quantidade: number }>(
+  importados: readonly T[],
+  jaNoOrcamento: readonly ItemComProduto[]
+): { novos: T[]; jaExistentes: T[] } {
+  const novos: T[] = []
+  const jaExistentes: T[] = []
+  for (const item of importados) {
+    if (linhaDoProduto(jaNoOrcamento, item.produtoId)) {
+      jaExistentes.push(item)
+      continue
+    }
+    const mesmo = novos.find((n) => n.produtoId === item.produtoId)
+    if (mesmo) mesmo.quantidade += item.quantidade
+    else novos.push({ ...item })
+  }
+  return { novos, jaExistentes }
+}
+
 export type SituacaoEstoque = 'ok' | 'baixo' | 'sem' | 'desconhecido'
 
+/**
+ * Ponto colorido da coluna Estoque:
+ * vermelho ('sem') = a quantidade passa do estoque;
+ * laranja ('baixo') = cobre a quantidade, mas sobram menos de 2 unidades depois do pedido;
+ * verde ('ok') = estoque ok.
+ */
 export function situacaoEstoque(estoque: number | null, quantidade: number): SituacaoEstoque {
   if (estoque == null) return 'desconhecido'
-  if (estoque <= 0) return 'sem'
-  if (estoque < quantidade) return 'baixo'
+  if (quantidade > estoque || estoque <= 0) return 'sem'
+  if (estoque - quantidade < 2) return 'baixo'
   return 'ok'
+}
+
+export function rotuloSituacaoEstoque(situacao: SituacaoEstoque, estoque: number | null, quantidade = 0): string {
+  if (situacao === 'desconhecido') return 'Estoque não informado'
+  const qtd = `${(estoque ?? 0).toLocaleString('pt-BR')} em estoque`
+  if (situacao === 'sem') return `Passa do estoque (${qtd})`
+  const sobra = Math.round(((estoque ?? 0) - quantidade) * 1000) / 1000
+  if (situacao === 'baixo') return `Sobram ${sobra.toLocaleString('pt-BR')} depois do pedido (${qtd})`
+  return `Estoque ok (${qtd})`
 }
 
 export function rotuloStatusOrcamento(status: string): string {
@@ -424,8 +565,10 @@ export const CLIENTE_ORCAMENTO_VAZIO: DadosClienteOrcamento = {
   contato: '',
 }
 
-export function modoClienteDoOrcamento(clienteCodigo: string): ModoClienteOrcamento {
-  return clienteCodigo.trim() ? 'buscar' : 'digitar'
+/** Padrão é buscar no cadastro; só abre em digitação quando o cliente foi digitado (nome sem código). */
+export function modoClienteDoOrcamento(clienteCodigo: string, clienteNome = ''): ModoClienteOrcamento {
+  if (clienteCodigo.trim()) return 'buscar'
+  return clienteNome.trim() ? 'digitar' : 'buscar'
 }
 
 export function aplicarClienteNoOrcamento(cliente: ClienteCadastroOrcamento): DadosClienteOrcamento {

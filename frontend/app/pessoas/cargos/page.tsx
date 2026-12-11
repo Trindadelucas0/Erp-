@@ -1,183 +1,503 @@
 'use client'
 
-import { useMemo, useState, type FormEvent } from 'react'
-import Link from 'next/link'
+/**
+ * Pessoas › Cargos — cargos da empresa: acesso ao sistema (o antigo "papel"),
+ * métricas de desempenho (alimentam a tela Desempenho) e regra de salário.
+ */
+import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { ProtegerRota } from '@/components/compartilhado/proteger-rota'
 import { LinhaTabelaClicavel } from '@/components/compartilhado/linha-tabela-clicavel'
+import { BadgeStatus } from '@/components/ui/badge-status'
 import { BotaoPrimario } from '@/components/ui/botao-primario'
 import { Button } from '@/components/ui/button'
 import { CardPadrao } from '@/components/ui/card-padrao'
 import { InputPadrao } from '@/components/ui/input-padrao'
 import { Modal } from '@/components/ui/modal'
-import { SelectPadrao } from '@/components/ui/select-padrao'
-import { TituloPagina } from '@/components/ui/titulo-pagina'
-import { Aviso, LinhaVazia, LinhasCarregando, Th, mensagemDeErroApi, useColecao } from '@/components/pessoas/comum'
-import { usePermissao } from '@/hooks/use-permissao'
+import { classesCampo } from '@/components/ui/classes-campo'
 import { clienteHttp } from '@/services/api'
+import { cn } from '@/lib/utils'
+import { AreaTexto, Aviso, LinhaVazia, LinhasCarregando, Th, mensagemDeErroApi, useColecao } from '@/components/pessoas/comum'
+import { FONTES_METRICA, validarCargo, type Cargo, type FonteMetrica, type MetricaCargo } from '@/lib/rh/desempenho'
+import type { Funcionario } from '@/lib/funcionarios'
+import { regraDoCargo, type RegraSalario } from '@/lib/rh/folha'
+import { ACESSO_CARGO_VAZIO, type AcessoCargo } from '@/lib/acessos'
+import { SeletorAcessos } from '@/components/pessoas/seletor-acessos'
+import { normalizarBloqueios } from '@/lib/liberacoes'
+import { Abas } from '@/components/ui/abas'
+import { lerLimiteDesconto, limiteDoCargo, textoDoLimite } from '@/lib/descontos'
+import { rotuloAtividade, type FuncaoLogisticaCadastro } from '@/lib/funcoes-logistica'
 
-type Fonte = 'manual' | 'assiduidade' | 'pontualidade' | 'horas_trabalhadas'
-type Metrica = { id: string; nome: string; fonte: Fonte; unidade: string; meta: number; maiorMelhor: boolean }
-type Cargo = {
-  id: string
-  nome: string
-  descricao: string
-  cbo: string
-  funcoes: string[]
-  metricas: Metrica[]
-  descontoMaximo: number | null
-  insalubridade: 'nao' | 'minimo' | 'medio' | 'maximo'
-  periculosidade: boolean
-  ativo: boolean
+type FormCargo = Omit<Cargo, 'id' | 'acesso' | 'fixo'> & { acesso: AcessoCargo }
+type AbaCargo = 'dados' | 'acesso'
+const ID_FORM = 'form-cargo'
+const CARGO_VAZIO: FormCargo = { nome: '', descricao: '', metricas: [], acesso: { ...ACESSO_CARGO_VAZIO }, funcoes: [], cbo: '' }
+
+function resumoAcesso(a: AcessoCargo | undefined): string {
+  if (!a) return 'Sem acesso'
+  if (a.administrador) return 'Administrador (tudo)'
+  if (!a.paginas.length && !a.permissoes.length) return 'Sem acesso'
+  const restricoes = normalizarBloqueios({ paginas: a.paginas, permissoes: a.permissoes, bloqueios: a.bloqueios ?? [] }).length
+  return `${a.paginas.length} tela(s)${restricoes ? ` · ${restricoes} restrição(ões)` : ''}`
 }
-type FormCargo = Omit<Cargo, 'id'>
 
-const VAZIO: FormCargo = {
-  nome: '', descricao: '', cbo: '', funcoes: [], metricas: [], descontoMaximo: null,
-  insalubridade: 'nao', periculosidade: false, ativo: true,
+function novaMetrica(fonte: FonteMetrica = 'manual'): MetricaCargo {
+  const f = FONTES_METRICA.find((x) => x.valor === fonte)!
+  return {
+    id: `m-${Math.random().toString(36).slice(2, 10)}`,
+    nome: fonte === 'manual' ? '' : f.rotulo.replace(' (ponto)', ''),
+    fonte,
+    unidade: f.unidade,
+    meta: fonte === 'assiduidade' || fonte === 'pontualidade' ? 95 : 0,
+    maiorMelhor: true,
+  }
 }
-const FONTES: { value: Fonte; label: string; unidade: string }[] = [
-  { value: 'manual', label: 'Lançamento manual', unidade: '' },
-  { value: 'assiduidade', label: 'Assiduidade (ponto)', unidade: '%' },
-  { value: 'pontualidade', label: 'Pontualidade (ponto)', unidade: '%' },
-  { value: 'horas_trabalhadas', label: 'Horas trabalhadas (ponto)', unidade: 'h' },
-]
 
-function Conteudo() {
+function ConteudoCargos() {
   const cargos = useColecao<Cargo>('/cargos', 'cargos')
-  const podeCriar = usePermissao('pessoas:create')
-  const podeEditar = usePermissao('pessoas:edit')
-  const podeExcluir = usePermissao('pessoas:delete')
-  const [aberto, setAberto] = useState(false)
-  const [id, setId] = useState<string | null>(null)
-  const [form, setForm] = useState<FormCargo>(VAZIO)
-  const [erro, setErro] = useState('')
-  const [mensagem, setMensagem] = useState('')
+  const funcionarios = useColecao<Funcionario>('/funcionarios', 'funcionarios')
+  const regras = useColecao<RegraSalario>('/regras-salario', 'regras')
+  const [modalAberto, setModalAberto] = useState(false)
+  const [idEdicao, setIdEdicao] = useState<string | null>(null)
+  const [fixo, setFixo] = useState<Cargo['fixo']>(undefined)
+  const [form, setForm] = useState<FormCargo>(CARGO_VAZIO)
+  const [descontoTexto, setDescontoTexto] = useState('')
+  const [aba, setAba] = useState<AbaCargo>('dados')
+  const [tentou, setTentou] = useState(false)
   const [salvando, setSalvando] = useState(false)
-  const ordenados = useMemo(() => [...cargos.itens].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')), [cargos.itens])
-  const podeSalvar = id ? podeEditar : podeCriar
+  const [erroSalvar, setErroSalvar] = useState('')
+  const [mensagem, setMensagem] = useState('')
 
-  function abrir(cargo?: Cargo) {
-    setId(cargo?.id ?? null)
-    setForm(cargo ? {
-      nome: cargo.nome, descricao: cargo.descricao, cbo: cargo.cbo,
-      funcoes: [...cargo.funcoes], metricas: cargo.metricas.map((m) => ({ ...m })),
-      descontoMaximo: cargo.descontoMaximo, insalubridade: cargo.insalubridade,
-      periculosidade: cargo.periculosidade, ativo: cargo.ativo,
-    } : { ...VAZIO, funcoes: [], metricas: [] })
-    setErro('')
-    setAberto(true)
+  const [funcoesLogistica, setFuncoesLogistica] = useState<FuncaoLogisticaCadastro[]>([])
+  const [situacaoFuncoes, setSituacaoFuncoes] = useState<'carregando' | 'pronto' | 'erro'>('carregando')
+  useEffect(() => {
+    let vivo = true
+    clienteHttp
+      .get<{ funcoes: FuncaoLogisticaCadastro[] }>('/funcoes-logistica')
+      .then(({ data }) => {
+        if (!vivo) return
+        setFuncoesLogistica(data.funcoes ?? [])
+        setSituacaoFuncoes('pronto')
+      })
+      .catch(() => {
+        // Sem a lista, o cargo mantém as funções que já tinha.
+        if (vivo) setSituacaoFuncoes('erro')
+      })
+    return () => {
+      vivo = false
+    }
+  }, [])
+
+  const erros = useMemo(() => validarCargo(form), [form])
+  const qtdFuncionarios = (id: string) => funcionarios.itens.filter((f) => f.cargoId === id && !f.dataDesligamento).length
+
+  function abrir(c?: Cargo) {
+    setIdEdicao(c?.id ?? null)
+    setFixo(c?.fixo)
+    setForm(
+      c
+        ? {
+            nome: c.nome,
+            descricao: c.descricao ?? '',
+            metricas: (c.metricas ?? []).map((m) => ({ ...m })),
+            acesso: { ...ACESSO_CARGO_VAZIO, ...(c.acesso ?? {}) },
+            funcoes: [...(c.funcoes ?? [])],
+            cbo: c.cbo ?? '',
+          }
+        : { ...CARGO_VAZIO, acesso: { ...ACESSO_CARGO_VAZIO }, metricas: [novaMetrica('assiduidade')] }
+    )
+    setDescontoTexto(c?.descontoMaximo != null ? String(c.descontoMaximo).replace('.', ',') : '')
+    setAba('dados')
+    setTentou(false)
+    setErroSalvar('')
+    setModalAberto(true)
   }
 
-  function alterarMetrica(index: number, dados: Partial<Metrica>) {
-    setForm((atual) => ({ ...atual, metricas: atual.metricas.map((m, i) => i === index ? { ...m, ...dados } : m) }))
+  function alterarMetrica(i: number, mudanca: Partial<MetricaCargo>) {
+    setForm((f) => ({ ...f, metricas: f.metricas.map((m, idx) => (idx === i ? { ...m, ...mudanca } : m)) }))
   }
 
-  async function salvar(evento: FormEvent) {
-    evento.preventDefault()
-    setErro('')
+  async function salvar(e: FormEvent) {
+    e.preventDefault()
+    setTentou(true)
+    if (Object.keys(erros).length) {
+      setErroSalvar('Corrija os itens destacados antes de salvar.')
+      return
+    }
+    const limite = lerLimiteDesconto(descontoTexto)
+    if (limite.erro && !form.acesso.administrador) {
+      setAba('acesso')
+      setErroSalvar(`Desconto máximo: ${limite.erro}`)
+      return
+    }
     setSalvando(true)
+    setErroSalvar('')
     try {
-      const corpo = { ...form, nome: form.nome.trim(), descricao: form.descricao.trim(), cbo: form.cbo.trim() }
-      if (id) await clienteHttp.put(`/cargos/${id}`, corpo)
+      const acesso = {
+        ...form.acesso,
+        bloqueios: normalizarBloqueios({ paginas: form.acesso.paginas, permissoes: form.acesso.permissoes, bloqueios: form.acesso.bloqueios ?? [] }),
+      }
+      const corpo = { ...form, acesso, nome: form.nome.trim(), descontoMaximo: form.acesso.administrador ? null : limite.valor }
+      if (idEdicao) await clienteHttp.put(`/cargos/${idEdicao}`, corpo)
       else await clienteHttp.post('/cargos', corpo)
-      setAberto(false)
-      setMensagem(`Cargo ${corpo.nome} ${id ? 'atualizado' : 'cadastrado'}.`)
+      setModalAberto(false)
+      setMensagem(`Cargo ${corpo.nome} ${idEdicao ? 'atualizado' : 'cadastrado'}.`)
       await cargos.recarregar()
-    } catch (falha) {
-      setErro(mensagemDeErroApi(falha, 'Não foi possível salvar o cargo.'))
-    } finally { setSalvando(false) }
+    } catch (err) {
+      setErroSalvar(mensagemDeErroApi(err, 'Não foi possível salvar o cargo.'))
+    } finally {
+      setSalvando(false)
+    }
   }
 
   async function excluir() {
-    if (!id || !podeExcluir) return
-    setErro('')
+    if (!idEdicao) return
+    if (funcionarios.itens.some((f) => f.cargoId === idEdicao)) {
+      setErroSalvar('Há funcionários neste cargo. Troque o cargo deles antes de excluir.')
+      return
+    }
     setSalvando(true)
     try {
-      await clienteHttp.delete(`/cargos/${id}`)
-      setAberto(false)
+      await clienteHttp.delete(`/cargos/${idEdicao}`)
+      setModalAberto(false)
       setMensagem(`Cargo ${form.nome} excluído.`)
       await cargos.recarregar()
-    } catch (falha) {
-      setErro(mensagemDeErroApi(falha, 'Não foi possível excluir o cargo.'))
-    } finally { setSalvando(false) }
+    } catch (err) {
+      setErroSalvar(mensagemDeErroApi(err, 'Não foi possível excluir.'))
+    } finally {
+      setSalvando(false)
+    }
   }
+
+  const ordenados = [...cargos.itens].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
 
   return (
     <div className="space-y-4">
-      <TituloPagina caminho="Pessoas > Cargos">Cargos</TituloPagina>
       {mensagem && <Aviso tipo="sucesso">{mensagem}</Aviso>}
-      {cargos.erro && <Aviso tipo="erro">{cargos.erro}</Aviso>}
-      <CardPadrao titulo="Cargos da empresa" descricao="Defina as funções logísticas e as metas usadas depois no desempenho de funcionários."
-        acoes={podeCriar ? <BotaoPrimario type="button" onClick={() => abrir()}>+ Novo cargo</BotaoPrimario> : undefined}>
+
+      <Modal
+        aberto={modalAberto}
+        aoFechar={() => !salvando && setModalAberto(false)}
+        titulo={idEdicao ? `Editar cargo — ${form.nome}` : 'Novo cargo'}
+        descricao="As métricas definem como o desempenho de quem ocupa o cargo é medido."
+        largura="4xl"
+        rodape={
+          <>
+            {idEdicao && !fixo && (
+              <Button type="button" variant="outline" className="mr-auto text-destructive" onClick={excluir} disabled={salvando}>
+                Excluir cargo
+              </Button>
+            )}
+            {idEdicao && fixo && (
+              <p className="mr-auto text-sm text-muted-foreground">Cargo fixo do sistema: não pode ser excluído.</p>
+            )}
+            <Button type="button" variant="outline" onClick={() => setModalAberto(false)} disabled={salvando}>
+              Cancelar
+            </Button>
+            <BotaoPrimario type="submit" form={ID_FORM} disabled={salvando}>
+              {salvando ? 'Salvando...' : idEdicao ? 'Salvar alterações' : 'Cadastrar cargo'}
+            </BotaoPrimario>
+          </>
+        }
+      >
+        <form id={ID_FORM} onSubmit={salvar} noValidate className="space-y-5">
+          {erroSalvar && <Aviso tipo="erro">{erroSalvar}</Aviso>}
+          <Abas
+            abaAtiva={aba}
+            aoMudar={(id) => setAba(id as AbaCargo)}
+            abas={[
+              { id: 'dados', rotulo: 'Dados e desempenho' },
+              { id: 'acesso', rotulo: `Acesso ao sistema (${resumoAcesso(form.acesso)})` },
+            ]}
+          />
+          {aba === 'acesso' && (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Quem ocupa este cargo entra no sistema com estas telas e permissões. Exceções de uma pessoa
+                se marcam no cadastro dela, em Funcionários › Acesso ao sistema.
+              </p>
+              <label htmlFor="cargo-administrador" className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-3 text-sm">
+                <input
+                  id="cargo-administrador"
+                  name="administrador"
+                  type="checkbox"
+                  className="mt-0.5 size-4"
+                  checked={form.acesso.administrador}
+                  disabled={fixo === 'administrador'}
+                  onChange={(e) => setForm((f) => ({ ...f, acesso: { ...f.acesso, administrador: e.target.checked } }))}
+                />
+                <span>
+                  <strong>Administrador</strong> — acesso total a todas as telas e permissões, inclusive cadastrar
+                  funcionários, cargos e acessos.
+                  {fixo === 'administrador' && ' Sempre marcado neste cargo.'}
+                </span>
+              </label>
+              <div className="max-w-md space-y-1">
+                <InputPadrao
+                  rotulo="Desconto máximo nas vendas (%)"
+                  name="desconto-maximo"
+                  inputMode="decimal"
+                  placeholder={form.acesso.administrador ? 'Sem limite (Administrador)' : 'Em branco = não permite desconto'}
+                  value={form.acesso.administrador ? '' : descontoTexto}
+                  disabled={form.acesso.administrador}
+                  onChange={(e) => setDescontoTexto(e.target.value)}
+                  mensagemDeErro={tentou && !form.acesso.administrador ? lerLimiteDesconto(descontoTexto).erro || undefined : undefined}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {form.acesso.administrador
+                    ? 'O Administrador não tem limite de desconto.'
+                    : 'Em branco, quem ocupa o cargo não pode dar desconto. Acima do percentual informado, o orçamento só fecha com a liberação (CPF e senha) de alguém com limite maior.'}
+                </p>
+              </div>
+              <fieldset className="space-y-2 rounded-md border border-border p-3">
+                <legend className="px-1 text-sm font-medium">Funções na logística</legend>
+                <p className="text-xs text-muted-foreground">
+                  O sistema manda o trabalho sozinho para quem tem a função, está no turno (ponto batido) e está livre, na ordem de
+                  prioridade da função. As funções e a ordem são cadastradas em Configurações › Logística › Distribuição do trabalho.
+                  Para separar, o cargo também precisa da tela “Separação de pedidos”; para contar entradas, da tela “Contagens de entrada”.
+                </p>
+                {situacaoFuncoes === 'carregando' ? (
+                  <p className="text-sm text-muted-foreground" role="status">
+                    Carregando as funções da logística…
+                  </p>
+                ) : null}
+                {situacaoFuncoes === 'erro' ? (
+                  <p className="text-sm text-destructive" role="alert">
+                    Não foi possível carregar as funções da logística. As funções que o cargo já tem continuam valendo; recarregue a página para alterar.
+                  </p>
+                ) : null}
+                {funcoesLogistica.map((funcao) => (
+                  <label key={funcao.id} htmlFor={`cargo-funcao-${funcao.id}`} className="flex cursor-pointer items-start gap-2 text-sm">
+                    <input
+                      id={`cargo-funcao-${funcao.id}`}
+                      name={`funcao-${funcao.id}`}
+                      type="checkbox"
+                      className="mt-0.5 size-4"
+                      checked={(form.funcoes ?? []).includes(funcao.id)}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          funcoes: e.target.checked
+                            ? [...new Set([...(f.funcoes ?? []), funcao.id])]
+                            : (f.funcoes ?? []).filter((x) => x !== funcao.id),
+                        }))
+                      }
+                    />
+                    <span>
+                      {funcao.nome}
+                      {funcao.ativo ? '' : ' (inativa: não convoca ninguém)'}
+                      <span className="block text-xs text-muted-foreground">
+                        Prioridade: {funcao.atividades.map((a, i) => `${i + 1}ª ${rotuloAtividade(a)}`).join(' · ')}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+              {form.acesso.administrador ? (
+                <Aviso>Com “Administrador” marcado, não é preciso escolher telas: o cargo acessa tudo.</Aviso>
+              ) : (
+                <SeletorAcessos
+                  nome="cargo"
+                  acesso={{ paginas: form.acesso.paginas, permissoes: form.acesso.permissoes, bloqueios: form.acesso.bloqueios ?? [] }}
+                  aoMudar={(novo) => setForm((f) => ({ ...f, acesso: { ...f.acesso, ...novo } }))}
+                />
+              )}
+            </div>
+          )}
+          {aba === 'dados' && (
+          <>
+          <div className="max-w-md space-y-1">
+            <InputPadrao
+              rotulo="Nome do cargo"
+              name="nome"
+              obrigatorio
+              placeholder="Ex.: Vendedor"
+              value={form.nome}
+              disabled={!!fixo}
+              onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))}
+              mensagemDeErro={tentou ? erros.nome : undefined}
+            />
+            {fixo && <p className="text-xs text-muted-foreground">Cargo fixo do sistema: o nome não muda.</p>}
+          </div>
+          <AreaTexto
+            rotulo="Descrição das atividades"
+            name="descricao"
+            valor={form.descricao}
+            aoMudar={(v) => setForm((f) => ({ ...f, descricao: v }))}
+            placeholder="O que a pessoa faz neste cargo"
+          />
+
+          <fieldset className="space-y-3 rounded-md border border-border p-3">
+            <legend className="px-1 text-sm font-medium">Dados trabalhistas</legend>
+            <div className="sm:w-60">
+              <InputPadrao
+                rotulo="CBO"
+                name="cbo"
+                inputMode="numeric"
+                placeholder="Ex.: 5211-10"
+                value={form.cbo ?? ''}
+                onChange={(e) => setForm((f) => ({ ...f, cbo: e.target.value }))}
+                mensagemDeErro={tentou ? erros.cbo : undefined}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              O CBO (Classificação Brasileira de Ocupações) é obrigatório no eSocial. Salário e adicionais (insalubridade, periculosidade e outros) ficam na
+              regra de salário do cargo, em Pessoas › Salários.
+            </p>
+          </fieldset>
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">Métricas de desempenho</legend>
+            <p className="text-xs text-muted-foreground">
+              Métricas do ponto são calculadas sozinhas. As de lançamento manual (ex.: valor vendido) são preenchidas na tela Desempenho.
+            </p>
+            {form.metricas.length > 0 && (
+              <div className="overflow-x-auto rounded-md border border-border">
+                <table className="w-full min-w-[760px] text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/50">
+                      <Th>Métrica</Th>
+                      <Th>Origem do resultado</Th>
+                      <Th>Unidade</Th>
+                      <Th>Meta mensal</Th>
+                      <Th>Melhor quando</Th>
+                      <Th className="sr-only">Ações</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {form.metricas.map((m, i) => (
+                      <tr key={m.id} className="border-b border-border last:border-0">
+                        <td className="px-2 py-1.5">
+                          <label className="sr-only" htmlFor={`metrica-${i}-nome`}>Nome da métrica {i + 1}</label>
+                          <input id={`metrica-${i}-nome`} name={`metrica-${i}-nome`} value={m.nome} placeholder="Ex.: Valor vendido" onChange={(e) => alterarMetrica(i, { nome: e.target.value })} className={classesCampo} />
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <label className="sr-only" htmlFor={`metrica-${i}-fonte`}>Origem da métrica {i + 1}</label>
+                          <select
+                            id={`metrica-${i}-fonte`}
+                            name={`metrica-${i}-fonte`}
+                            value={m.fonte}
+                            onChange={(e) => {
+                              const fonte = e.target.value as FonteMetrica
+                              const info = FONTES_METRICA.find((f) => f.valor === fonte)!
+                              alterarMetrica(i, { fonte, unidade: info.unidade || m.unidade })
+                            }}
+                            className={classesCampo}
+                          >
+                            {FONTES_METRICA.map((f) => (
+                              <option key={f.valor} value={f.valor}>{f.rotulo}</option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <label className="sr-only" htmlFor={`metrica-${i}-unidade`}>Unidade da métrica {i + 1}</label>
+                          <input id={`metrica-${i}-unidade`} name={`metrica-${i}-unidade`} value={m.unidade} placeholder="R$, un, %" disabled={m.fonte !== 'manual'} onChange={(e) => alterarMetrica(i, { unidade: e.target.value })} className={cn(classesCampo, 'w-24')} />
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <label className="sr-only" htmlFor={`metrica-${i}-meta`}>Meta da métrica {i + 1}</label>
+                          <input id={`metrica-${i}-meta`} name={`metrica-${i}-meta`} type="number" min={0} step="any" value={m.meta || ''} onChange={(e) => alterarMetrica(i, { meta: Number(e.target.value) })} className={cn(classesCampo, 'w-32')} />
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <label className="sr-only" htmlFor={`metrica-${i}-direcao`}>Direção da métrica {i + 1}</label>
+                          <select id={`metrica-${i}-direcao`} name={`metrica-${i}-direcao`} value={m.maiorMelhor ? 'maior' : 'menor'} onChange={(e) => alterarMetrica(i, { maiorMelhor: e.target.value === 'maior' })} className={cn(classesCampo, 'w-36')}>
+                            <option value="maior">Maior que a meta</option>
+                            <option value="menor">Menor que a meta</option>
+                          </select>
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <Button type="button" variant="ghost" size="sm" aria-label={`Remover métrica ${i + 1}`} onClick={() => setForm((f) => ({ ...f, metricas: f.metricas.filter((_, idx) => idx !== i) }))}>
+                            Remover
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setForm((f) => ({ ...f, metricas: [...f.metricas, novaMetrica('manual')] }))}>
+                + Métrica manual (ex.: vendas)
+              </Button>
+              {(['assiduidade', 'pontualidade', 'horas_trabalhadas'] as const)
+                .filter((fonte) => !form.metricas.some((m) => m.fonte === fonte))
+                .map((fonte) => (
+                  <Button key={fonte} type="button" variant="outline" size="sm" onClick={() => setForm((f) => ({ ...f, metricas: [...f.metricas, novaMetrica(fonte)] }))}>
+                    + {FONTES_METRICA.find((f) => f.valor === fonte)!.rotulo}
+                  </Button>
+                ))}
+            </div>
+            {tentou && erros.metricas && <p className="text-sm text-destructive">{erros.metricas}</p>}
+          </fieldset>
+          </>
+          )}
+        </form>
+      </Modal>
+
+      <CardPadrao
+        titulo="Cargos"
+        descricao="Cada cargo define o que a pessoa acessa no sistema, a regra de salário e as metas de desempenho."
+        acoes={
+          <BotaoPrimario type="button" onClick={() => abrir()}>
+            + Novo cargo
+          </BotaoPrimario>
+        }
+      >
+        {cargos.erro && <Aviso tipo="erro" className="mb-3">{cargos.erro}</Aviso>}
         <div className="overflow-x-auto rounded-md border border-border">
-          <table className="w-full min-w-[680px] text-sm">
-            <thead><tr className="border-b border-border bg-muted/50"><Th>Cargo</Th><Th>CBO</Th><Th>Funções</Th><Th>Métricas</Th><Th>Situação</Th></tr></thead>
+          <table className="w-full min-w-[760px] text-sm">
+            <thead>
+              <tr className="border-b border-border bg-muted/50">
+                <Th>Cargo</Th>
+                <Th>Métricas de desempenho</Th>
+                <Th>Regra de salário</Th>
+                <Th>Acesso ao sistema</Th>
+                <Th>Desconto máximo</Th>
+                <Th>Funcionários</Th>
+              </tr>
+            </thead>
             <tbody>
-              {cargos.carregando && <LinhasCarregando colunas={5} />}
-              {!cargos.carregando && !ordenados.length && <LinhaVazia colunas={5}>Nenhum cargo cadastrado.</LinhaVazia>}
-              {!cargos.carregando && ordenados.map((cargo) => (
-                <LinhaTabelaClicavel key={cargo.id} aoClicar={() => abrir(cargo)} ariaLabel={`Abrir cargo ${cargo.nome}`}>
-                  <td className="px-2 py-2 font-medium">{cargo.nome}</td>
-                  <td className="px-2 py-2">{cargo.cbo || '—'}</td>
-                  <td className="px-2 py-2">{cargo.funcoes.join(', ') || '—'}</td>
-                  <td className="px-2 py-2">{cargo.metricas.length}</td>
-                  <td className="px-2 py-2">{cargo.ativo ? 'Ativo' : 'Inativo'}</td>
-                </LinhaTabelaClicavel>
-              ))}
+              {cargos.carregando && <LinhasCarregando colunas={6} />}
+              {!cargos.carregando && ordenados.length === 0 && (
+                <LinhaVazia colunas={6}>Nenhum cargo cadastrado. Clique em “+ Novo cargo”.</LinhaVazia>
+              )}
+              {!cargos.carregando &&
+                ordenados.map((c) => {
+                  const regra = regraDoCargo(regras.itens, c.id)
+                  return (
+                    <LinhaTabelaClicavel key={c.id} aoClicar={() => abrir(c)} ariaLabel={`Abrir cargo ${c.nome}`}>
+                      <td className="px-2 py-2 font-medium">
+                        {c.nome}
+                        {c.fixo && <span className="ml-2 text-xs font-normal text-muted-foreground">(fixo)</span>}
+                      </td>
+                      <td className="px-2 py-2 text-muted-foreground">
+                        {(c.metricas ?? []).length
+                          ? c.metricas.map((m) => `${m.nome} (meta ${m.meta.toLocaleString('pt-BR')}${m.unidade ? ` ${m.unidade}` : ''})`).join(' · ')
+                          : '—'}
+                      </td>
+                      <td className="px-2 py-2 text-muted-foreground">{regra?.nome ?? 'Sem regra'}</td>
+                      <td className="px-2 py-2">
+                        {c.acesso?.administrador ? <BadgeStatus variante="info">Administrador</BadgeStatus> : <span className="text-muted-foreground">{resumoAcesso(c.acesso)}</span>}
+                      </td>
+                      <td className="px-2 py-2 text-muted-foreground">
+                        {c.acesso?.administrador ? 'Sem limite' : textoDoLimite(limiteDoCargo(c.descontoMaximo)).replace(/^./, (l) => l.toUpperCase())}
+                      </td>
+                      <td className="px-2 py-2">
+                        <BadgeStatus variante={qtdFuncionarios(c.id) ? 'ativo' : 'inativo'}>{qtdFuncionarios(c.id)}</BadgeStatus>
+                      </td>
+                    </LinhaTabelaClicavel>
+                  )
+                })}
             </tbody>
           </table>
         </div>
       </CardPadrao>
-      <Modal aberto={aberto} aoFechar={() => !salvando && setAberto(false)} titulo={id ? `Editar cargo — ${form.nome}` : 'Novo cargo'} largura="4xl"
-        rodape={<>
-          {id && podeExcluir && <Button type="button" variant="outline" className="mr-auto text-destructive" onClick={() => void excluir()} disabled={salvando}>Excluir cargo</Button>}
-          <Button type="button" variant="outline" onClick={() => setAberto(false)} disabled={salvando}>Fechar</Button>
-          {podeSalvar && <BotaoPrimario type="submit" form="form-cargo" disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar cargo'}</BotaoPrimario>}
-        </>}>
-        <form id="form-cargo" onSubmit={(evento) => void salvar(evento)} className="space-y-5">
-          {erro && <Aviso tipo="erro">{erro}</Aviso>}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <InputPadrao rotulo="Nome" name="cargo-nome" value={form.nome} onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))} disabled={!podeSalvar} required />
-            <InputPadrao rotulo="CBO" name="cargo-cbo" value={form.cbo} onChange={(e) => setForm((f) => ({ ...f, cbo: e.target.value }))} disabled={!podeSalvar} placeholder="Ex.: 5211-10" />
-          </div>
-          <div>
-            <label htmlFor="cargo-descricao" className="text-sm font-medium">Descrição</label>
-            <textarea id="cargo-descricao" value={form.descricao} onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value }))} disabled={!podeSalvar} className="mt-1 min-h-20 w-full rounded-md border border-border bg-background p-2" />
-          </div>
-          <fieldset className="space-y-2"><legend className="text-sm font-semibold">Funções de logística</legend>
-            {[{ valor: 'separacao', rotulo: 'Separação de pedidos' }, { valor: 'entrega', rotulo: 'Entrega' }].map((item) => (
-              <label key={item.valor} className="mr-5 inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={form.funcoes.includes(item.valor)} disabled={!podeSalvar}
-                onChange={(e) => setForm((f) => ({ ...f, funcoes: e.target.checked ? [...f.funcoes, item.valor] : f.funcoes.filter((v) => v !== item.valor) }))} />{item.rotulo}</label>
-            ))}
-          </fieldset>
-          <section className="space-y-3"><div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Métricas de desempenho</h3>
-            {podeSalvar && <Button type="button" variant="outline" onClick={() => setForm((f) => ({ ...f, metricas: [...f.metricas, { id: crypto.randomUUID(), nome: '', fonte: 'manual', unidade: '', meta: 1, maiorMelhor: true }] }))}>+ Métrica</Button>}
-          </div>
-            {form.metricas.map((m, i) => <div key={m.id} className="grid gap-2 rounded-md border border-border p-3 sm:grid-cols-2">
-              <InputPadrao rotulo="Nome da métrica" name={`metrica-${i}-nome`} value={m.nome} onChange={(e) => alterarMetrica(i, { nome: e.target.value })} disabled={!podeSalvar} />
-              <SelectPadrao rotulo="Fonte" valor={m.fonte} aoMudar={(v) => { const fonte = FONTES.find((f) => f.value === v)!; alterarMetrica(i, { fonte: fonte.value, unidade: fonte.unidade }) }} opcoes={FONTES} disabled={!podeSalvar} />
-              <InputPadrao rotulo="Meta" name={`metrica-${i}-meta`} type="number" step="0.01" min="0.01" value={m.meta} onChange={(e) => alterarMetrica(i, { meta: Number(e.target.value) })} disabled={!podeSalvar} />
-              <InputPadrao rotulo="Unidade" name={`metrica-${i}-unidade`} value={m.unidade} onChange={(e) => alterarMetrica(i, { unidade: e.target.value })} disabled={!podeSalvar} />
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={m.maiorMelhor} disabled={!podeSalvar} onChange={(e) => alterarMetrica(i, { maiorMelhor: e.target.checked })} />Quanto maior, melhor</label>
-              {podeSalvar && <Button type="button" variant="outline" onClick={() => setForm((f) => ({ ...f, metricas: f.metricas.filter((_, index) => index !== i) }))}>Remover métrica</Button>}
-            </div>)}
-          </section>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <InputPadrao rotulo="Desconto máximo (%)" name="cargo-desconto" type="number" min="0" max="100" step="0.01" value={form.descontoMaximo ?? ''} onChange={(e) => setForm((f) => ({ ...f, descontoMaximo: e.target.value === '' ? null : Number(e.target.value) }))} disabled={!podeSalvar} />
-            <SelectPadrao rotulo="Insalubridade" valor={form.insalubridade} aoMudar={(v) => setForm((f) => ({ ...f, insalubridade: v as FormCargo['insalubridade'] }))} disabled={!podeSalvar}
-              opcoes={[{ value: 'nao', label: 'Não' }, { value: 'minimo', label: 'Mínimo' }, { value: 'medio', label: 'Médio' }, { value: 'maximo', label: 'Máximo' }]} />
-          </div>
-          <div className="flex flex-wrap gap-5">
-            <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={form.periculosidade} disabled={!podeSalvar} onChange={(e) => setForm((f) => ({ ...f, periculosidade: e.target.checked }))} />Periculosidade</label>
-            <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={form.ativo} disabled={!podeSalvar} onChange={(e) => setForm((f) => ({ ...f, ativo: e.target.checked }))} />Ativo</label>
-          </div>
-          <p className="rounded-md bg-muted p-3 text-sm">O acesso ao ERP continua em <Link href="/configuracoes?aba=geral&secao=papeis" className="underline">Configurações → Geral → Papéis</Link>. Cadastrar cargo aqui não concede acesso ao sistema.</p>
-        </form>
-      </Modal>
     </div>
   )
 }
 
 export default function PaginaCargos() {
-  return <ProtegerRota chaveDaPagina="cargos"><Conteudo /></ProtegerRota>
+  return (
+    <ProtegerRota chaveDaPagina="cargos">
+      <ConteudoCargos />
+    </ProtegerRota>
+  )
 }

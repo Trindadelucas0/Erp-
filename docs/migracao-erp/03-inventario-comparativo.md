@@ -1,6 +1,6 @@
 # Inventário comparativo atual de rotas
 
-Referência: `cliente/design` (`519979d`). A comparação exclui `/`, que redireciona. A origem tem 89 rotas e a main2 tem as 89 rotas da origem e mais uma rota própria, totalizando 90. O destino mantém `/relatorios-financeiros`. A presença de uma rota é conferida separadamente da paridade funcional.
+Referência atual da cópia visual: `cliente/design` (`4cc8780`). A origem tem 92 arquivos `page.tsx`, incluindo `/`; a main2 passa a ter os mesmos 92. A rota exclusiva `/relatorios-financeiros` foi removida por decisão do usuário em 11/12/2026. A presença de uma rota é conferida separadamente da paridade funcional; os contratos de API da interface copiada ainda estão em adaptação.
 
 | Grupo | Rotas ausentes no destino | Estado |
 |---|---|---|
@@ -9,7 +9,7 @@ Referência: `cliente/design` (`519979d`). A comparação exclui `/`, que redire
 | Fiscal | — | Existem emissão limitada à homologação, nota avulsa, entrada por XML e registro de apuração por competência. Homologação real, apuração automática, cancelamento fiscal, cenários tributários adicionais e emissão na saída seguem pendentes. |
 | Relatórios | — | ROTAS INTEGRADAS: pedidos, devoluções, contas e missões no PostgreSQL. Percentual fixo e faixas progressivas disponíveis. Indicadores adicionais e condições de comissão por produto pendentes. |
 
-Rotas compartilhadas com mudanças relevantes na origem incluem `/clientes`, `/configuracoes`, `/funcionarios`, `/notas-fiscais/emissao`, `/notas-fiscais/manual`, `/orcamentos`, `/pedidos-venda/[id]`, `/pessoas/cargos`, `/pessoas/desempenho`, `/produtos`, `/receber-pagamento`, `/separacao` e `/totem-retirada`, além das 17 telas já registradas no inventário anterior. A origem não possui `/relatorios-financeiros`; a rota permanece preservada na `main2` até substituição funcional explícita.
+Rotas compartilhadas com mudanças relevantes na origem incluem `/clientes`, `/configuracoes`, `/funcionarios`, `/notas-fiscais/emissao`, `/notas-fiscais/manual`, `/orcamentos`, `/pedidos-venda/[id]`, `/pessoas/cargos`, `/pessoas/desempenho`, `/produtos`, `/receber-pagamento`, `/separacao` e `/totem-retirada`, além das 17 telas já registradas no inventário anterior. A interface destas telas foi copiada; a adaptação funcional permanece em andamento.
 
 ## Telas novas em relação à branch main
 

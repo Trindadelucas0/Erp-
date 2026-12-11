@@ -40,8 +40,6 @@ import {
   varianteBadgeTipo,
 } from '@/lib/tipo-documento-entrada'
 import { extrairSerieNumeroChave } from '@/lib/chave-acesso-nfe'
-import { ModalLiberarParaContagem } from '@/components/entrada-notas/modal-liberar-para-contagem'
-import { formatarNumeroRequisicao } from '@/lib/requisicoes-wms'
 import { useSessaoDoUsuario } from '@/components/compartilhado/sessao-do-usuario'
 import {
   filtrarAbasPagina,
@@ -193,7 +191,7 @@ const PAINEIS: Array<{ id: PainelEntrada; rotulo: string }> = [
   { id: 'cancelada', rotulo: 'Canceladas' },
 ]
 
-const STORAGE_FILTROS = 'entrada-notas:filtros'
+const STORAGE_FILTROS = 'entrada-notas:filtros:v2'
 
 function isoDataLocal(d: Date): string {
   const y = d.getFullYear()
@@ -219,8 +217,8 @@ function lerFiltrosSalvos(): FiltrosEntradaSalvos | null {
     const parsed = JSON.parse(raw) as Partial<FiltrosEntradaSalvos>
     const painelValidos = PAINEIS.map((p) => p.id)
     return {
-      dataDe: typeof parsed.dataDe === 'string' ? parsed.dataDe : primeiroDiaMesAtual(),
-      dataAte: typeof parsed.dataAte === 'string' ? parsed.dataAte : hojeIso(),
+      dataDe: typeof parsed.dataDe === 'string' ? parsed.dataDe : '',
+      dataAte: typeof parsed.dataAte === 'string' ? parsed.dataAte : '',
       painel: painelValidos.includes(parsed.painel as PainelEntrada)
         ? (parsed.painel as PainelEntrada)
         : 'analise',
@@ -329,8 +327,9 @@ function ConteudoEntradaNotas() {
   const [importando, setImportando] = useState(false)
   const [progressoImport, setProgressoImport] = useState('')
   const [arquivosSelecionados, setArquivosSelecionados] = useState<File[]>([])
-  const [dataDe, setDataDe] = useState(primeiroDiaMesAtual)
-  const [dataAte, setDataAte] = useState(hojeIso)
+  // Sem data: a lista abre mostrando todos os períodos.
+  const [dataDe, setDataDe] = useState('')
+  const [dataAte, setDataAte] = useState('')
   const [ctesForaDoFiltroData, setCtesForaDoFiltroData] = useState(0)
   const [busca, setBusca] = useState('')
   const [buscaDebounced, setBuscaDebounced] = useState('')
@@ -339,7 +338,6 @@ function ConteudoEntradaNotas() {
   const [xmlModal, setXmlModal] = useState<XmlVisualizacao | null>(null)
   const [xmlCarregandoId, setXmlCarregandoId] = useState<string | null>(null)
   const [liberandoId, setLiberandoId] = useState<string | null>(null)
-  const [modalLiberarId, setModalLiberarId] = useState<string | null>(null)
   const [baixandoId, setBaixandoId] = useState<string | null>(null)
   const [senhaBaixar, setSenhaBaixar] = useState('')
   const [modalBaixarId, setModalBaixarId] = useState<string | null>(null)
@@ -539,7 +537,7 @@ function ConteudoEntradaNotas() {
           if (data.job.status === 'ok') {
             const msg =
               data.job.mensagem ??
-              'Sincronização concluída. Use Ver todas (sem data) se o filtro esconder notas.'
+              'Sincronização concluída. Use Ver todos os períodos se o filtro esconder notas.'
             setMensagem(msg)
             if (opcoes?.limparFiltroData && (dataDe || dataAte)) {
               setDataDe('')
@@ -883,13 +881,20 @@ function ConteudoEntradaNotas() {
     }
   }
 
-  async function liberarParaContagem(id: string, responsavelId: string) {
+  async function liberarParaContagem(id: string) {
     setLiberandoId(id)
     setErro('')
     try {
-      await clienteHttp.post(`/entrada-notas/${id}/liberar-para-contagem`, { responsavelId })
-      setMensagem('Nota liberada para contagem — a logística já pode conferir em Contagens de entrada.')
-      setModalLiberarId(null)
+      const { data } = await clienteHttp.post<{ nota?: { contagemResponsavelNome?: string | null } }>(
+        `/entrada-notas/${id}/liberar-para-contagem`,
+        {}
+      )
+      const convocado = data?.nota?.contagemResponsavelNome
+      setMensagem(
+        convocado
+          ? `Nota liberada para contagem — o sistema convocou ${convocado}.`
+          : 'Nota liberada para contagem — ninguém disponível no coletor agora. Ela fica na fila e o sistema convoca assim que alguém ficar disponível.'
+      )
       await carregar({ silencioso: true })
     } catch (err) {
       setErro(extrairMensagemApi(err, 'Não foi possível liberar a nota para contagem.'))
@@ -919,7 +924,7 @@ function ConteudoEntradaNotas() {
     setErro('')
     try {
       await clienteHttp.post(`/entrada-notas/${id}/voltar-para-contagem`)
-      setMensagem('Baixa cancelada — a logística pode contar de novo.')
+      setMensagem('Nota devolvida para a contagem — a logística pode contar de novo.')
       await carregar({ silencioso: true })
     } catch (err) {
       setErro(extrairMensagemApi(err, 'Não foi possível voltar para contagem.'))
@@ -1050,9 +1055,8 @@ function ConteudoEntradaNotas() {
         caminho="Fiscal > Entrada de Notas"
         subtitulo={
           <>
-            O sistema sincroniza sozinho a cada ~2 min (<strong>NFe 55</strong>, <strong>NFS-e</strong> e{' '}
-            <strong>CTe</strong> em que a empresa é tomadora do frete). Use <strong>BUSCAR</strong> para forçar
-            agora (lotes de até 10). Filtros e pesquisa leem só o banco local.
+            Importe o <strong>arquivo XML</strong> da nota de compra (NFe 55) no fim desta tela. A busca
+            automática na SEFAZ (botão BUSCAR) não está disponível nesta versão.
           </>
         }
       >
@@ -1079,7 +1083,7 @@ function ConteudoEntradaNotas() {
           {(mensagem.includes('DistDFe') || mensagem.includes('0 NFe')) && (
             <p className="text-xs text-muted-foreground">
               Meta: NFe + NFS-e + CTe. Se só NFS-e veio, ligue Recebimento de NFes/CTe na Focus e use{' '}
-              <strong>Ver todas (sem data)</strong>.
+              <strong>Ver todos os períodos</strong>.
             </p>
           )}
         </div>
@@ -1099,11 +1103,11 @@ function ConteudoEntradaNotas() {
         titulo={tituloPainel(painel)}
         descricao={
           painelAnalise
-            ? 'Sync automático ~2 min; BUSCAR força agora (Focus + completar + lista)'
+            ? 'Notas importadas: cadastre o fornecedor, ligue os itens aos produtos e libere para contagem.'
             : painel === 'aguardando_chegada'
               ? 'Nota lançada — aguardando chegada física da mercadoria. Libere para a logística iniciar a contagem.'
               : painel === 'consolidada'
-                ? 'Notas com entrada consolidada. NFe com estoque lançado (físico + fiscal). Badge Estoque bloqueado = divergência ainda retida; Desbloqueado = já liberou o disponível (§7.17). NFS-e/CTe documentais não movimentam estoque.'
+                ? 'Notas que já entraram no estoque, com pedido de compra baixado, contas a pagar e ordens de guarda geradas.'
                 : painel === 'contagem'
                   ? 'Liberadas para contagem — logística confere em Contagens; consolidar só após contagem OK (NFe produto)'
                   : 'Lista do banco local — use Filtrar para atualizar'
@@ -1177,20 +1181,18 @@ function ConteudoEntradaNotas() {
           <Button type="button" variant="outline" size="sm" onClick={() => carregar()} disabled={carregando}>
             Filtrar
           </Button>
-          {filtrosDataAtivos && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setDataDe(primeiroDiaMesAtual())
-                setDataAte(hojeIso())
-              }}
-            >
-              Mês atual
-            </Button>
-          )}
-          {(dataDe || dataAte) && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setDataDe(primeiroDiaMesAtual())
+              setDataAte(hojeIso())
+            }}
+          >
+            Só o mês atual
+          </Button>
+          {filtrosDataAtivos ? (
             <Button
               type="button"
               variant="ghost"
@@ -1200,8 +1202,12 @@ function ConteudoEntradaNotas() {
                 setDataAte('')
               }}
             >
-              Ver todas (sem data)
+              Ver todos os períodos
             </Button>
+          ) : (
+            <span className="pb-2 text-sm text-muted-foreground" role="status">
+              Mostrando todos os períodos.
+            </span>
           )}
         </div>
 
@@ -1224,7 +1230,7 @@ function ConteudoEntradaNotas() {
                 setDataAte('')
               }}
             >
-              Ver todas (sem data)
+              Ver todos os períodos
             </Button>
           </div>
         )}
@@ -1305,9 +1311,11 @@ function ConteudoEntradaNotas() {
               ) : notas.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">
-                    {painelAnalise
-                      ? 'Nenhuma nota neste painel (filtro de datas/busca ativo). Use BUSCAR, Ver todas (sem data) ou importe XML.'
-                      : 'Nenhuma nota neste painel.'}
+                    {filtrosDataAtivos || busca.trim()
+                      ? 'Nenhuma nota neste painel com o filtro de datas ou a busca atual. Use Ver todos os períodos ou limpe a busca.'
+                      : painelAnalise
+                        ? 'Nenhuma nota neste painel. Importe o XML da nota no fim desta tela.'
+                        : 'Nenhuma nota neste painel.'}
                   </td>
                 </tr>
               ) : (
@@ -1392,12 +1400,9 @@ function ConteudoEntradaNotas() {
                           <BadgeStatus variante="reprovado">Conferir</BadgeStatus>
                         ) : null}
                         {n.contagemResponsavelNome ? (
-                          <BadgeStatus variante="info">
-                            {n.contagemResponsavelNome}
-                            {n.requisicaoContagemNumero != null
-                              ? ` · ${formatarNumeroRequisicao(n.requisicaoContagemNumero)}`
-                              : ''}
-                          </BadgeStatus>
+                          <BadgeStatus variante="info">{n.contagemResponsavelNome}</BadgeStatus>
+                        ) : n.statusEntrada === 'entrada_contagem' ? (
+                          <BadgeStatus variante="pendente">Na fila da convocação</BadgeStatus>
                         ) : null}
                         {painel === 'consolidada' &&
                         n.divergenciaDesfecho === 'bloqueio' &&
@@ -1423,7 +1428,7 @@ function ConteudoEntradaNotas() {
                                 ? 'Confirme as divergências de preço/nome no detalhe da nota'
                                 : undefined
                             }
-                            onClick={() => setModalLiberarId(n.id)}
+                            onClick={() => void liberarParaContagem(n.id)}
                           >
                             {liberandoId === n.id ? (
                               <>
@@ -1451,10 +1456,15 @@ function ConteudoEntradaNotas() {
                                 setSenhaBaixar('')
                                 return
                               }
-                              void baixarContagemLista(n.id)
+                              // Contagem diferente da nota: a decisão (contato ou devolução) é no detalhe.
+                              router.push(`/entrada-notas/${n.id}?aba=lancamento`)
                             }}
                           >
-                            {baixandoId === n.id ? 'Baixando…' : 'Baixar contagem'}
+                            {baixandoId === n.id
+                              ? 'Baixando…'
+                              : n.statusEntrada === 'entrada_contagem_ok'
+                                ? 'Baixar contagem'
+                                : 'Decidir a diferença'}
                           </Button>
                         )}
                         {painel === 'contagem' &&
@@ -1719,7 +1729,7 @@ function ConteudoEntradaNotas() {
       {painelAnalise && (
       <CardPadrao
         titulo="Importar XML"
-        descricao="XML de NFe 55 (produto), NFS-e nacional (serviço) ou CTe (transporte). Um arquivo por vez."
+        descricao="XML da nota de compra de mercadoria (NFe 55). NFS-e e CT-e não estão disponíveis nesta versão."
         compacto
       >
         <div className="space-y-3">
@@ -1786,14 +1796,6 @@ function ConteudoEntradaNotas() {
         </div>
       </CardPadrao>
       )}
-      <ModalLiberarParaContagem
-        aberto={modalLiberarId != null}
-        ocupado={liberandoId != null}
-        aoFechar={() => setModalLiberarId(null)}
-        aoConfirmar={(responsavelId) => {
-          if (modalLiberarId) void liberarParaContagem(modalLiberarId, responsavelId)
-        }}
-      />
     </div>
   )
 }

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { InputPadrao } from '@/components/ui/input-padrao'
 import { BadgeStatusRequisicao } from '@/components/requisicoes-wms/badges-requisicao'
 import {
+  etapaDaBipagem,
   formatarNumeroRequisicao,
   podeConcluirExecucao,
   type RequisicaoWms,
@@ -85,7 +86,9 @@ export function TelaSeparacaoPedido({
   const percentual = pedida > 0 ? Math.min(100, Math.round((separada / pedida) * 100)) : 0
   const podeBipar = ehResponsavel && emExecucao && !completo && ocupado === null
   const passo = indicePasso(item.status)
+  const etapaBip = etapaDaBipagem(item)
   const produtoIncorreto = erro.startsWith('PRODUTO INCORRETO')
+  const enderecoIncorreto = erro.startsWith('ENDEREÇO INCORRETO')
   const mostraItem =
     filtro === 'todos' || (filtro === 'separados' ? completo : !completo)
   const podeCancelar =
@@ -147,8 +150,22 @@ export function TelaSeparacaoPedido({
             <dt className="text-muted-foreground">Observação</dt>
             <dd>{item.observacao?.trim() || '—'}</dd>
           </div>
+          <div>
+            <dt className="text-muted-foreground">Responsável</dt>
+            <dd>{item.responsavelNome?.trim() || 'Aguardando alguém livre'}</dd>
+          </div>
         </dl>
       </section>
+
+      {item.missaoNumero ? (
+        <p className="rounded-lg border-2 border-primary bg-primary/10 px-3 py-2 text-sm print:hidden" role="status">
+          Esta ordem faz parte da <strong>missão nº {item.missaoNumero}</strong> (o pedido inteiro). A separação é feita pela tela{' '}
+          <Link href="/separacao/missao" className="font-medium text-primary underline">
+            Minha missão
+          </Link>
+          , no coletor; aqui é só consulta.
+        </p>
+      ) : null}
 
       <ol className="grid gap-2 sm:grid-cols-3 print:hidden">
         {PASSOS.map((rotulo, indice) => {
@@ -219,12 +236,32 @@ export function TelaSeparacaoPedido({
             </div>
           </div>
 
+          <ol className="grid gap-2 text-sm sm:grid-cols-2 print:hidden" aria-label="Passos da bipagem">
+            <li
+              className={cn(
+                'rounded-md border-2 px-3 py-2',
+                !item.origemCodigo ? 'border-border text-muted-foreground' : etapaBip === 'endereco' ? 'border-primary bg-primary/10 font-medium' : 'border-emerald-600'
+              )}
+            >
+              1. Endereço {item.origemCodigo || '(produto sem endereço)'}:{' '}
+              {!item.origemCodigo ? 'não exigido' : item.conferidoOrigemEm ? 'conferido ✓' : 'bipe a etiqueta'}
+            </li>
+            <li className={cn('rounded-md border-2 px-3 py-2', etapaBip === 'produto' && !completo ? 'border-primary bg-primary/10 font-medium' : completo ? 'border-emerald-600' : 'border-border')}>
+              2. Produto: {formatarQtd(separada)} de {formatarQtd(pedida)} {unidade} bipado(s){completo ? ' ✓' : ''}
+            </li>
+          </ol>
+
           <form className="space-y-3 print:hidden" onSubmit={(e) => void enviar(e)}>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
               <div className="min-w-0 flex-1">
                 <InputPadrao
                   ref={campoBip}
-                  rotulo="Bipe o código de barras do produto"
+                  rotulo={
+                    etapaBip === 'endereco'
+                      ? `Bipe a etiqueta do endereço ${item.origemCodigo}`
+                      : 'Bipe o código de barras do produto'
+                  }
+                  name="codigo-bipado"
                   value={codigo}
                   onChange={(e) => setCodigo(e.target.value)}
                   autoComplete="off"
@@ -243,20 +280,22 @@ export function TelaSeparacaoPedido({
               </Button>
             </div>
             <p className="text-sm text-muted-foreground">
-              Após a leitura, a quantidade separada sobe 1 {unidade}.
+              {etapaBip === 'endereco'
+                ? 'Primeiro confirme que está no endereço certo; depois bipe cada unidade do produto.'
+                : `Cada leitura soma 1 ${unidade} à quantidade separada.`}
             </p>
           </form>
 
           {confirmado ? (
-            <p className="rounded-lg border-2 border-primary bg-primary/10 px-3 py-2 text-sm font-medium">
-              Produto confirmado
+            <p className="rounded-lg border-2 border-primary bg-primary/10 px-3 py-2 text-sm font-medium" role="status">
+              {separada === 0 && item.conferidoOrigemEm ? 'Endereço confirmado. Agora bipe o produto.' : 'Produto confirmado'}
             </p>
           ) : null}
 
-          {produtoIncorreto ? (
+          {produtoIncorreto || enderecoIncorreto ? (
             <div className="rounded-lg border-2 border-destructive bg-destructive/10 px-3 py-3" role="alert">
-              <p className="text-base font-bold">PRODUTO INCORRETO</p>
-              <p className="text-sm">Este produto não pertence à requisição.</p>
+              <p className="text-base font-bold">{produtoIncorreto ? 'PRODUTO INCORRETO' : 'ENDEREÇO INCORRETO'}</p>
+              <p className="text-sm">{erro.replace(/^(PRODUTO|ENDEREÇO) INCORRETO:\s*/, '')}</p>
             </div>
           ) : erro ? (
             <p className="text-sm text-destructive" role="alert">

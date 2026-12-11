@@ -29,12 +29,32 @@ import {
 
 export type ApartamentoWms = {
   id: string
-  andarId: string
+  nivelId: string
   codigo: string
   codigoCompleto: string
-  tipoEndereco: string
   status: string
   ativo: boolean
+  tipoEndereco?: string | null
+  zona?: string | null
+  capacidadePesoKg?: number | null
+}
+
+const ROTULO_TIPO_ENDERECO: Record<string, string> = {
+  recebimento: 'Recebimento',
+  expedicao: 'Expedição',
+  avaria: 'Avaria',
+  quarentena: 'Quarentena',
+}
+
+/** Texto do tipo, zona e limite de peso do apartamento (vazio se é armazenagem sem atributos). */
+function atributosDoApartamento(ap: ApartamentoWms): string {
+  return [
+    ROTULO_TIPO_ENDERECO[ap.tipoEndereco ?? ''] ?? '',
+    ap.zona ? `Zona ${ap.zona}` : '',
+    ap.capacidadePesoKg ? `até ${ap.capacidadePesoKg.toLocaleString('pt-BR')} kg` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 export type PosicaoMoverWms = 'antes' | 'depois' | 'dentro'
@@ -45,7 +65,7 @@ type Linha =
 
 type Props = {
   arvore: ItemEstruturaWms[]
-  apartamentosPorAndar: Record<string, ApartamentoWms[]>
+  apartamentosPorNivel: Record<string, ApartamentoWms[]>
   busca: string
   filtroStatus: 'todos' | 'ativo' | 'bloqueado' | 'inativo'
   podeEditar: boolean
@@ -152,7 +172,6 @@ function LinhaNo({
       <td className="px-2 py-2 text-muted-foreground">
         {rotuloNivelEstruturaWms(no.nivel)}
       </td>
-      <td className="px-2 py-2 text-muted-foreground">—</td>
       <td className="px-2 py-2">
         <BadgeStatus variante={varianteStatus(status, no.ativo)}>{rotuloStatus(status, no.ativo)}</BadgeStatus>
       </td>
@@ -173,7 +192,7 @@ function LinhaNo({
             itens={[
               { rotulo: 'Editar', icone: Pencil, onClick: aoEditar, oculto: !podeEditar },
               {
-                rotulo: 'Gerar em massa',
+                rotulo: 'Cadastrar vários aqui',
                 icone: Copy,
                 onClick: () => aoGerarEmMassa?.(),
                 oculto: !podeCriar || !aoGerarEmMassa,
@@ -245,8 +264,10 @@ function LinhaAp({
           </span>
         </div>
       </td>
-      <td className="px-2 py-2 text-muted-foreground">Apartamento</td>
-      <td className="px-2 py-2 font-mono text-xs">{ap.tipoEndereco}</td>
+      <td className="px-2 py-2 text-muted-foreground">
+        Apartamento
+        {atributosDoApartamento(ap) ? <span className="block text-xs font-medium text-foreground">{atributosDoApartamento(ap)}</span> : null}
+      </td>
       <td className="px-2 py-2">
         <BadgeStatus variante={varianteStatus(ap.status, ap.ativo)}>
           {rotuloStatus(ap.status, ap.ativo)}
@@ -297,14 +318,14 @@ export function ArvoreEnderecosWms(props: Props) {
       if (matchStatus && matchBusca) {
         saida.push({ tipo: 'no', no, profundidade: no.profundidade, temFilhos: no.temFilhos })
       }
-      if (no.nivel === 'andar' && props.expandidos.has(no.id)) {
-        const aps = props.apartamentosPorAndar[no.id] ?? []
+      if (no.nivel === 'nivel' && props.expandidos.has(no.id)) {
+        const aps = props.apartamentosPorNivel[no.id] ?? []
         for (const ap of aps) {
           const st = ap.status ?? (ap.ativo ? 'ativo' : 'inativo')
           const okSt = props.filtroStatus === 'todos' || props.filtroStatus === st
           const okQ =
             !props.busca.trim() ||
-            textosContemTodosTermos([ap.codigo, ap.codigoCompleto, ap.tipoEndereco], props.busca)
+            textosContemTodosTermos([ap.codigo, ap.codigoCompleto], props.busca)
           if (okSt && okQ) {
             saida.push({ tipo: 'ap', ap, profundidade: no.profundidade + 1 })
           }
@@ -320,7 +341,7 @@ export function ArvoreEnderecosWms(props: Props) {
       })
     }
     return saida
-  }, [props.arvore, props.expandidos, props.apartamentosPorAndar, props.busca, props.filtroStatus, ordenacao])
+  }, [props.arvore, props.expandidos, props.apartamentosPorNivel, props.busca, props.filtroStatus, ordenacao])
 
   const arrastar = Boolean(props.podeEditar && (props.aoMoverNo || props.aoMoverAp) && !props.busca.trim())
 
@@ -369,7 +390,6 @@ export function ArvoreEnderecosWms(props: Props) {
                 onOrdenar={alternarOrdenacao}
               />
               <th className="px-2 py-2 font-medium">Nível</th>
-              <th className="px-2 py-2 font-medium">Tipo</th>
               <CabecalhoColunaOrdenavel
                 coluna="situacao"
                 rotulo="Situação"
@@ -382,8 +402,8 @@ export function ArvoreEnderecosWms(props: Props) {
           <tbody>
             {linhas.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
-                  Nenhum endereço. Use Cadastrar endereços (local até o apartamento) ou Novo local.
+                <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                  Nenhum endereço. Use Cadastrar endereços (departamento até o apartamento) ou Novo departamento.
                 </td>
               </tr>
             ) : (

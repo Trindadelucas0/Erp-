@@ -758,7 +758,7 @@ function ConteudoSessaoContagem() {
       <ModalConfirmacao
         aberto={confirmacaoFinalizarOk}
         titulo="Finalizar contagem?"
-        mensagem="A logística será travada e o administrativo poderá baixar a contagem. Confirma o encerramento?"
+        mensagem="A contagem será encerrada. Se bater com a nota, a mercadoria entra no estoque na hora; se não bater, Compras decide a diferença. Confirma o encerramento?"
         textoConfirmar="Finalizar"
         textoCancelar="Continuar contagem"
         aoConfirmar={() => void finalizar(false)}
@@ -770,8 +770,8 @@ function ConteudoSessaoContagem() {
         titulo="Há divergência na contagem"
         mensagem={
           divergentes.length > 0
-            ? `Itens divergentes (sem revelar quantidade):\n${divergentes.map((n) => `• ${n}`).join('\n')}\n\nReconte para corrigir ou finalize com divergência para deixar pendente no administrativo.`
-            : 'Há itens divergentes da nota. Reconte para corrigir ou finalize com divergência para deixar pendente no administrativo.'
+            ? `Itens divergentes (sem revelar quantidade):\n${divergentes.map((n) => `• ${n}`).join('\n')}\n\nReconte para corrigir ou finalize com divergência para Compras decidir a diferença.`
+            : 'Há itens divergentes da nota. Reconte para corrigir ou finalize com divergência para Compras decidir a diferença.'
         }
         textoConfirmar="Finalizar com divergência"
         textoCancelar="Recontar"

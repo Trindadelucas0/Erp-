@@ -3,7 +3,8 @@
  *
  * O sistema já traz os feriados nacionais (fixos e móveis) e os pontos facultativos;
  * a empresa acrescenta os estaduais/municipais e marca, em cada um, se vai trabalhar
- * ou folgar. A ligação com ponto e benefícios será feita nas respectivas unidades.
+ * ou folgar. Isso entra no ponto (feriado de folga não é dia previsto; trabalhar nele
+ * é extra a 100%) e no VA/VT do contracheque (só os dias úteis de verdade).
  */
 
 export type TipoFeriado = 'nacional' | 'facultativo' | 'estadual' | 'municipal'
@@ -101,7 +102,7 @@ export function feriadosDoAno(ano: number, cal: CalendarioAno | null | undefined
     .sort((x, y) => x.data.localeCompare(y.data))
 }
 
-/** Datas de feriado em que a empresa não trabalha (para integração futura). */
+/** Datas de feriado em que a empresa não trabalha (para o ponto e o VA/VT). */
 export function datasDeFolga(feriados: Feriado[]): string[] {
   return feriados.filter((f) => f.decisao === 'folga').map((f) => f.data)
 }

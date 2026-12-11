@@ -100,6 +100,7 @@ export const OPCOES_TIPO_CONTA_RECEBER: { value: TipoContaReceber; label: string
 ]
 
 export function formContaReceberVazio(): FormContaReceber {
+  // Dia do computador (toISOString daria o dia em UTC: depois das 21h já seria "amanhã").
   const hoje = new Date()
   const iso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`
   return {
@@ -179,6 +180,15 @@ export function classeLinhaStatusContaReceber(status: string, vencido: boolean):
   return 'hover:bg-muted/40'
 }
 
+/**
+ * Data sem hora ("2026-12-08" ou meia-noite UTC): devolve o dia como está escrito.
+ * `new Date('2026-12-08')` é meia-noite UTC — no Brasil cairia no dia anterior.
+ */
+function dataCivil(iso: string): string | null {
+  const m = iso.match(/^(\d{4}-\d{2}-\d{2})(?:T00:00:00(?:\.0+)?(?:Z|\+00:00))?$/)
+  return m?.[1] ?? null
+}
+
 export function diasAteVencimento(iso: string | null | undefined): number | null {
   if (!iso) return null
   const civil = dataCivil(iso)
@@ -225,11 +235,6 @@ export function formatarDataBr(iso: string | null | undefined): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
   return d.toLocaleDateString('pt-BR')
-}
-
-function dataCivil(iso: string): string | null {
-  const resultado = iso.match(/^(\d{4}-\d{2}-\d{2})(?:T00:00:00(?:\.0+)?(?:Z|\+00:00))?$/)
-  return resultado?.[1] ?? null
 }
 
 function parseDinheiro(texto: string): number {

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouterComTransicao as useRouter } from '@/components/compartilhado/provedor-transicao-telas'
 import { ProtegerRota } from '@/components/compartilhado/proteger-rota'
 import { useSessaoDoUsuario } from '@/components/compartilhado/sessao-do-usuario'
@@ -24,17 +25,13 @@ import { cn } from '@/lib/utils'
 function ConteudoLista() {
   const router = useRouter()
   const { perfil } = useSessaoDoUsuario()
-  const padraoFila = perfil?.ehAdmin ? 'todas' : 'minha'
-  const [fila, setFila] = useState<'minha' | 'todas'>(padraoFila)
+  const [fila, setFila] = useState<'minha' | 'todas'>('todas')
   const [q, setQ] = useState('')
   const [itens, setItens] = useState<RequisicaoWms[]>([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [ocupadoId, setOcupadoId] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (perfil && !perfil.ehAdmin) setFila('minha')
-  }, [perfil])
 
   const carregar = useCallback(async () => {
     setCarregando(true)
@@ -63,7 +60,7 @@ function ConteudoLista() {
   }, [carregar])
 
   async function guardar(item: RequisicaoWms) {
-    if (!podeIniciarGuardar(item)) return
+    if (!podeIniciarGuardar(item) || item.bloqueadoParaId === perfil?.usuario.id) return
     setOcupadoId(item.id)
     setErro('')
     try {
@@ -82,13 +79,25 @@ function ConteudoLista() {
 
   return (
     <div className="space-y-4">
-      <TituloPagina subtitulo="Bipa o produto (EAN-13 ou DUN-14) e o endereço de destino. O estoque já entrou na consolidação da nota.">
+      <TituloPagina subtitulo="Acompanhe as mercadorias a guardar. O estoque já entrou na consolidação da nota.">
         Guardar mercadorias
       </TituloPagina>
 
+      <p className="rounded-lg border border-border bg-muted/30 p-3 text-sm" role="note">
+        A guarda é entregue pelo sistema, na ordem de prioridade, na tela{' '}
+        <Link href="/separacao/missao" className="font-medium text-primary underline">
+          Minha missão
+        </Link>
+        . Aqui você continua a guarda que já está com você e acompanha as demais. Para passar uma na frente, mude a prioridade em{' '}
+        <Link href="/requisicoes" className="font-medium text-primary underline">
+          Requisições
+        </Link>
+        .
+      </p>
+
       <CardPadrao
         titulo="Fila"
-        descricao="Minha fila = atribuídas a você ou disponíveis sem dono. Uma ordem por produto da nota consolidada."
+        descricao="Uma ordem por produto da nota consolidada."
       >
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <div className="min-w-[12rem] flex-1">
@@ -107,7 +116,7 @@ function ConteudoLista() {
               variant={fila === 'minha' ? 'default' : 'outline'}
               onClick={() => setFila('minha')}
             >
-              Minha fila
+              Comigo ou livres
             </Button>
             <Button
               type="button"
@@ -115,7 +124,7 @@ function ConteudoLista() {
               variant={fila === 'todas' ? 'default' : 'outline'}
               onClick={() => setFila('todas')}
             >
-              Todas da empresa
+              Todas
             </Button>
           </div>
         </div>
@@ -131,7 +140,7 @@ function ConteudoLista() {
           </div>
         ) : null}
 
-        <div className="relative overflow-x-auto">
+        <div className="overflow-x-auto">
           <table className="w-full min-w-[40rem] text-sm">
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
@@ -157,7 +166,8 @@ function ConteudoLista() {
               ) : (
                 itens.map((item) => {
                   const status = statusUiArmazenagem(item)
-                  const pode = podeIniciarGuardar(item)
+                  const bloqueado = !!item.bloqueadoParaId && item.bloqueadoParaId === perfil?.usuario.id
+                  const pode = podeIniciarGuardar(item) && !bloqueado
                   const nf = rotuloNfDaRequisicao(item.nfeRecebidaChave)
                   return (
                     <tr key={item.id} className="border-b border-border">
@@ -166,7 +176,11 @@ function ConteudoLista() {
                         <p className="text-xs text-muted-foreground">
                           {item.produtoSku || '—'}
                           {nf ? ` · ${nf}` : ''}
+                          {item.devolucaoNumero ? ` · Devolução nº ${item.devolucaoNumero}` : ''}
                         </p>
+                        {bloqueado && (
+                          <p className="text-xs text-destructive">Você deu a baixa desta devolução: outra pessoa precisa guardar.</p>
+                        )}
                       </td>
                         <td className="px-2 py-2">
                           {item.quantidade ?? '—'} {item.produtoUnidade ?? ''}
@@ -190,14 +204,15 @@ function ConteudoLista() {
                           </span>
                         </td>
                         <td className="px-2 py-2">
-                          <Button
-                            type="button"
-                            size="sm"
-                            disabled={!pode || ocupadoId === item.id}
-                            onClick={() => void guardar(item)}
-                          >
-                            Guardar
-                          </Button>
+                          {item.responsavelId === perfil?.usuario.id ? (
+                            <Button type="button" size="sm" disabled={!pode || ocupadoId === item.id} onClick={() => void guardar(item)}>
+                              {item.status === 'atribuida' ? 'Começar a guarda' : 'Continuar a guarda'}
+                            </Button>
+                          ) : item.responsavelId ? (
+                            <span className="text-xs text-muted-foreground">Com {item.responsavelNome ?? 'outra pessoa'}</span>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Na fila da convocação</span>
+                          )}
                         </td>
                       </tr>
                     )

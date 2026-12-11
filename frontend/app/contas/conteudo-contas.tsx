@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { InputPadrao } from '@/components/ui/input-padrao'
 import { SelectPadrao } from '@/components/ui/select-padrao'
+import { Label } from '@/components/ui/label'
+import { classesCampo } from '@/components/ui/classes-campo'
 import { ComboboxBanco } from '@/components/ui/combobox-banco'
 import { LinhasSkeletonTabela } from '@/components/ui/linhas-skeleton-tabela'
 import { usePermissao } from '@/hooks/use-permissao'
@@ -117,7 +119,63 @@ export function ConteudoContas() {
   const [form, setForm] = useState<FormConta>(formVazio())
   const [salvando, setSalvando] = useState(false)
 
+  // Conta que recebe o Pix do caixa (gravada à parte, pelo botão ao lado do campo).
+  const [contaPixGravada, setContaPixGravada] = useState('')
+  const [contaPix, setContaPix] = useState('')
+  // Chave Pix mostrada no totem (gravada junto com a conta).
+  const [chavePixGravada, setChavePixGravada] = useState('')
+  const [chavePix, setChavePix] = useState('')
+  const [salvandoPix, setSalvandoPix] = useState(false)
+  const [erroPix, setErroPix] = useState('')
+  const [mensagemPix, setMensagemPix] = useState('')
+  const [contasParaPix, setContasParaPix] = useState<ContaEmpresaLista[]>([])
+
   const ehBancaria = form.tipo === 'bancaria'
+
+  const carregarPix = useCallback(async () => {
+    try {
+      const [pix, todas] = await Promise.all([
+        clienteHttp.get<{ contaPixId: string | null; chavePix?: string | null }>('/contas/conta-pix'),
+        clienteHttp.get<{ contas: ContaEmpresaLista[] }>('/contas', { params: { incluirInativos: true } }),
+      ])
+      const id = pix.data.contaPixId ?? ''
+      setContaPixGravada(id)
+      setContaPix(id)
+      setChavePixGravada(pix.data.chavePix ?? '')
+      setChavePix(pix.data.chavePix ?? '')
+      setContasParaPix(todas.data.contas ?? [])
+      setErroPix('')
+    } catch (err) {
+      setErroPix(extrairMensagemApi(err, 'Não foi possível carregar a conta que recebe o Pix'))
+    }
+  }, [])
+
+  async function gravarContaPix() {
+    setErroPix('')
+    setMensagemPix('')
+    setSalvandoPix(true)
+    try {
+      const { data } = await clienteHttp.put<{ contaPixId: string | null; chavePix?: string | null }>('/contas/conta-pix', {
+        contaId: contaPix || null,
+        chavePix: chavePix.trim() || null,
+      })
+      const id = data.contaPixId ?? ''
+      setContaPixGravada(id)
+      setContaPix(id)
+      setChavePixGravada(data.chavePix ?? '')
+      setChavePix(data.chavePix ?? '')
+      setMensagemPix(id ? 'Pix gravado.' : 'Gravado: o Pix do caixa não entra em Movimentações.')
+    } catch (err) {
+      setErroPix(extrairMensagemApi(err, 'Erro ao gravar a conta que recebe o Pix'))
+    } finally {
+      setSalvandoPix(false)
+    }
+  }
+
+  // Bancárias ativas, mais a já gravada (mesmo inativa ou apagada) para o campo não mudar sozinho.
+  const opcoesPix = contasParaPix.filter((c) => (c.ativo && c.tipo !== 'caixa') || c.id === contaPixGravada)
+  const gravadaSumiu = !!contaPixGravada && !contasParaPix.some((c) => c.id === contaPixGravada)
+  const gravadaInativa = contasParaPix.some((c) => c.id === contaPixGravada && !c.ativo)
 
   const carregar = useCallback(async (termo?: string) => {
     setCarregando(true)
@@ -141,7 +199,8 @@ export function ConteudoContas() {
   useEffect(() => {
     if (!estaAutenticado || carregandoSessao) return
     void carregar()
-  }, [estaAutenticado, carregandoSessao, carregar])
+    void carregarPix()
+  }, [estaAutenticado, carregandoSessao, carregar, carregarPix])
 
   function abrirNovo() {
     setEditandoId(null)
@@ -180,6 +239,7 @@ export function ConteudoContas() {
       }
       fecharForm()
       await carregar(busca)
+      await carregarPix()
     } catch (err) {
       setErro(extrairMensagemApi(err, 'Erro ao salvar conta'))
     } finally {
@@ -193,6 +253,7 @@ export function ConteudoContas() {
     try {
       await clienteHttp.patch(`/contas/${item.id}/ativo`, { ativo: !item.ativo })
       await carregar(busca)
+      await carregarPix()
     } catch (err) {
       setErro(extrairMensagemApi(err, 'Erro ao alterar situação'))
     }
@@ -220,6 +281,73 @@ export function ConteudoContas() {
       }
     >
       <div className="space-y-4">
+        <section aria-labelledby="titulo-conta-pix" className="rounded-lg border border-border bg-muted/20 p-4">
+          <h3 id="titulo-conta-pix" className="mb-3 text-sm font-medium">Pix recebido no caixa</h3>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[260px] flex-1 space-y-1.5 sm:max-w-md">
+              <Label htmlFor="contaPixId">Conta que recebe o Pix</Label>
+              <select
+                id="contaPixId"
+                name="contaPixId"
+                className={classesCampo}
+                value={contaPix}
+                disabled={!podeEditar || salvandoPix}
+                onChange={(e) => {
+                  setContaPix(e.target.value)
+                  setMensagemPix('')
+                }}
+              >
+                <option value="">Nenhuma (o Pix do caixa não entra em Movimentações)</option>
+                {gravadaSumiu && <option value={contaPixGravada}>Conta não encontrada</option>}
+                {opcoesPix.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                    {c.ativo ? '' : ' (inativa)'}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="min-w-[260px] flex-1 space-y-1.5 sm:max-w-md">
+              <Label htmlFor="chavePix">Chave Pix (mostrada no totem)</Label>
+              <input
+                id="chavePix"
+                name="chavePix"
+                className={classesCampo}
+                maxLength={77}
+                value={chavePix}
+                disabled={!podeEditar || salvandoPix}
+                onChange={(e) => {
+                  setChavePix(e.target.value)
+                  setMensagemPix('')
+                }}
+              />
+            </div>
+            {podeEditar && (
+              <BotaoPrimario
+                type="button"
+                name="gravarContaPix"
+                disabled={salvandoPix || (contaPix === contaPixGravada && chavePix.trim() === chavePixGravada)}
+                onClick={() => void gravarContaPix()}
+              >
+                {salvandoPix ? 'Gravando…' : 'Gravar Pix'}
+              </BotaoPrimario>
+            )}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {contaPix
+              ? 'Cada Pix recebido no caixa entra na hora nesta conta, em Movimentações e no Fluxo de caixa.'
+              : 'Sem conta escolhida, o Pix recebido no caixa fica só na conta a receber paga e não aparece em Movimentações.'}
+            {contaPix !== contaPixGravada || chavePix.trim() !== chavePixGravada ? ' Alteração ainda não gravada.' : ''}
+          </p>
+          {(gravadaInativa || gravadaSumiu) && (
+            <p role="alert" className="mt-2 text-sm text-destructive">
+              Atenção: a conta gravada para o Pix {gravadaSumiu ? 'não existe mais' : 'está inativa'}. Enquanto isso, o Pix do caixa não é lançado. Escolha outra conta.
+            </p>
+          )}
+          {mensagemPix && <p role="status" className="mt-2 text-sm text-green-700 dark:text-green-400">{mensagemPix}</p>}
+          {erroPix && <p role="alert" className="mt-2 text-sm text-destructive">{erroPix}</p>}
+        </section>
+
         <div className="flex flex-wrap gap-2">
           <div className="relative min-w-[220px] flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -380,7 +508,12 @@ export function ConteudoContas() {
               ) : (
                 lista.map((item) => (
                   <tr key={item.id} className="border-b border-border last:border-0">
-                    <td className="px-4 py-3 font-medium">{item.nome}</td>
+                    <td className="px-4 py-3 font-medium">
+                      {item.nome}
+                      {item.id === contaPixGravada && (
+                        <span className="ml-2 rounded border border-border px-1.5 py-0.5 text-xs font-normal text-muted-foreground">Recebe o Pix</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3">{rotuloTipoConta(item.tipo)}</td>
                     <td className="px-4 py-3">
                       {item.tipo === 'caixa' ? '—' : rotuloBancoParametro(item.banco)}

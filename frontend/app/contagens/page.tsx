@@ -229,6 +229,12 @@ function ConteudoListaContagens() {
           Só entram NFe 55 com pelo menos um item <strong>vinculado a produto</strong>. Contagem
           cega: sem quantidade da nota, sem valor e sem DANFE. NFS-e/CT-e não aparecem aqui.
         </p>
+        <p className="mb-3 text-sm text-muted-foreground">
+          <strong>Convocação ativa:</strong> o sistema entrega cada nota a quem está disponível no
+          coletor (tela Minha missão), como na separação de pedidos. Nota <strong>na fila</strong>{' '}
+          ainda não tem ninguém convocado e pode ser iniciada aqui; nota convocada para outra pessoa
+          só ela começa.
+        </p>
         {erro && (
           <p className="mb-3 text-sm text-destructive" role="alert">
             {erro}
@@ -253,22 +259,18 @@ function ConteudoListaContagens() {
                 <th className="px-3 py-2 font-medium" scope="col">
                   Emissão
                 </th>
-                {ehAdmin ? (
-                  <th className="px-3 py-2 font-medium" scope="col">
-                    Quem vai contar
-                  </th>
-                ) : null}
+                <th className="px-3 py-2 font-medium" scope="col">
+                  Convocada para
+                </th>
               </tr>
             </thead>
             <tbody>
               {carregando ? (
-                <LinhasSkeletonTabela colunas={ehAdmin ? 6 : 5} linhas={5} />
+                <LinhasSkeletonTabela colunas={6} linhas={5} />
               ) : notas.length === 0 ? (
                 <tr>
-                  <td colSpan={ehAdmin ? 6 : 5} className="px-3 py-8 text-center text-muted-foreground">
-                    {ehAdmin
-                      ? 'Nenhuma NFe pronta para contagem física.'
-                      : 'Nenhuma entrada designada a você.'}
+                  <td colSpan={6} className="px-3 py-8 text-center text-muted-foreground">
+                    Nenhuma NFe pronta para contagem física.
                     {sessoesAtivas.length > 0
                       ? ' Há contagens em andamento acima — use Continuar contagem.'
                       : nfeSemVinculo.length > 0
@@ -301,9 +303,7 @@ function ConteudoListaContagens() {
                       <td className="px-3 py-2 tabular-nums">{n.numero ?? '—'}</td>
                       <td className="px-3 py-2 tabular-nums">{n.serie ?? '—'}</td>
                       <td className="px-3 py-2">{formatarData(n.dataEmissao)}</td>
-                      {ehAdmin ? (
-                        <td className="px-3 py-2">{n.contagemResponsavelNome || '—'}</td>
-                      ) : null}
+                      <td className="px-3 py-2">{n.contagemResponsavelNome || 'Na fila (ninguém convocado)'}</td>
                     </tr>
                   )
                 })

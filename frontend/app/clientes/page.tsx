@@ -16,7 +16,7 @@ import { RodapeModalFormulario } from '@/components/compartilhado/rodape-modal-f
 import { IndicadorEtapasModal } from '@/components/compartilhado/indicador-etapas-modal'
 import { CampoSelect } from '@/components/compartilhado/campo-select'
 import { useSessaoDoUsuario } from '@/components/compartilhado/sessao-do-usuario'
-import { usePermissao } from '@/hooks/use-permissao'
+import { useLiberacao, usePermissao } from '@/hooks/use-permissao'
 import { useRegistrarAtalhos } from '@/hooks/use-registrar-atalhos'
 import {
   tituloComAtalho,
@@ -42,6 +42,7 @@ import { Abas } from '@/components/ui/abas'
 import { Separator } from '@/components/ui/separator'
 import { submeterFormularioPorId } from '@/lib/atalhos/submeter-formulario'
 import { paraCaixaAlta } from '@/lib/texto'
+import { MENSAGEM_CADASTRO_PF_BLOQUEADO, normalizarParametrosVendas } from '@/lib/entrega-agendada'
 import {
   mascaraPorTipo,
   mascaraTelefone,
@@ -56,7 +57,6 @@ import {
 import { useConsultaDocumento } from '@/hooks/use-consulta-documento'
 import { mesclarTexto, mesclarArray, mesclarBoolean } from '@/lib/mesclar-pre-preenchimento'
 import { ListaContatos, type ContatoForm } from '@/components/clientes/lista-contatos'
-import { emailValido, errosContatoCliente } from '@/lib/validacao-contato-cliente'
 import { ListaEnderecos, ENDERECO_VAZIO, type EnderecoForm } from '@/components/clientes/lista-enderecos'
 import { ListaCnaes, type CnaeForm } from '@/components/pessoas/lista-cnaes'
 import { CampoInscricaoEstadual } from '@/components/pessoas/campo-inscricao-estadual'
@@ -143,6 +143,8 @@ type FormCliente = {
   codigoIbge: string
   indicadorIe: string
   observacoes: string
+  /** "Calcula comissão sobre este cliente?" — não: as vendas para ele não pagam comissão. */
+  calculaComissao: boolean
   // Arrays dinâmicos (2B)
   contatos: ContatoForm[]
   enderecos: EnderecoForm[]
@@ -191,6 +193,7 @@ const FORM_VAZIO: FormCliente = {
   codigoIbge: '',
   indicadorIe: '9',
   observacoes: '',
+  calculaComissao: true,
   contatos: [],
   enderecos: [],
 }
@@ -241,6 +244,8 @@ function clienteParaForm(c: Cliente): FormCliente {
     codigoIbge: c.codigoIbge || '',
     indicadorIe: c.indicadorIe || '9',
     observacoes: c.observacoes || '',
+    // Sem a marcação (clientes antigos): calcula comissão.
+    calculaComissao: c.calculaComissao !== false,
     // Arrays dinâmicos — montados a partir dos dados da API quando disponíveis
     contatos: Array.isArray((c as any).contatos)
       ? (c as any).contatos.map((ct: any) => ({
@@ -289,6 +294,10 @@ const PREFIXO_ERRO_POR_CAMPO: Record<string, string> = {
   enderecos: 'Endereço',
 }
 
+function emailValido(valor: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor.trim())
+}
+
 function validarFormCliente(form: FormCliente): ErrosDoForm {
   const erros: ErrosDoForm = {}
 
@@ -303,13 +312,36 @@ function validarFormCliente(form: FormCliente): ErrosDoForm {
     erros.documento = 'CNPJ inválido — verifique os dígitos'
   }
 
+  // E-mail é opcional: só é validado quando preenchido.
+  const emailSimplesInvalido = !!form.email.trim() && !emailValido(form.email)
+  const temTelefoneSimples =
+    form.telefone.replace(/\D/g, '').length >= 10
+
   if (form.tipo === 'PJ' && form.suframa && !/^\d{8,9}$/.test(form.suframa.replace(/\D/g, '')))
     erros.suframa = 'SUFRAMA inválido (8 ou 9 dígitos)'
 
   if (form.codigoIbge && !/^\d{7}$/.test(form.codigoIbge.replace(/\D/g, '')))
     erros.codigoIbge = 'Código IBGE deve ter 7 dígitos'
 
-  Object.assign(erros, errosContatoCliente(form))
+  const emailArrayInvalido = form.contatos.some(
+    (c) => c.tipo === 'email' && !!c.valor.trim() && !emailValido(c.valor)
+  )
+  const temTelefoneArray = form.contatos.some(
+    (c) => c.tipo === 'telefone' && c.valor.replace(/\D/g, '').length >= 10
+  )
+
+  const modoArray = form.contatos.length > 0
+
+  if (modoArray) {
+    if (!temTelefoneArray) {
+      erros.contatos = 'informe ao menos um telefone ou celular'
+    } else if (emailArrayInvalido) {
+      erros.contatos = 'há um e-mail inválido — corrija ou deixe em branco'
+    }
+  } else {
+    if (emailSimplesInvalido) erros.email = 'e-mail inválido — corrija ou deixe em branco'
+    if (!temTelefoneSimples) erros.telefone = 'informe telefone fixo ou celular'
+  }
 
   const modoArrayEnd = form.enderecos.length > 0
   const principal = modoArrayEnd
@@ -528,6 +560,10 @@ function ConteudoDaPaginaDeClientes() {
   const [recemChegouAoEndereco, setRecemChegouAoEndereco] = useState(false)
 
   const [form, setForm] = useState<FormCliente>(FORM_VAZIO)
+  /** Parâmetros de vendas › Permitir vender para PF (o servidor também confere). */
+  const [permiteCadastroPf, setPermiteCadastroPf] = useState(true)
+  /** O cliente aberto já era PF quando foi carregado (editar continua permitido). */
+  const [clienteEraPf, setClienteEraPf] = useState(false)
   const [formInicial, setFormInicial] = useState<FormCliente>(() => clonarFormulario(FORM_VAZIO))
   const formRef = useRef(form)
   formRef.current = form
@@ -537,6 +573,13 @@ function ConteudoDaPaginaDeClientes() {
   modoVisualizacaoRef.current = modoVisualizacao
 
   const somenteLeitura = modoVisualizacao
+  // Detalhe por tela (cargo): na edição, blocos que a pessoa não pode alterar ficam travados.
+  const podeCampoContato = useLiberacao('clientes', 'campo:contato')
+  const podeCampoEndereco = useLiberacao('clientes', 'campo:endereco')
+  const podeCampoComissao = useLiberacao('clientes', 'campo:comissao')
+  const travaContato = !!idEmEdicao && !podeCampoContato
+  const travaEndereco = !!idEmEdicao && !podeCampoEndereco
+  const travaComissao = !!idEmEdicao && !podeCampoComissao
 
   // Estado da busca por documento
   const [avisoDuplicidade, setAvisoDuplicidade] = useState<{
@@ -572,7 +615,20 @@ function ConteudoDaPaginaDeClientes() {
       id: 'contato',
       validar: () => {
         const f = formRef.current
-        return Object.keys(errosContatoCliente(f)).length === 0
+        // E-mail opcional: a aba só exige telefone; e-mail preenchido precisa ser válido.
+        if (f.contatos.length > 0) {
+          const emailInvalido = f.contatos.some(
+            (c) => c.tipo === 'email' && !!c.valor.trim() && !emailValido(c.valor)
+          )
+          const temTel = f.contatos.some(
+            (c) => c.tipo === 'telefone' && c.valor.replace(/\D/g, '').length >= 10
+          )
+          return temTel && !emailInvalido
+        }
+        const emailOk = !f.email.trim() || emailValido(f.email)
+        const telOk =
+          f.telefone.replace(/\D/g, '').length >= 10
+        return emailOk && telOk
       },
     },
     {
@@ -762,6 +818,11 @@ function ConteudoDaPaginaDeClientes() {
   useEffect(() => {
     if (carregandoSessao || !estaAutenticado) return
     carregarClientes()
+    // Parâmetros de vendas: se não permite PF, o cadastro novo só aceita CNPJ.
+    clienteHttp
+      .get<{ parametros: unknown }>('/configuracoes/parametros-vendas')
+      .then(({ data }) => setPermiteCadastroPf(normalizarParametrosVendas(data.parametros).permitirVendaPessoaFisica))
+      .catch(() => setPermiteCadastroPf(true))
   }, [carregandoSessao, estaAutenticado])
 
   async function carregarClientes() {
@@ -783,7 +844,8 @@ function ConteudoDaPaginaDeClientes() {
   // ─── Modal ────────────────────────────────────────────────────────────────
 
   function abrirModalNovo() {
-    const vazio = clonarFormulario(FORM_VAZIO)
+    const vazio = clonarFormulario(permiteCadastroPf ? FORM_VAZIO : { ...FORM_VAZIO, ...camposAoTrocarTipo('PJ'), tipo: 'PJ' as const })
+    setClienteEraPf(false)
     setForm(vazio)
     setFormInicial(vazio)
     setModoEdicao(false)
@@ -809,6 +871,7 @@ function ConteudoDaPaginaDeClientes() {
       return
     }
     const f = clienteParaForm(cliente)
+    setClienteEraPf(f.tipo === 'PF')
     setForm(f)
     setFormInicial(clonarFormulario(f))
     setModoEdicao(true)
@@ -995,6 +1058,8 @@ function ConteudoDaPaginaDeClientes() {
       tipo: form.tipo,
       nome: form.nome,
       aceitaNFe55: form.tipo === 'PJ' ? true : form.aceitaNFe55,
+      email: form.email || undefined,
+      telefone: form.telefone || undefined,
       celularWhatsapp: form.celularWhatsapp,
       cep: form.cep || undefined,
       logradouro: form.logradouro || undefined,
@@ -1006,6 +1071,7 @@ function ConteudoDaPaginaDeClientes() {
       codigoIbge: form.codigoIbge || undefined,
       indicadorIe: form.indicadorIe || '9',
       observacoes: form.observacoes || undefined,
+      calculaComissao: form.calculaComissao,
     }
 
     // Se há contatos/endereços dinâmicos, enviá-los; senão, campos achatados como fallback
@@ -1013,7 +1079,7 @@ function ConteudoDaPaginaDeClientes() {
       form.contatos.length > 0
         ? { contatos: form.contatos.filter((c) => c.valor.trim()) }
         : {
-            email: form.email.trim() || undefined,
+            email: form.email || undefined,
             telefone: form.telefone || undefined,
             celularWhatsapp: form.celularWhatsapp,
           }
@@ -1069,6 +1135,10 @@ function ConteudoDaPaginaDeClientes() {
   async function aoSalvar(evento: FormEvent) {
     evento.preventDefault()
     setErroSalvar('')
+    if (!permiteCadastroPf && form.tipo === 'PF' && !clienteEraPf) {
+      setErroSalvar(MENSAGEM_CADASTRO_PF_BLOQUEADO)
+      return
+    }
 
     if (!formularioValido) {
       validarTodasAsAbas()
@@ -1389,7 +1459,8 @@ function ConteudoDaPaginaDeClientes() {
               <div className="flex gap-2">
                 <button
                   type="button"
-                  disabled={qualquerOperacaoAtiva}
+                  disabled={qualquerOperacaoAtiva || (!permiteCadastroPf && !clienteEraPf)}
+                  aria-describedby={!permiteCadastroPf && !clienteEraPf ? 'aviso-cadastro-pf-bloqueado' : undefined}
                   onClick={() => {
                     aoMudarTipo('PF')
                   }}
@@ -1416,6 +1487,14 @@ function ConteudoDaPaginaDeClientes() {
                   Pessoa Jurídica (CNPJ)
                 </button>
               </div>
+              {!permiteCadastroPf && !clienteEraPf && (
+                <p id="aviso-cadastro-pf-bloqueado" className="text-sm text-muted-foreground">
+                  Pessoa Física desativada: os Parâmetros de vendas não permitem vender para PF, então o cadastro só aceita CNPJ.
+                </p>
+              )}
+              {!permiteCadastroPf && form.tipo === 'PF' && !clienteEraPf && (
+                <p role="alert" className="text-sm text-destructive">{MENSAGEM_CADASTRO_PF_BLOQUEADO}</p>
+              )}
 
               <Separator />
 
@@ -1599,6 +1678,12 @@ function ConteudoDaPaginaDeClientes() {
           {/* ── Aba 2: Contato ────────────────────────────────────────────── */}
           {abaAtiva === 'contato' && (
             <div className="space-y-4">
+              {travaContato && (
+                <p className="rounded-md border border-border bg-muted/40 p-2 text-sm text-muted-foreground" role="status">
+                  Seu acesso não permite alterar os contatos deste cliente. Os dados aparecem só para consulta.
+                </p>
+              )}
+              <fieldset disabled={travaContato} className="m-0 min-w-0 space-y-4 border-0 p-0">
               {form.contatos.length > 0 ? (
                 <ListaContatos
                   contatos={form.contatos}
@@ -1654,7 +1739,7 @@ function ConteudoDaPaginaDeClientes() {
                       const inicial: ContatoForm[] = []
                       if (form.email) inicial.push({ tipo: 'email', valor: form.email, descricao: '', whatsapp: false, principal: true })
                       if (form.telefone) inicial.push({ tipo: 'telefone', valor: form.telefone, descricao: '', whatsapp: form.celularWhatsapp, principal: true })
-                      set('contatos', inicial.length > 0 ? inicial : [{ tipo: 'telefone', valor: '', descricao: '', whatsapp: false, principal: true }])
+                      set('contatos', inicial.length > 0 ? inicial : [{ tipo: 'email', valor: '', descricao: '', whatsapp: false, principal: true }])
                     }
                   }}
                   className="text-xs text-primary underline"
@@ -1662,10 +1747,34 @@ function ConteudoDaPaginaDeClientes() {
                   {form.contatos.length > 0 ? '← Modo simples' : '+ Múltiplos contatos'}
                 </button>
               )}
+              </fieldset>
+
+              <div className="flex items-start gap-2 rounded-md border border-border p-3">
+                <input
+                  id="cliente-calcula-comissao"
+                  name="calculaComissao"
+                  type="checkbox"
+                  checked={form.calculaComissao}
+                  onChange={(e) => set('calculaComissao', e.target.checked)}
+                  disabled={travaComissao}
+                  title={travaComissao ? 'Seu acesso não permite alterar' : undefined}
+                  className="mt-0.5 h-4 w-4 rounded border-input accent-primary"
+                />
+                <label htmlFor="cliente-calcula-comissao" className="cursor-pointer text-sm">
+                  <span className="font-medium">Calcula comissão sobre este cliente?</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {form.calculaComissao
+                      ? 'Sim: as vendas para este cliente pagam comissão pelas regras de Pessoas › Salários.'
+                      : 'Não: as vendas para este cliente não pagam comissão a nenhum vendedor.'}
+                  </span>
+                </label>
+              </div>
 
               <div className="space-y-1">
-                <label className="text-sm font-semibold leading-none">Observações</label>
+                <label htmlFor="cliente-observacoes" className="text-sm font-semibold leading-none">Observações</label>
                 <textarea
+                  id="cliente-observacoes"
+                  name="observacoes"
                   className={cn(classesCampoBase, 'min-h-[80px] resize-y py-2')}
                   value={form.observacoes}
                   onChange={(e) => set('observacoes', e.target.value)}
@@ -1679,7 +1788,12 @@ function ConteudoDaPaginaDeClientes() {
 
           {/* ── Aba 3: Endereço ───────────────────────────────────────────── */}
           {abaAtiva === 'endereco' && (
-            <div className="space-y-4">
+            <fieldset disabled={travaEndereco} className="m-0 min-w-0 space-y-4 border-0 p-0">
+              {travaEndereco && (
+                <p className="rounded-md border border-border bg-muted/40 p-2 text-sm text-muted-foreground" role="status">
+                  Seu acesso não permite alterar os endereços deste cliente. Os dados aparecem só para consulta.
+                </p>
+              )}
               {form.enderecos.length > 0 ? (
                 <ListaEnderecos
                   enderecos={form.enderecos}
@@ -1834,7 +1948,7 @@ function ConteudoDaPaginaDeClientes() {
                   {form.enderecos.length > 0 ? '← Modo simples' : '+ Múltiplos endereços'}
                 </button>
               )}
-            </div>
+            </fieldset>
           )}
           </div>
           </fieldset>
@@ -1952,7 +2066,7 @@ function ConteudoDaPaginaDeClientes() {
                       <span
                         className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${
                           cliente.tipo === 'PF'
-                            ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
+                            ? 'bg-yellow-400/20 text-yellow-800 dark:text-yellow-300'
                             : 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
                         }`}
                       >

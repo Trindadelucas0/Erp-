@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { BarraLateral } from '@/components/layout/barra-lateral'
 import { Cabecalho } from '@/components/layout/cabecalho'
+import { AvisoTarefaCritica } from '@/components/logistica/aviso-tarefa-critica'
 import { ProvedorDeAtalhos } from '@/components/compartilhado/provedor-de-atalhos'
 import { ProvedorPendencias } from '@/components/pendencias/provedor-pendencias'
 import {
@@ -26,19 +27,21 @@ export function LayoutPrincipal({ children }: Props) {
         <SheetContent
           side="left"
           showCloseButton={false}
-          className="h-full w-64 max-w-[85vw] gap-0 p-0 print:hidden sm:max-w-sm"
+          className="h-full w-64 max-w-[85vw] gap-0 p-0 print:hidden data-[side=left]:w-64 sm:max-w-sm"
         >
           <SheetTitle className="sr-only">Menu de navegação</SheetTitle>
           <BarraLateral
-            className="h-full border-r-0"
+            className="h-full w-full border-r-0"
             aoFecharMenuMobile={() => setMenuAberto(false)}
           />
         </SheetContent>
       </Sheet>
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col overflow-x-hidden">
+        <AvisoTarefaCritica />
         <Cabecalho aoAbrirMenuMobile={() => setMenuAberto(true)} />
-        <main className="min-w-0 flex-1 p-3 md:p-4">
+        {/* pb-16: folga para o botão de pendências fixo no canto não cobrir o fim da página */}
+        <main className="min-w-0 flex-1 p-3 pb-16 md:p-4 md:pb-16">
           <div className="mx-auto w-full min-w-0 max-w-7xl">{children}</div>
         </main>
       </div>

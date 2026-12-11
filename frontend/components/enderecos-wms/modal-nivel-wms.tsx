@@ -8,11 +8,21 @@ import { BotaoPrimario } from '@/components/ui/botao-primario'
 import { Button } from '@/components/ui/button'
 import {
   completarCodigoNivelWms,
+  dicaCodigoNivelWms,
   mascaraCodigoNivelWms,
-  ROTULOS_NIVEL_ESTRUTURA_WMS,
+  rotuloNivelEstruturaWms,
   type NivelEstruturaWms,
 } from '@/lib/estrutura-wms'
-import { TIPOS_ENDERECO_WMS } from '@/lib/endereco-wms'
+
+export type AtributosEnderecoWms = { tipoEndereco: string; zona: string; capacidadePesoKg: string }
+
+export const TIPO_ENDERECO_OPCOES = [
+  { value: 'armazenagem', label: 'Armazenagem (picking ou pulmão)' },
+  { value: 'recebimento', label: 'Recebimento (mercadoria que chegou)' },
+  { value: 'expedicao', label: 'Expedição' },
+  { value: 'avaria', label: 'Avaria (não vende)' },
+  { value: 'quarentena', label: 'Quarentena (não vende)' },
+]
 
 const STATUS_OPCOES = [
   { value: 'ativo', label: 'Ativo' },
@@ -28,13 +38,14 @@ type Props = {
   codigo: string
   nome: string
   status: string
-  tipoEndereco?: string
   salvando: boolean
   erro: string
   aoMudarCodigo: (v: string) => void
   aoMudarNome: (v: string) => void
   aoMudarStatus: (v: string) => void
-  aoMudarTipo?: (v: string) => void
+  /** Só para apartamento: tipo, zona e limite de peso do endereço. */
+  atributos?: AtributosEnderecoWms
+  aoMudarAtributos?: (a: AtributosEnderecoWms) => void
   aoFechar: () => void
   aoSalvar: (e: FormEvent) => void
 }
@@ -47,13 +58,13 @@ export function ModalNivelWms({
   codigo,
   nome,
   status,
-  tipoEndereco,
   salvando,
   erro,
   aoMudarCodigo,
   aoMudarNome,
   aoMudarStatus,
-  aoMudarTipo,
+  atributos,
+  aoMudarAtributos,
   aoFechar,
   aoSalvar,
 }: Props) {
@@ -85,29 +96,21 @@ export function ModalNivelWms({
           <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{erro}</p>
         )}
         <InputPadrao
-          rotulo="Código"
+          rotulo={rotuloNivelEstruturaWms(nivel)}
           obrigatorio
+          inputMode="numeric"
           value={codigo}
           onChange={(e) => aoMudarCodigo(mascaraCodigoNivelWms(nivel, e.target.value))}
           onBlur={() => aoMudarCodigo(completarCodigoNivelWms(nivel, codigo))}
           disabled={salvando}
           className="font-mono"
+          placeholder={dicaCodigoNivelWms(nivel)}
         />
-        {!ehAp && nivel !== 'rua' && nivel !== 'bloco' && (
+        {nivel === 'departamento' && (
           <InputPadrao
             rotulo="Nome"
             value={nome}
             onChange={(e) => aoMudarNome(e.target.value)}
-            disabled={salvando}
-          />
-        )}
-        {ehAp && (
-          <SelectPadrao
-            rotulo="Tipo de endereço"
-            valor={tipoEndereco ?? ''}
-            aoMudar={(v) => aoMudarTipo?.(v)}
-            opcoes={TIPOS_ENDERECO_WMS}
-            obrigatorio
             disabled={salvando}
           />
         )}
@@ -118,10 +121,39 @@ export function ModalNivelWms({
           opcoes={STATUS_OPCOES}
           disabled={salvando}
         />
+        {ehAp && atributos && aoMudarAtributos ? (
+          <>
+            <SelectPadrao
+              rotulo="Tipo do endereço"
+              valor={atributos.tipoEndereco}
+              aoMudar={(v) => aoMudarAtributos({ ...atributos, tipoEndereco: v })}
+              opcoes={TIPO_ENDERECO_OPCOES}
+              disabled={salvando}
+            />
+            <InputPadrao
+              rotulo="Zona (opcional)"
+              value={atributos.zona}
+              onChange={(e) => aoMudarAtributos({ ...atributos, zona: e.target.value })}
+              disabled={salvando}
+              placeholder="Ex.: Pesados, Frágeis, Inflamáveis"
+            />
+            <InputPadrao
+              rotulo="Limite de peso em kg (opcional)"
+              inputMode="decimal"
+              value={atributos.capacidadePesoKg}
+              onChange={(e) => aoMudarAtributos({ ...atributos, capacidadePesoKg: e.target.value })}
+              disabled={salvando}
+              placeholder="Vazio = sem limite"
+            />
+            <p className="text-xs text-muted-foreground">
+              A guarda dirigida só sugere endereços de armazenagem, prefere a zona do picking do produto e respeita o limite
+              de peso. Recebimento, expedição, avaria e quarentena não entram na separação.
+            </p>
+          </>
+        ) : null}
         <p className="text-xs text-muted-foreground">
-          {ehAp
-            ? 'O código completo é montado automaticamente.'
-            : `Nível: ${ROTULOS_NIVEL_ESTRUTURA_WMS[nivel]}`}
+          {`${rotuloNivelEstruturaWms(nivel)}: ${dicaCodigoNivelWms(nivel)}.`}
+          {ehAp ? ' O código completo (DEP-RUA-PRÉDIO-NÍVEL-APTO) é montado automaticamente.' : ''}
         </p>
       </form>
     </Modal>

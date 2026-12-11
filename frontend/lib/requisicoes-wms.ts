@@ -52,6 +52,7 @@ export const STATUS_REQUISICAO = [
   'concluida',
   'cancelada',
   'bloqueada',
+  'falta',
 ] as const
 
 export type StatusRequisicao = (typeof STATUS_REQUISICAO)[number]
@@ -65,6 +66,7 @@ export const ROTULO_STATUS: Record<StatusRequisicao, string> = {
   concluida: 'Concluída',
   cancelada: 'Cancelada',
   bloqueada: 'Bloqueada',
+  falta: 'Em falta (aguardando supervisor)',
 }
 
 export const OPCOES_STATUS = STATUS_REQUISICAO.map((value) => ({
@@ -122,6 +124,26 @@ export type RequisicaoWms = {
   createdAt: string
   updatedAt: string
   eventos?: EventoRequisicao[]
+  /** Separação de pedido de venda: de qual pedido/cliente é. */
+  pedidoVendaId?: string | null
+  pedidoVendaNumero?: string | null
+  /** Separação de pedido: missão (convocação ativa) a que esta ordem pertence. */
+  missaoId?: string | null
+  missaoNumero?: number | null
+  clienteNome?: string | null
+  /** Guardar de devolução: de qual devolução, quem não pode guardar e a conferência de qualidade. */
+  devolucaoId?: string | null
+  devolucaoNumero?: string | null
+  bloqueadoParaId?: string | null
+  bloqueadoParaNome?: string | null
+  qualidade?: import('@/lib/devolucoes').ConferenciaQualidade | null
+  /** Regra que escolheu o destino da guarda (picking, pulmao, livre, avaria, avaria_sem_area...). */
+  destinoSugerido?: string | null
+}
+
+/** Na separação, o que bipar agora: primeiro o endereço, depois o produto. */
+export function etapaDaBipagem(item: Pick<RequisicaoWms, 'origemCodigo' | 'conferidoOrigemEm'>): 'endereco' | 'produto' {
+  return item.origemCodigo && !item.conferidoOrigemEm ? 'endereco' : 'produto'
 }
 
 export type ListaRequisicoes = {

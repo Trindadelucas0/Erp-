@@ -56,10 +56,14 @@ function ArquivoParaBase64(arquivo: File): Promise<string> {
 }
 
 function LinhaCheckbox({
+  id,
+  rotulo,
   marcada,
   aoMudar,
   children,
 }: {
+  id: string
+  rotulo: string
   marcada: boolean
   aoMudar: () => void
   children: React.ReactNode
@@ -67,7 +71,7 @@ function LinhaCheckbox({
   return (
     <tr className={marcada ? 'bg-primary/5' : undefined}>
       <td className="px-3 py-2">
-        <input type="checkbox" checked={marcada} onChange={aoMudar} aria-label="Selecionar linha" />
+        <input type="checkbox" id={id} name={id} className="size-5" checked={marcada} onChange={aoMudar} aria-label={rotulo} />
       </td>
       {children}
     </tr>
@@ -94,6 +98,7 @@ export function TelaConciliacaoBancaria() {
   const [importando, setImportando] = useState(false)
   const [modalLancamento, setModalLancamento] = useState(false)
   const [salvandoLancamento, setSalvandoLancamento] = useState(false)
+  const [linhaDoLancamento, setLinhaDoLancamento] = useState<LinhaExtrato | null>(null)
   const [form, setForm] = useState({
     direcao: 'saida',
     planoFinanceiroId: '',
@@ -262,6 +267,7 @@ export function TelaConciliacaoBancaria() {
       historico: linha?.historico ?? '',
       documento: linha?.documento ?? '',
     })
+    setLinhaDoLancamento(linha ?? null)
     setModalLancamento(true)
   }
 
@@ -274,9 +280,16 @@ export function TelaConciliacaoBancaria() {
         contaEmpresaId,
         valor: Number(form.valor.replace(',', '.')),
         documento: form.documento || null,
+        // Nascido de uma linha marcada do extrato: o servidor já concilia com ela.
+        ...(linhaDoLancamento ? { linhaId: linhaDoLancamento.id } : {}),
       })
       setModalLancamento(false)
-      setMensagem('Título e baixa criados; selecione-os para concluir a conciliação.')
+      if (linhaDoLancamento) setLinhasSelecionadas([])
+      setMensagem(
+        linhaDoLancamento
+          ? 'Título e baixa criados e já conciliados com a linha do extrato.'
+          : 'Título e baixa criados; selecione-os para concluir a conciliação.'
+      )
       await buscar()
     } catch (e) {
       setErro(extrairMensagemApi(e, 'Não foi possível criar o lançamento.'))
@@ -329,7 +342,7 @@ export function TelaConciliacaoBancaria() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <CardPadrao titulo="Extrato bancário" descricao="Movimentações importadas do banco" acoes={podeEditar ? <><Button variant="ghost" onClick={baixarModelo}>Baixar modelo</Button><input ref={arquivoRef} className="hidden" type="file" accept=".ofx,.csv,.xlsx" onChange={(e) => importar(e.target.files?.[0])} /><Button variant="outline" onClick={() => arquivoRef.current?.click()} disabled={importando}>{importando ? <Loader2 className="mr-2 size-4 animate-spin" /> : <FileUp className="mr-2 size-4" />}Importar extrato</Button></> : undefined}>
+        <CardPadrao titulo="Extrato bancário" descricao="Movimentações importadas do banco" acoes={podeEditar ? <><Button variant="ghost" onClick={baixarModelo}>Baixar modelo</Button><label htmlFor="conciliacao-arquivo-extrato" className="flex flex-wrap items-center gap-2 text-sm font-medium">{importando ? <Loader2 className="size-4 animate-spin" /> : <FileUp className="size-4" />}{importando ? 'Importando extrato…' : 'Importar extrato (CSV ou OFX)'}<input id="conciliacao-arquivo-extrato" name="arquivoExtrato" ref={arquivoRef} className="max-w-56 text-sm font-normal" type="file" accept=".ofx,.csv" disabled={importando} onChange={(e) => importar(e.target.files?.[0])} /></label></> : undefined}>
           <TabelaExtrato linhas={resultado.extrato.linhas} marcadas={linhasSelecionadas} aoAlternar={(id) => alternar(linhasSelecionadas, id, setLinhasSelecionadas)} carregando={carregando} />
         </CardPadrao>
         <CardPadrao titulo="Movimentações do sistema" descricao="Baixas de contas a pagar e receber" acoes={podeEditar ? <Button variant="outline" onClick={() => abrirLancamento(linhasMarcadas.length === 1 ? linhasMarcadas[0] : undefined)} disabled={!contaEmpresaId}><Plus className="mr-2 size-4" />Novo lançamento</Button> : undefined}>
@@ -349,6 +362,12 @@ export function TelaConciliacaoBancaria() {
       {modalLancamento && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <CardPadrao className="w-full max-w-xl" titulo="Novo lançamento" descricao="Cria o título e a baixa na conta selecionada." permitirOverflow>
+            {linhaDoLancamento && (
+              <p className="mb-3 rounded-md border-2 border-border p-2 text-sm">
+                Ligado à linha do extrato de {formatarDataBr(linhaDoLancamento.data)} — {linhaDoLancamento.historico} ({formatarMoedaBr(linhaDoLancamento.valor)}). Ao salvar, já fica conciliado. O valor e o tipo precisam ser os da linha.
+              </p>
+            )}
+            {erro && <p className="mb-3 rounded-md border-2 border-destructive bg-destructive/10 p-2 text-sm text-destructive" role="alert">{erro}</p>}
             <div className="grid gap-3 sm:grid-cols-2">
               <SelectPadrao rotulo="Tipo" valor={form.direcao} aoMudar={(valor) => setForm((f) => ({ ...f, direcao: valor }))} opcoes={[{ value: 'saida', label: 'Saída — Conta a Pagar' }, { value: 'entrada', label: 'Entrada — Conta a Receber' }]} />
               <SelectPadrao rotulo="Plano financeiro" valor={form.planoFinanceiroId} aoMudar={(valor) => setForm((f) => ({ ...f, planoFinanceiroId: valor }))} opcoes={planos.map((plano) => ({ value: plano.id, label: `${plano.codigo ? `${plano.codigo} · ` : ''}${plano.nome}` }))} />
@@ -368,11 +387,11 @@ export function TelaConciliacaoBancaria() {
 function TabelaExtrato({ linhas, marcadas, aoAlternar, carregando }: { linhas: LinhaExtrato[]; marcadas: string[]; aoAlternar: (id: string) => void; carregando: boolean }) {
   if (carregando) return <p className="py-8 text-center text-sm text-muted-foreground">Carregando...</p>
   if (!linhas.length) return <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma movimentação no período.</p>
-  return <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2" /><th>Data</th><th>Histórico</th><th className="text-right">Valor</th><th className="px-3">Status</th></tr></thead><tbody>{linhas.map((linha) => <LinhaCheckbox key={linha.id} marcada={marcadas.includes(linha.id)} aoMudar={() => aoAlternar(linha.id)}><td>{formatarDataBr(linha.data)}</td><td><p className="font-medium">{linha.historico}</p><p className="text-xs text-muted-foreground">{linha.documento}</p></td><td className={`text-right font-medium ${linha.valor < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>{formatarMoedaBr(linha.valor)}</td><td className="px-3"><span className={`rounded px-2 py-1 text-xs ${classeStatus(linha.status)}`}>{ROTULOS_STATUS[linha.status]}</span></td></LinhaCheckbox>)}</tbody></table></div>
+  return <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2" /><th>Data</th><th>Histórico</th><th className="text-right">Valor</th><th className="px-3">Status</th></tr></thead><tbody>{linhas.map((linha) => <LinhaCheckbox key={linha.id} id={`extrato-${linha.id}`} rotulo={`Selecionar a linha do extrato de ${formatarDataBr(linha.data)}: ${linha.historico}`} marcada={marcadas.includes(linha.id)} aoMudar={() => aoAlternar(linha.id)}><td>{formatarDataBr(linha.data)}</td><td><p className="font-medium">{linha.historico}</p><p className="text-xs text-muted-foreground">{linha.documento}</p></td><td className={`text-right font-medium ${linha.valor < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>{formatarMoedaBr(linha.valor)}</td><td className="px-3"><span className={`rounded px-2 py-1 text-xs ${classeStatus(linha.status)}`}>{ROTULOS_STATUS[linha.status]}</span></td></LinhaCheckbox>)}</tbody></table></div>
 }
 
 function TabelaSistema({ linhas, marcadas, aoAlternar, carregando }: { linhas: MovimentoSistema[]; marcadas: string[]; aoAlternar: (id: string) => void; carregando: boolean }) {
   if (carregando) return <p className="py-8 text-center text-sm text-muted-foreground">Carregando...</p>
   if (!linhas.length) return <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma baixa nesta conta no período.</p>
-  return <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2" /><th>Data</th><th>Descrição</th><th className="text-right">Valor</th><th className="px-3">Status</th></tr></thead><tbody>{linhas.map((linha) => <LinhaCheckbox key={linha.id} marcada={marcadas.includes(linha.id)} aoMudar={() => aoAlternar(linha.id)}><td>{formatarDataBr(linha.data)}</td><td><p className="font-medium">{linha.descricao}</p><p className="text-xs text-muted-foreground">{linha.documento}</p></td><td className={`text-right font-medium ${linha.valor < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>{formatarMoedaBr(linha.valor)}</td><td className="px-3"><span className={`rounded px-2 py-1 text-xs ${classeStatus(linha.status)}`}>{ROTULOS_STATUS[linha.status]}</span></td></LinhaCheckbox>)}</tbody></table></div>
+  return <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="px-3 py-2" /><th>Data</th><th>Descrição</th><th className="text-right">Valor</th><th className="px-3">Status</th></tr></thead><tbody>{linhas.map((linha) => <LinhaCheckbox key={linha.id} id={`sistema-${linha.id}`} rotulo={`Selecionar a movimentação do sistema de ${formatarDataBr(linha.data)}: ${linha.descricao}`} marcada={marcadas.includes(linha.id)} aoMudar={() => aoAlternar(linha.id)}><td>{formatarDataBr(linha.data)}</td><td><p className="font-medium">{linha.descricao}</p><p className="text-xs text-muted-foreground">{linha.documento}</p></td><td className={`text-right font-medium ${linha.valor < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>{formatarMoedaBr(linha.valor)}</td><td className="px-3"><span className={`rounded px-2 py-1 text-xs ${classeStatus(linha.status)}`}>{ROTULOS_STATUS[linha.status]}</span></td></LinhaCheckbox>)}</tbody></table></div>
 }

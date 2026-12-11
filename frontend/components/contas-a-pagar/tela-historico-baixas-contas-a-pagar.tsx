@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button'
 import { InputPadrao } from '@/components/ui/input-padrao'
 import { LinhasSkeletonTabela } from '@/components/ui/linhas-skeleton-tabela'
 import { Modal } from '@/components/ui/modal'
-import { ModalConfirmacao } from '@/components/compartilhado/modal-confirmacao'
+import { ModalConfirmacaoComSenha } from '@/components/compartilhado/modal-confirmacao-com-senha'
+import { cabecalhoConfirmacao } from '@/components/compartilhado/confirmacao-com-senha'
 import { usePermissao } from '@/hooks/use-permissao'
 import {
   BadgeOrigemContaPagar,
@@ -78,20 +79,20 @@ export function TelaHistoricoBaixasContasAPagar({ recarregarToken = 0 }: Props) 
     }
   }
 
-  async function cancelarBaixa() {
+  async function cancelarBaixa(tokenConfirmacao: string) {
     if (!baixaParaCancelar || cancelando) return
     setCancelando(true)
     setErro(null)
     try {
-      await clienteHttp.post(`/contas-a-pagar/baixas/${baixaParaCancelar.id}/cancelar`)
-      setBaixaParaCancelar(null)
-      await carregar()
-      if (detalhe?.id === baixaParaCancelar.contaPagarId) await abrirDetalhe(detalhe.id)
+      await clienteHttp.post(`/contas-a-pagar/baixas/${baixaParaCancelar.id}/cancelar`, {}, cabecalhoConfirmacao(tokenConfirmacao))
     } catch (e) {
-      setErro(extrairMensagemApi(e, 'Não foi possível cancelar esta baixa.'))
-    } finally {
       setCancelando(false)
+      throw new Error(extrairMensagemApi(e, 'Não foi possível cancelar esta baixa.'))
     }
+    setBaixaParaCancelar(null)
+    setCancelando(false)
+    await carregar()
+    if (detalhe?.id === baixaParaCancelar.contaPagarId) await abrirDetalhe(detalhe.id)
   }
 
   return (
@@ -213,7 +214,9 @@ export function TelaHistoricoBaixasContasAPagar({ recarregarToken = 0 }: Props) 
                     {linha.canceladaEm ? <span className="text-muted-foreground">Cancelada</span> : <BadgeStatusContaPagar status={linha.statusConta} />}
                   </td>
                   <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                    {podeEditar && !linha.canceladaEm && (
+                    {/* Baixa que veio do caixa (crédito do cliente usado numa venda) não se estorna por aqui. */}
+                    {linha.doCaixa && !linha.canceladaEm && <span className="text-xs text-muted-foreground">Feita no caixa</span>}
+                    {podeEditar && !linha.canceladaEm && !linha.doCaixa && (
                       <Button type="button" size="sm" variant="outline"
                         onClick={() => { setErro(null); setBaixaParaCancelar(linha) }}>Cancelar</Button>
                     )}
@@ -343,14 +346,13 @@ export function TelaHistoricoBaixasContasAPagar({ recarregarToken = 0 }: Props) 
           </div>
         )}
       </Modal>
-      <ModalConfirmacao
+      <ModalConfirmacaoComSenha
         aberto={Boolean(baixaParaCancelar)}
         titulo="Cancelar esta baixa?"
-        mensagem={baixaParaCancelar ? `Título ${baixaParaCancelar.codigoExibicao ?? formatarCodigoContaPagar(baixaParaCancelar.codigo)} · ${formatarDataBr(baixaParaCancelar.pagoEm)} · principal ${formatarMoedaBr(baixaParaCancelar.valorPrincipal)}. O saldo do título será recalculado e devolvido.${erro ? `\n${erro}` : ''}` : undefined}
-        textoConfirmar={cancelando ? 'Cancelando…' : 'Cancelar baixa'}
-        textoCancelar="Voltar"
-        aoConfirmar={() => void cancelarBaixa()}
+        mensagem={baixaParaCancelar ? `Título ${baixaParaCancelar.codigoExibicao ?? formatarCodigoContaPagar(baixaParaCancelar.codigo)} · ${formatarDataBr(baixaParaCancelar.pagoEm)} · principal ${formatarMoedaBr(baixaParaCancelar.valorPrincipal)}. O saldo do título será recalculado e o valor volta para a conta. Digite sua senha para confirmar.` : ''}
+        aoConfirmar={cancelarBaixa}
         aoCancelar={() => { if (!cancelando) setBaixaParaCancelar(null) }}
+        ocupado={cancelando}
       />
     </div>
   )
