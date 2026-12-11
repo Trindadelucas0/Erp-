@@ -90,6 +90,9 @@ it.skipIf(!executar)('separa por endereço, confere às cegas e baixa estoque um
     const oferta = ofertas[0].json().convocacao
     expect(ofertas[1].json().convocacao).toEqual(oferta)
     expect(oferta.venda.id).toBe(primeiro.id)
+    const origemConvocada = await solicitar('/missoes-separacao/minha', separador)
+    expect(origemConvocada.statusCode).toBe(200)
+    expect(origemConvocada.json().missao).toMatchObject({ id: oferta.id, status: 'convocada', pedidoVendaNumero: 1 })
     expect(await status(url, conferente, { acao: 'assumir' })).toBe(409)
     const outraOferta = (await solicitar(chamar, conferente, {})).json().convocacao
     expect(outraOferta.venda.id).toBe(segundo.id)
@@ -111,6 +114,9 @@ it.skipIf(!executar)('separa por endereço, confere às cegas e baixa estoque um
       status(chamar + '/' + oferta.id, separador, { aceitar: true }),
     ])
     expect(disputas).toEqual([200, 200])
+    const origemEmExecucao = await solicitar('/missoes-separacao/minha', separador)
+    expect(origemEmExecucao.statusCode).toBe(200)
+    expect(origemEmExecucao.json().missao).toMatchObject({ id: primeiro.id, status: 'em_execucao', totalItens: 1 })
     expect(await status('/missoes-wms/missao/' + segundo.id, conferente, { acao: 'assumir' })).toBe(409)
     expect(await status(url, conferente)).toBe(403)
     expect(await status(retirar, conferente, {})).toBe(409)
@@ -135,18 +141,46 @@ it.skipIf(!executar)('separa por endereço, confere às cegas e baixa estoque um
     expect(await status(url, supervisor, { acao: 'reabrir', motivo: 'Local confirmado' })).toBe(204)
     const bip = { acao: 'separar', itemId, codigo: 'CX-PROD-01', quantidade: '1', operacaoId: randomUUID() }
     expect(await status(url, separador, bip)).toBe(409)
+    const origemEndereco = await solicitar('/missoes-separacao/' + primeiro.id + '/bipar', separador,
+      { valor: endereco.codigoCompleto, requisicaoId: itemId, operacaoId: randomUUID() })
+    expect(origemEndereco.statusCode).toBe(200)
     expect(await status(url, separador, { acao: 'endereco', itemId, codigo: endereco.codigoCompleto })).toBe(204)
     expect(await status(url, separador, { ...bip, quantidade: '2', operacaoId: randomUUID() })).toBe(409)
+    const origemProduto = await solicitar('/missoes-separacao/' + primeiro.id + '/bipar', separador,
+      { valor: 'CX-PROD-01', quantidade: '1', requisicaoId: itemId, operacaoId: bip.operacaoId })
+    expect(origemProduto.statusCode).toBe(200)
+    expect(origemProduto.json().leitura).toMatchObject({ tipo: 'produto', soma: 6 })
     expect(await Promise.all([status(url, separador, bip), status(url, separador, bip)])).toEqual([204, 204])
     expect(await status(url, separador, { ...bip, quantidade: '5' })).toBe(409)
     expect(await status(url, separador, { acao: 'encaminhar', volumes: 1, area: 'Balcão' })).toBe(204)
     expect(await status(conferencia, separador, { acao: 'iniciar-conferencia' })).toBe(403)
-    expect(await status(conferencia, conferente, { acao: 'iniciar-conferencia' })).toBe(204)
+    const listaOrigem = await solicitar('/missoes-separacao/conferencias', conferente)
+    expect(listaOrigem.statusCode).toBe(200)
+    expect(listaOrigem.json().conferencias).toContainEqual(expect.objectContaining({ id: primeiro.id, status: 'pendente' }))
+    expect(await status('/missoes-separacao/' + primeiro.id + '/conferencia', separador)).toBe(403)
+    const inicioOrigem = await solicitar('/missoes-separacao/' + primeiro.id + '/conferencia-iniciar', conferente, {})
+    expect(inicioOrigem.statusCode).toBe(200)
+    expect(inicioOrigem.json().conferencia).toMatchObject({ status: 'em_andamento', itens: [expect.objectContaining({ separado: null })] })
     const cega = await solicitar(conferencia, conferente)
     expect(cega.json()).toEqual({ numero: 1, status: 'conferindo', area: 'Balcão', volumes: 1, contagem: [] })
     const leitura = { acao: 'conferir', codigo: 'CX-PROD-01', quantidade: '1', operacaoId: randomUUID() }
+    const leituraOrigem = await solicitar('/missoes-separacao/' + primeiro.id + '/conferencia-bipar', conferente,
+      { valor: leitura.codigo, quantidade: leitura.quantidade, operacaoId: leitura.operacaoId })
+    expect(leituraOrigem.statusCode).toBe(200)
     expect(await Promise.all([status(conferencia, conferente, leitura), status(conferencia, conferente, leitura)])).toEqual([204, 204])
-    expect(await status(conferencia, conferente, { acao: 'concluir-conferencia' })).toBe(204)
+    const leituraErrada = await solicitar('/missoes-separacao/' + primeiro.id + '/conferencia-bipar', conferente,
+      { valor: 'CX-PROD-01', quantidade: '1', operacaoId: randomUUID() })
+    expect(leituraErrada.statusCode).toBe(200)
+    const divergenciaOrigem = await solicitar('/missoes-separacao/' + primeiro.id + '/conferencia-finalizar', conferente, {})
+    expect(divergenciaOrigem.json().conferencia).toMatchObject({ status: 'divergente' })
+    const recontagemOrigem = await solicitar('/missoes-separacao/' + primeiro.id + '/conferencia-recontar', conferente, {})
+    expect(recontagemOrigem.json().conferencia).toMatchObject({ status: 'em_andamento', itens: [expect.objectContaining({ contado: 0, separado: null })] })
+    const leituraCorrigida = await solicitar('/missoes-separacao/' + primeiro.id + '/conferencia-bipar', conferente,
+      { valor: 'CX-PROD-01', quantidade: '1', operacaoId: randomUUID() })
+    expect(leituraCorrigida.statusCode).toBe(200)
+    const fimOrigem = await solicitar('/missoes-separacao/' + primeiro.id + '/conferencia-finalizar', conferente, {})
+    expect(fimOrigem.statusCode).toBe(200)
+    expect(fimOrigem.json().conferencia).toMatchObject({ status: 'aprovada', itens: [expect.objectContaining({ separado: 6, contado: 6 })] })
     expect((await solicitar(conferencia, conferente)).json().status).toBe('liberada')
     const reservado = await db.estoqueSaldo.findUniqueOrThrow({ where: { produtoId: produto.id } })
     expect([reservado.qtdFisica.toNumber(), reservado.qtdReservada.toNumber()]).toEqual([10, 6])

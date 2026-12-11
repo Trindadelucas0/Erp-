@@ -5467,7 +5467,7 @@ As permissões são `missoes:view` para separação, `missoes:edit` para supervi
 
 **Onde olhar no código.** `frontend/app/separacao/`, `frontend/components/separacao/fluxo-missao.tsx`, `src/modulos/missoes-venda/`, `src/modulos/expedicao-vendas/expedicao-vendas.ts`.
 
-**Adaptação da interface `4cc8780` em andamento.** A tela copiada chama `/missoes-separacao/*`; a branch de integração registra o contrato de **Minha missão**, disponibilidade, convocação, leitura, pausa, falta e conclusão por meio de `src/modulos/missoes-venda/rotas-missoes-separacao-origem.ts`, com as operações de `MissaoVenda` no PostgreSQL. A paridade da tela ainda não foi homologada: indicadores pessoais, conferência, metas configuráveis, lotes e interações de turno precisam de reconciliação e teste com banco isolado. Não considerar a unidade pronta para produção por existir uma rota HTTP.
+**Adaptação da interface `4cc8780` em andamento.** A tela copiada chama `/missoes-separacao/*`; a branch de integração registra o contrato de **Minha missão**, disponibilidade, convocação, leitura, pausa, falta e conclusão por meio de `src/modulos/missoes-venda/rotas-missoes-separacao-origem.ts`, com as operações de `MissaoVenda` no PostgreSQL. **Conferência de separação** agora consulta a fila, abre uma missão de outro separador, conta às cegas, finaliza e permite recontar após divergência. Esse fluxo passou em teste de gravação no banco `erp_main2_test`. A paridade das telas ainda não foi homologada: indicadores pessoais, metas configuráveis, lotes e interações de turno precisam de reconciliação. Não considerar a unidade pronta para produção por existir uma rota HTTP.
 
 ### 6.34 Pessoas → Contratação, Admissão e Aprovações pendentes
 

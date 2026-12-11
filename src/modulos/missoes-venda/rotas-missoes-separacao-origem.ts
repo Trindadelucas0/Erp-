@@ -6,8 +6,10 @@ import { clientePrisma } from '../../compartilhado/banco-dados/cliente-prisma.js
 import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
 import { middlewareDeAutenticacao } from '../../infraestrutura/autenticacao/middleware-de-autenticacao.js'
 import { middlewareDeAutorizacaoQualquer } from '../../infraestrutura/autenticacao/middleware-de-autorizacao.js'
+import { middlewareDeAutorizacao } from '../../infraestrutura/autenticacao/middleware-de-autorizacao.js'
 import { middlewareEmpresaAtiva } from '../../infraestrutura/autenticacao/middleware-empresa-ativa.js'
 import { buscarConvocacao, executarAcaoMissao, responderConvocacao } from './missoes-venda.js'
+import { conferenciaParaTela } from './conferencia-origem.js'
 
 const metas = {
   tempoBaseSeg: 60, tempoPorItemSeg: 45, tempoPorUnidadeSeg: 3, prazoAceiteSeg: 45,
@@ -139,7 +141,61 @@ async function consultar(req: FastifyRequest) {
 
 export async function rotasMissoesSeparacaoOrigem(app: FastifyInstance) {
   const protegido = { preHandler: [middlewareDeAutenticacao, middlewareEmpresaAtiva, middlewareDeAutorizacaoQualquer('missoes:view', 'missoes:edit')] }
+  const conferir = { preHandler: [middlewareDeAutenticacao, middlewareEmpresaAtiva, middlewareDeAutorizacao('conferencia-wms:view')] }
   app.addHook('onRequest', async (_req, reply) => { reply.header('Cache-Control', 'private, no-store') })
+  app.get('/conferencias', conferir, async (req) => {
+    const { companyId, usuarioId } = contexto(req)
+    const linhas = await clientePrisma.missaoVenda.findMany({
+      where: { companyId, status: { in: ['conferencia', 'conferindo', 'divergencia'] },
+        OR: [{ conferenteId: null }, { conferenteId: usuarioId }, { separadorId: usuarioId }] },
+      orderBy: { createdAt: 'asc' }, take: 100,
+      select: { vendaId: true, status: true, separadorId: true, conferenteId: true, volumes: true, area: true,
+        venda: { select: { numero: true, clienteNome: true } },
+        itens: { select: { produtoId: true } },
+        eventos: { where: { acao: 'encaminhar' }, orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true } },
+      },
+    })
+    const usuarios = await clientePrisma.user.findMany({
+      where: { id: { in: linhas.map((m) => m.separadorId) }, companies: { some: { companyId } } },
+      select: { id: true, name: true },
+    })
+    const nomes = new Map(usuarios.map((u) => [u.id, u.name]))
+    return { exigirConferencia: true, conferencias: linhas.map((m) => ({
+      id: m.vendaId, numero: m.venda.numero,
+      pedidos: [{ id: m.vendaId, numero: m.venda.numero, clienteNome: m.venda.clienteNome, letra: 'A' }],
+      separadorNome: nomes.get(m.separadorId) ?? null,
+      concluidaEm: m.eventos[0]?.createdAt.toISOString() ?? null,
+      volumes: m.volumes, areaExpedicao: m.area,
+      status: m.status === 'conferencia' ? 'pendente' : m.status === 'conferindo' ? 'em_andamento' : 'divergente',
+      conferenteNome: null, divergencias: [], liberacao: null,
+      quantidadeItens: new Set(m.itens.map((i) => i.produtoId)).size,
+      souSeparador: m.separadorId === usuarioId, podeConferirSozinho: false,
+    })) }
+  })
+  app.get('/:id/conferencia', conferir, async (req) => {
+    const params = id.safeParse(req.params)
+    if (!params.success) throw new ErroDaAplicacao('Conferência não encontrada.', 404)
+    return { conferencia: await conferenciaParaTela(contexto(req), params.data.id) }
+  })
+  for (const nome of ['conferencia-iniciar', 'conferencia-bipar', 'conferencia-finalizar', 'conferencia-recontar'] as const) {
+    app.post(`/:id/${nome}`, { ...conferir, bodyLimit: 2048 }, async (req) => {
+      const params = id.safeParse(req.params)
+      if (!params.success) throw new ErroDaAplicacao('Conferência não encontrada.', 404)
+      const { companyId, usuarioId } = contexto(req)
+      const identidade = { companyId, usuarioId, vendaId: params.data.id }
+      if (nome === 'conferencia-iniciar') await executarAcaoMissao(identidade, { acao: 'iniciar-conferencia' }, false)
+      if (nome === 'conferencia-finalizar') await executarAcaoMissao(identidade, { acao: 'concluir-conferencia' }, false)
+      if (nome === 'conferencia-recontar') await executarAcaoMissao(identidade, { acao: 'recontar-conferencia' }, false)
+      if (nome === 'conferencia-bipar') {
+        const entrada = z.object({ valor: z.string().trim().min(1).max(128), quantidade: z.string().regex(/^\d{1,9}(?:[.,]\d{1,4})?$/).optional(), operacaoId: z.string().uuid().optional() }).strict().safeParse(req.body)
+        if (!entrada.success) throw new ErroDaAplicacao('Confira a leitura da conferência.', 400)
+        await executarAcaoMissao(identidade, { acao: 'conferir', codigo: entrada.data.valor,
+          quantidade: new Prisma.Decimal((entrada.data.quantidade ?? '1').replace(',', '.')),
+          operacaoId: entrada.data.operacaoId ?? randomUUID() }, false)
+      }
+      return { conferencia: await conferenciaParaTela(identidade, params.data.id) }
+    })
+  }
   app.get('/minha', protegido, consultar)
   app.get('/chamado', protegido, async (req) => {
     const { companyId, usuarioId } = contexto(req)

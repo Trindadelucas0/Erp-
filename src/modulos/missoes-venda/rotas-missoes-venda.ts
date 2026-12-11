@@ -108,7 +108,7 @@ export async function rotasMissoesVenda(app: FastifyInstance) {
     app.post('/' + contexto + '/:id', { ...protegido, bodyLimit: 2048 }, async (req, reply) => {
       const entrada = esquemaAcaoMissao.safeParse(req.body)
       if (!entrada.success) throw new ErroDaAplicacao('Confira os dados da ação.', 400)
-      const conferencia = ['iniciar-conferencia', 'conferir', 'concluir-conferencia'].includes(entrada.data.acao)
+      const conferencia = ['iniciar-conferencia', 'conferir', 'concluir-conferencia', 'recontar-conferencia'].includes(entrada.data.acao)
       if (conferencia !== (contexto === 'conferencia')) throw new ErroDaAplicacao('Ação indisponível nesta fila.', 400)
       const supervisor = entrada.data.acao === 'reabrir' && await podeSupervisionar(req)
       await executarAcaoMissao(identidade(req), entrada.data, supervisor)

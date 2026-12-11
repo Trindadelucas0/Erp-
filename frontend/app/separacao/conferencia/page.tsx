@@ -101,7 +101,7 @@ function ConteudoConferencia() {
     const valor = codigo.trim()
     if (!valor || ocupado) return
     setCodigo('')
-    void acao('conferencia-bipar', { valor, quantidade: quantidade.trim() || undefined })
+    void acao('conferencia-bipar', { valor, quantidade: quantidade.trim() || undefined, operacaoId: crypto.randomUUID() })
   }
 
   const status = aberta?.status as StatusConferencia | undefined

@@ -13,6 +13,7 @@ afterAll(async () => { await app.close() })
 describe('contratos da interface da origem', () => {
   for (const rota of [
     '/missoes-separacao/minha', '/missoes-separacao/chamado',
+    '/missoes-separacao/conferencias',
     '/meu-ponto', '/meu-ponto/comprovantes',
     '/aprovacoes-pendentes/resumo', '/aprovacoes-pendentes',
   ]) {

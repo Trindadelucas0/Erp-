@@ -24,6 +24,7 @@ export const esquemaAcaoMissao = z.discriminatedUnion('acao', [
   z.object({ acao: z.literal('iniciar-conferencia') }).strict(),
   z.object({ acao: z.literal('conferir'), codigo, quantidade, operacaoId: chave }).strict(),
   z.object({ acao: z.literal('concluir-conferencia') }).strict(),
+  z.object({ acao: z.literal('recontar-conferencia') }).strict(),
   z.object({ acao: z.literal('reabrir'), motivo }).strict(),
 ])
 export const esquemaLoteSeparacao = z.object({
@@ -365,6 +366,13 @@ export async function executarAcaoMissao(identidade: Identidade, entrada: Acao, 
       if (missao.separadorId === usuarioId) throw negado()
       exigirStatus('conferencia')
       await registrarStatus('conferindo', { conferenteId: usuarioId })
+      return evento(tx, identidade, historico)
+    }
+    if (entrada.acao === 'recontar-conferencia') {
+      if (missao.conferenteId !== usuarioId) throw negado()
+      exigirStatus('divergencia')
+      await tx.missaoVendaContagem.deleteMany({ where: { companyId, vendaId } })
+      await registrarStatus('conferindo')
       return evento(tx, identidade, historico)
     }
     const conferindo = entrada.acao === 'conferir' || entrada.acao === 'concluir-conferencia'

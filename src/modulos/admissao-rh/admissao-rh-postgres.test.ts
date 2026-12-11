@@ -34,9 +34,9 @@ it.skipIf(!executar)('revoga convites, protege anexos e separa aprovação traba
   try {
     const companyId = await empresa()
     const outra = await empresa()
-    const cargo = await db.cargo.create({ data: { companyId, nome: 'Cargo teste' } })
+    const cargo = await db.cargo.create({ data: { companyId, nome: 'Cargo teste ' + randomUUID() } })
     const papelAdmin = await db.role.upsert({ where: { name: 'admin' }, create: { name: 'admin' }, update: {} })
-    const papelOperador = await db.role.create({ data: { name: 'teste-' + randomUUID() } })
+    const papelOperador = await db.role.create({ data: { name: cargo.nome } })
     papeis.push(papelOperador.id)
     const rh = await criarUsuario()
     const admin = await criarUsuario(papelAdmin.id)
@@ -59,7 +59,7 @@ it.skipIf(!executar)('revoga convites, protege anexos e separa aprovação traba
     expect((await solicitar('/' + id, rh.auth, undefined, outra)).statusCode).toBe(404)
     const publico = await solicitar('/publico/convite', authConvite, undefined, outra)
     expect(publico.json()).toEqual({
-      cargo: { nome: 'Cargo teste' }, company: { name: 'Admissão teste' }, dataAdmissao: '2027-01-15T00:00:00.000Z',
+      cargo: { nome: cargo.nome }, company: { name: 'Admissão teste' }, dataAdmissao: '2027-01-15T00:00:00.000Z',
       motivoRevisao: null, arquivos: [],
     })
     expect(publico.headers['cache-control']).toBe('private, no-store')
@@ -100,12 +100,20 @@ it.skipIf(!executar)('revoga convites, protege anexos e separa aprovação traba
     const funcionarioId = parecer.json().funcionarioId
     expect((await solicitar('/' + id + '/acoes', rh.auth, { acao: 'aprovar' })).json().funcionarioId).toBe(funcionarioId)
     expect(await db.user.count({ where: { email: emailNovo } })).toBe(0)
+    const resumoOrigem = await app.inject({ method: 'GET', url: '/aprovacoes-pendentes/resumo', headers: { authorization: admin.auth, 'x-company-id': companyId } })
+    expect(resumoOrigem.json()).toEqual({ total: 1 })
+    const listaOrigem = await app.inject({ method: 'GET', url: '/aprovacoes-pendentes', headers: { authorization: admin.auth, 'x-company-id': companyId } })
+    expect(listaOrigem.json().aprovacoes).toContainEqual(expect.objectContaining({ funcionarioId }))
+    const isoladoOrigem = await app.inject({ method: 'GET', url: '/aprovacoes-pendentes/resumo', headers: { authorization: admin.auth, 'x-company-id': outra } })
+    expect(isoladoOrigem.json()).toEqual({ total: 0 })
     expect((await solicitar('/acessos', rh.auth)).statusCode).toBe(403)
     expect((await solicitar('/acessos', admin.auth)).json().total).toBe(1)
     expect((await solicitar('/acessos/' + id, admin.auth, { acao: 'liberar', roleId: papelAdmin.id })).statusCode).toBe(409)
     expect((await solicitar('/acessos/' + id, admin.auth, { acao: 'liberar', roleId: papelOperador.id }, outra)).statusCode).toBe(404)
-    const acessos = await Promise.all([0, 1].map(() => solicitar('/acessos/' + id, admin.auth, { acao: 'liberar', roleId: papelOperador.id })))
-    expect(acessos.map((r) => r.statusCode).sort()).toEqual([204, 409])
+    const aprovadoOrigem = await app.inject({ method: 'POST', url: '/aprovacoes-pendentes/' + funcionarioId + '/aprovar', payload: {}, headers: { authorization: admin.auth, 'x-company-id': companyId } })
+    expect(aprovadoOrigem.statusCode).toBe(200)
+    expect(aprovadoOrigem.json().contrato.status).toBe('erro')
+    expect((await solicitar('/acessos/' + id, admin.auth, { acao: 'liberar', roleId: papelOperador.id })).statusCode).toBe(409)
     const conta = await db.user.findUniqueOrThrow({ where: { email: emailNovo } })
     expect(await compararSenhaComHash(senha, conta.password)).toBe(true)
     expect(await db.funcionarioAcesso.findUnique({ where: { funcionarioId } })).toMatchObject({ companyId, userId: conta.id })
