@@ -369,7 +369,7 @@ function ConteudoMissao() {
     try {
       const { data } = await clienteHttp.post<{ missao: MissaoTela; leitura?: LeituraSeparacao }>(
         `/missoes-separacao/${missao.id}/bipar`,
-        { valor, requisicaoId: focoId ?? undefined, quantidade: quantidade || undefined, digitado }
+        { valor, requisicaoId: focoId ?? undefined, quantidade: quantidade || undefined, digitado, operacaoId: crypto.randomUUID() }
       )
       const antes = missao.itens.find((i) => i.requisicaoId === (focoId ?? missao.itemAtualId))
       const depois = data.missao.itens.find((i) => i.requisicaoId === antes?.requisicaoId)

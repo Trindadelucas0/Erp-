@@ -5467,6 +5467,8 @@ As permissões são `missoes:view` para separação, `missoes:edit` para supervi
 
 **Onde olhar no código.** `frontend/app/separacao/`, `frontend/components/separacao/fluxo-missao.tsx`, `src/modulos/missoes-venda/`, `src/modulos/expedicao-vendas/expedicao-vendas.ts`.
 
+**Adaptação da interface `4cc8780` em andamento.** A tela copiada chama `/missoes-separacao/*`; a branch de integração registra o contrato de **Minha missão**, disponibilidade, convocação, leitura, pausa, falta e conclusão por meio de `src/modulos/missoes-venda/rotas-missoes-separacao-origem.ts`, com as operações de `MissaoVenda` no PostgreSQL. A paridade da tela ainda não foi homologada: indicadores pessoais, conferência, metas configuráveis, lotes e interações de turno precisam de reconciliação e teste com banco isolado. Não considerar a unidade pronta para produção por existir uma rota HTTP.
+
 ### 6.34 Pessoas → Contratação, Admissão e Aprovações pendentes
 
 O vínculo trabalhista nasce ao aprovar a ficha. O acesso ao ERP nasce em uma segunda aprovação. O CPF reutiliza uma pessoa já cadastrada na empresa, preservando o nome existente no cadastro compartilhado.
@@ -5486,6 +5488,8 @@ Permissões de RH em **Configurações → Geral → Papéis** com `admissao-rh:
 
 **Onde olhar no código.** `frontend/app/pessoas/contratacao/`, `frontend/app/admissao/[token]/`, `frontend/app/aprovacoes-pendentes/`, `src/modulos/admissao-rh/`, `src/modulos/funcionarios/criar-funcionario-no-banco.ts`.
 
+**Adaptação da interface `4cc8780` em andamento.** O resumo e a lista de aprovações consultam `AdmissaoRh` por empresa em `rotas-aprovacoes-pendentes-origem.ts`. A recusa usa a decisão auditada do backend. A aprovação só libera acesso quando há exatamente um papel operacional com o mesmo nome do cargo; caso contrário, devolve conflito e não cria conta. A lista de contratos retorna vazia porque este contrato da origem ainda não está persistido na `main2`; o resultado da aprovação informa que o envio não ocorreu. A criação e assinatura de contratos continuam pendentes.
+
 ### 6.35 Pessoas → Controle de ponto, Terminal de ponto e Comprovantes
 
 O Terminal usa o login do colaborador associado ao Funcionário da empresa. O horário da marcação vem do servidor PostgreSQL e é exibido no fuso de Brasília.
@@ -5501,6 +5505,8 @@ O Terminal usa o login do colaborador associado ao Funcionário da empresa. O ho
 O PostgreSQL bloqueia alterações e exclusões das marcações originais e dos ajustes. O espelho usa o calendário da empresa e a jornada atualmente vinculada ao funcionário. Leituras no mesmo minuto ficam no histórico e entram uma vez nas horas consideradas. O funcionário só consulta os próprios comprovantes. A gestão usa `ponto:view` e `ponto:edit`, mais acesso à página. A implantação cobre registro interno por sessão, espelho e comprovante de marcação. Integração com leitor biométrico, arquivos fiscais de ponto, abonos e cálculo de folha seguem pendentes de implementação e homologação.
 
 **Onde olhar no código.** `frontend/app/terminal-ponto/`, `frontend/app/comprovante-ponto/`, `frontend/app/pessoas/controle-ponto/`, `src/modulos/ponto/`, `prisma/schema.prisma`.
+
+**Adaptação da interface `4cc8780` em andamento.** O card **Ponto hoje** e **Meus comprovantes** recebem leitura da empresa ativa por `rotas-meu-ponto-origem.ts`; a consulta de comprovante exige vínculo do usuário com o funcionário. A interface copiada ainda pede outros contratos de ponto sem equivalência no backend, listados no inventário da migração.
 
 ### 6.36 Pessoas → Férias e Vale-transporte
 

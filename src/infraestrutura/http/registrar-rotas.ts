@@ -39,6 +39,9 @@ import { rotasExpedicaoVendas } from '../../modulos/expedicao-vendas/rotas-exped
 import { rotasMissoesVenda } from '../../modulos/missoes-venda/rotas-missoes-venda.js'
 import { rotasAdmissaoRh } from '../../modulos/admissao-rh/rotas-admissao-rh.js'
 import { rotasPonto } from '../../modulos/ponto/rotas-ponto.js'
+import { rotasMeuPontoOrigem } from '../../modulos/ponto/rotas-meu-ponto-origem.js'
+import { rotasAprovacoesPendentesOrigem } from '../../modulos/admissao-rh/rotas-aprovacoes-pendentes-origem.js'
+import { rotasMissoesSeparacaoOrigem } from '../../modulos/missoes-venda/rotas-missoes-separacao-origem.js'
 import { rotasBeneficiosRh } from '../../modulos/beneficios-rh/rotas-beneficios-rh.js'
 import { rotasNotasFiscais } from '../../modulos/notas-fiscais/rotas-notas-fiscais.js'
 import { rotasDevolucoesVenda } from '../../modulos/devolucoes-venda/rotas-devolucoes-venda.js'
@@ -92,8 +95,11 @@ export async function registrarRotas(aplicacao: FastifyInstance): Promise<void> 
   await aplicacao.register(rotasEstoqueEnderecos, { prefix: '/estoque-enderecos' })
   await aplicacao.register(rotasExpedicaoVendas, { prefix: '/logistica' })
   await aplicacao.register(rotasMissoesVenda, { prefix: '/missoes-wms' })
+  await aplicacao.register(rotasMissoesSeparacaoOrigem, { prefix: '/missoes-separacao' })
   await aplicacao.register(rotasAdmissaoRh, { prefix: '/admissoes-rh' })
+  await aplicacao.register(rotasAprovacoesPendentesOrigem, { prefix: '/aprovacoes-pendentes' })
   await aplicacao.register(rotasPonto, { prefix: '/ponto' })
+  await aplicacao.register(rotasMeuPontoOrigem, { prefix: '/meu-ponto' })
   await aplicacao.register(rotasBeneficiosRh, { prefix: '/beneficios-rh' })
   await aplicacao.register(rotasNotasFiscais, { prefix: '/notas-fiscais' })
   await aplicacao.register(rotasDevolucoesVenda, { prefix: '/devolucoes-venda' })
