@@ -44,6 +44,11 @@ it.skipIf(!executar)('grava e reabre o vale-transporte na empresa correta', asyn
       optaValeTransporte: false, trechos: [], motivo: '',
     }, outraEmpresa)).statusCode).toBe(404)
     expect((await chamar('GET', '/', undefined, outraEmpresa)).json().funcionarios).toEqual([])
+    const naoUsa = await chamar('POST', '/' + funcionario.id + '/aprovar', {
+      optaValeTransporte: false, trechos: [{ linhaId: linha.id, vezesPorDia: 2 }], motivo: '',
+    })
+    expect(naoUsa.statusCode).toBe(200)
+    expect((await chamar('GET', '/')).json().funcionarios[0]).toMatchObject({ situacao: 'nao_usa', aprovado: [], custoAprovado: 0 })
   } finally {
     for (const id of empresas) await db.valeTransporteRegistro.deleteMany({ where: { companyId: id } })
     for (const id of empresas) await db.company.delete({ where: { id } }).catch(() => undefined)

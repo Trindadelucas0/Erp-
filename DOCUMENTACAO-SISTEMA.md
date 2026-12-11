@@ -1,6 +1,6 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.3 — Vida do cliente
+**Versão do sistema:** 1.51.4 — Vida do cliente
 **Última atualização:** 11/12/2026 (Vale-transporte conectado ao Fastify; demais telas da interface copiada ainda em adaptação)
 
 ## 1. Modo correção de bug
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.4 — Vida do cliente (11/12/2026).** Vale-transporte descarta trechos antigos ao registrar que o funcionário não usa o benefício e valida trajetos novos antes de gravar.
 - **1.51.3 — Vida do cliente (11/12/2026).** Pessoas → Vale-transporte lê linhas, teto e trajetos por empresa ativa no PostgreSQL; o RH salva o teto e aprova trajetos pela API Fastify com as permissões existentes. As demais telas da interface copiada continuam em adaptação.
 - **1.51.2 — Vida do cliente (11/12/2026).** Logística → Saldo por endereço lê produtos e posições no contrato Fastify, permite ajuste seguro e geração de guarda, além de consultar etiquetas, caminho e indicadores disponíveis no PostgreSQL. As demais telas da interface copiada continuam em adaptação.
 - **1.51.1 — Vida do cliente (11/12/2026).** A interface da revisão `cliente/design` em `4cc8780` foi copiada para a `main2` como etapa de integração. A API JSON da origem não foi copiada. Ações que dependem de contratos ainda não adaptados ao Fastify não estão homologadas; esta versão não está pronta para produção. A rota exclusiva `/relatorios-financeiros` foi retirada.
@@ -490,7 +491,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.51.3 — Vida do cliente |
+| Versão do sistema  | 1.51.4 — Vida do cliente |
 | Última atualização | 09/12/2026 (Vendas → Vida do cliente, Compras → Vida do fornecedor, condições de pagamento, TEF local, agentes e premiações) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -796,8 +797,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.51.1 | Vida do cliente | Cópia visual da interface da origem na main2; ações ainda em adaptação ao Fastify/PostgreSQL. A rota exclusiva `/relatorios-financeiros` foi retirada. Não homologada para produção. | Telas da origem |
 | 1.51.2 | Vida do cliente | Correção da lista e do histórico de Saldo por endereço, ajuste seguro, guarda, etiquetas, caminho e indicadores disponíveis. Interface completa ainda não homologada. | `/saldos-endereco` |
 | 1.51.3 | Vida do cliente | Trajetos e teto do vale-transporte lidos e gravados pela API Fastify na empresa ativa. Interface completa ainda não homologada. | `/pessoas/vale-transporte` |
+| 1.51.4 | Vida do cliente | Ao marcar que não usa vale-transporte, trajetos antigos não são gravados na nova decisão. | `/pessoas/vale-transporte` |
 
-**Versão vigente:** 1.51.3 — Vida do cliente.
+**Versão vigente:** 1.51.4 — Vida do cliente.
 
 ### Endereços em desenvolvimento local
 
@@ -5523,6 +5525,8 @@ O PostgreSQL bloqueia alterações e exclusões das marcações originais e dos 
 **Vale-transporte.** Cada linha grava nome, tipo, tarifa e estado. Em **Meu trajeto** o funcionário vinculado ao login declara sua opção e usa linhas ativas da empresa. Cada trecho indica quantas viagens são feitas ao dia. Em **Trajetos**, o RH pode aprovar ou ajustar com motivo. Uma declaração nova fica pendente e conserva o trajeto previamente aprovado. O custo atual usa a tarifa cadastrada e o histórico registra a tarifa vigente na decisão. O teto diário gera alerta. [Decreto 10.854/2021, disposições sobre vale-transporte](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/decreto/d10854.htm)
 
 **Como usar:** em **Pessoas → Vale-transporte**, confira as linhas e tarifas na aba **Linhas e tarifas**. Em **Trajetos**, abra um funcionário, selecione as conduções e quantas viagens faz por dia, informe o motivo se ajustar uma declaração pendente e clique em **Salvar e aprovar trajeto**. O teto diário é opcional; ao salvar, a API grava o valor para a empresa ativa. A tela consulta `GET /vale-transporte` e envia `PUT /vale-transporte/config` e `POST /vale-transporte/:id/aprovar` ao Fastify; o servidor valida permissão, empresa e linhas antes de gravar no PostgreSQL.
+
+Se o funcionário deixar de usar o vale-transporte, desmarque a opção e salve. O servidor descarta os trechos que ainda estiverem selecionados no formulário; uma nova aprovação de uso exige ao menos uma linha válida, sem repetição.
 
 A gestão exige acesso à página e `beneficios-rh:view`, `beneficios-rh:edit` para cadastro e `beneficios-rh:approve` para aprovações e programação. O próprio trajeto exige vínculo ativo do usuário com o funcionário para declarar. Férias ainda depende da conferência de faltas pelo RH, e integrações com admissão, geolocalização de linhas, contracheque e folha seguem pendentes.
 

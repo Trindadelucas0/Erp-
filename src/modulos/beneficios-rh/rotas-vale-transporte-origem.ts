@@ -90,9 +90,13 @@ export async function rotasValeTransporteOrigem(app: FastifyInstance) {
     const declaracao = await clientePrisma.valeTransporteRegistro.findFirst({ where: {
       companyId: contexto.companyId, funcionarioId: params.data.id, tipo: 'declaracao',
     }, orderBy: [{ criadoEm: 'desc' }, { id: 'desc' }], select: { id: true } })
+    const trechos = entrada.data.optaValeTransporte ? entrada.data.trechos : []
+    if (entrada.data.optaValeTransporte && (!trechos.length || new Set(trechos.map((t) => t.linhaId)).size !== trechos.length)) {
+      throw new ErroDaAplicacao('Confira as linhas do trajeto.', 400)
+    }
     await registrarTrajeto(contexto, {
       opta: entrada.data.optaValeTransporte,
-      trechos: entrada.data.trechos.map((t) => ({ linhaId: t.linhaId, repeticoes: t.vezesPorDia })),
+      trechos: trechos.map((t) => ({ linhaId: t.linhaId, repeticoes: t.vezesPorDia })),
       motivo: entrada.data.motivo, operacaoId: randomUUID(), declaracaoId: declaracao?.id ?? null,
     }, params.data.id)
     return { ok: true }
