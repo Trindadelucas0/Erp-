@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.2 — Vida do cliente
-**Última atualização:** 11/12/2026 (correção do contrato de Saldo por endereço; demais telas da interface copiada ainda em adaptação)
+**Versão do sistema:** 1.51.3 — Vida do cliente
+**Última atualização:** 11/12/2026 (Vale-transporte conectado ao Fastify; demais telas da interface copiada ainda em adaptação)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.3 — Vida do cliente (11/12/2026).** Pessoas → Vale-transporte lê linhas, teto e trajetos por empresa ativa no PostgreSQL; o RH salva o teto e aprova trajetos pela API Fastify com as permissões existentes. As demais telas da interface copiada continuam em adaptação.
 - **1.51.2 — Vida do cliente (11/12/2026).** Logística → Saldo por endereço lê produtos e posições no contrato Fastify, permite ajuste seguro e geração de guarda, além de consultar etiquetas, caminho e indicadores disponíveis no PostgreSQL. As demais telas da interface copiada continuam em adaptação.
 - **1.51.1 — Vida do cliente (11/12/2026).** A interface da revisão `cliente/design` em `4cc8780` foi copiada para a `main2` como etapa de integração. A API JSON da origem não foi copiada. Ações que dependem de contratos ainda não adaptados ao Fastify não estão homologadas; esta versão não está pronta para produção. A rota exclusiva `/relatorios-financeiros` foi retirada.
 - **1.51.0 — Vida do cliente (09/12/2026).** Vendas ganha Vida do cliente e Compras ganha Vida do fornecedor. Configurações passa a gravar condições de pagamento, TEF só no computador local, agentes de consulta e a distribuição de trabalho da logística. Salários aceita premiações por cargo. A espera por pagamento em Configurações → Vendas é em horas. Contas a receber mostra a data civil do vencimento. O pedido mostra o título das parcelas conforme a forma recebida no caixa. Boleto bancário continua fora desta versão.
@@ -489,7 +490,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.51.2 — Vida do cliente |
+| Versão do sistema  | 1.51.3 — Vida do cliente |
 | Última atualização | 09/12/2026 (Vendas → Vida do cliente, Compras → Vida do fornecedor, condições de pagamento, TEF local, agentes e premiações) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -794,8 +795,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.51.0 | Vida do cliente | Histórico de cliente e fornecedor, condições de pagamento, TEF local, agentes, distribuição logística e premiações. | `/vida-cliente`, `/vida-fornecedor`, `/configuracoes`, `/pessoas/salarios` |
 | 1.51.1 | Vida do cliente | Cópia visual da interface da origem na main2; ações ainda em adaptação ao Fastify/PostgreSQL. A rota exclusiva `/relatorios-financeiros` foi retirada. Não homologada para produção. | Telas da origem |
 | 1.51.2 | Vida do cliente | Correção da lista e do histórico de Saldo por endereço, ajuste seguro, guarda, etiquetas, caminho e indicadores disponíveis. Interface completa ainda não homologada. | `/saldos-endereco` |
+| 1.51.3 | Vida do cliente | Trajetos e teto do vale-transporte lidos e gravados pela API Fastify na empresa ativa. Interface completa ainda não homologada. | `/pessoas/vale-transporte` |
 
-**Versão vigente:** 1.51.2 — Vida do cliente.
+**Versão vigente:** 1.51.3 — Vida do cliente.
 
 ### Endereços em desenvolvimento local
 
@@ -5519,6 +5521,8 @@ O PostgreSQL bloqueia alterações e exclusões das marcações originais e dos 
 **Férias.** A tela apresenta períodos aquisitivos derivados da admissão. O RH confirma as faltas sem justificativa de um período completo e registra a referência conferida. O saldo usa essa conferência e as programações vigentes. A programação exige vínculo ativo, respeito ao saldo, ao fracionamento, ao limite de abono e às datas já ocupadas. A escolha do descanso semanal e o calendário de feriados da empresa são usados para validar o início. Avisos sinalizam programação sem comunicação registrada, antecedência inferior a 30 dias e fim após o limite do período concessivo. Cancelamentos anteriores ao início conservam motivo, responsável e data. [CLT, arts. 130, 134, 135 e 143](https://www.planalto.gov.br/ccivil_03/decreto-lei/del5452compilado.htm)
 
 **Vale-transporte.** Cada linha grava nome, tipo, tarifa e estado. Em **Meu trajeto** o funcionário vinculado ao login declara sua opção e usa linhas ativas da empresa. Cada trecho indica quantas viagens são feitas ao dia. Em **Trajetos**, o RH pode aprovar ou ajustar com motivo. Uma declaração nova fica pendente e conserva o trajeto previamente aprovado. O custo atual usa a tarifa cadastrada e o histórico registra a tarifa vigente na decisão. O teto diário gera alerta. [Decreto 10.854/2021, disposições sobre vale-transporte](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/decreto/d10854.htm)
+
+**Como usar:** em **Pessoas → Vale-transporte**, confira as linhas e tarifas na aba **Linhas e tarifas**. Em **Trajetos**, abra um funcionário, selecione as conduções e quantas viagens faz por dia, informe o motivo se ajustar uma declaração pendente e clique em **Salvar e aprovar trajeto**. O teto diário é opcional; ao salvar, a API grava o valor para a empresa ativa. A tela consulta `GET /vale-transporte` e envia `PUT /vale-transporte/config` e `POST /vale-transporte/:id/aprovar` ao Fastify; o servidor valida permissão, empresa e linhas antes de gravar no PostgreSQL.
 
 A gestão exige acesso à página e `beneficios-rh:view`, `beneficios-rh:edit` para cadastro e `beneficios-rh:approve` para aprovações e programação. O próprio trajeto exige vínculo ativo do usuário com o funcionário para declarar. Férias ainda depende da conferência de faltas pelo RH, e integrações com admissão, geolocalização de linhas, contracheque e folha seguem pendentes.
 
