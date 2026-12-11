@@ -21,12 +21,42 @@ import { cn } from '@/lib/utils'
 type Movimento = {
   id: string
   produtoId: string
+  produtoNome?: string
   endereco: string
   delta: number
   saldo: number
   motivo: string
   usuarioNome: string
   em: string
+}
+
+type SaldoApi = {
+  id: string; nomeVenda: string; sku: string | null; unidade: string; fisico: number
+  reservado: number; enderecado: number; semEndereco: number
+  enderecosEstoque: { endereco: string }[]
+  posicoes: { id: string; lote: string; quantidade: string; endereco: {
+    codigoCompleto: string; area: string; tipoEndereco: string; status: string; ativo: boolean
+  } }[]
+}
+type MovimentoApi = {
+  id: string; anterior: string; quantidade: string; motivo: string; createdAt: string
+  produto: string; endereco: string; operador: string
+}
+
+function saldoParaTela(l: SaldoApi): LinhaSaldoProduto {
+  return {
+    produtoId: l.id, produtoNome: l.nomeVenda, sku: l.sku, unidade: l.unidade,
+    estoque: l.fisico, controlaEndereco: l.posicoes.length > 0,
+    enderecado: l.enderecado, emExpedicao: l.reservado, semEndereco: l.semEndereco,
+    enderecos: l.posicoes.map((p) => ({
+      endereco: p.endereco.codigoCompleto, area: p.endereco.area || null,
+      bloqueadoAteContagem: !p.endereco.ativo || p.endereco.status !== 'ativo',
+      tipo: p.endereco.tipoEndereco === 'PP' ? 'picking' : 'pulmao',
+      minimo: 0, capacidade: 0,
+      noCadastro: l.enderecosEstoque.some((e) => e.endereco === p.endereco.codigoCompleto),
+      quantidade: Number(p.quantidade), reservado: 0,
+    })),
+  }
 }
 
 const ROTULO_TIPO: Record<string, string> = { picking: 'Picking', pulmao: 'Pulmão' }
@@ -44,6 +74,8 @@ function ConteudoSaldos() {
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
   const [produtoId, setProdutoId] = useState('')
+  const [loteAjuste, setLoteAjuste] = useState('')
+  const [saldosApi, setSaldosApi] = useState<SaldoApi[]>([])
   const [endereco, setEndereco] = useState('')
   const [quantidade, setQuantidade] = useState('')
   const [motivo, setMotivo] = useState('')
@@ -55,11 +87,17 @@ function ConteudoSaldos() {
   const carregar = useCallback(async () => {
     try {
       const [s, m] = await Promise.all([
-        clienteHttp.get<{ linhas: LinhaSaldoProduto[] }>('/estoque-enderecos', { params: { q: termo || undefined } }),
-        clienteHttp.get<{ movimentos: Movimento[] }>('/estoque-enderecos/movimentos'),
+        clienteHttp.get<{ linhas: SaldoApi[] }>('/estoque-enderecos', { params: { q: termo || undefined } }),
+        clienteHttp.get<{ movimentos: MovimentoApi[] }>('/estoque-enderecos/movimentos'),
       ])
-      setLinhas(s.data.linhas)
-      setMovimentos(m.data.movimentos)
+      setSaldosApi(s.data.linhas)
+      setLinhas(s.data.linhas.map(saldoParaTela))
+      setMovimentos(m.data.movimentos.map((registro) => ({
+        id: registro.id, produtoId: '', produtoNome: registro.produto, endereco: registro.endereco,
+        delta: Number(registro.quantidade) - Number(registro.anterior),
+        saldo: Number(registro.quantidade), motivo: registro.motivo,
+        usuarioNome: registro.operador, em: registro.createdAt,
+      })))
       setErro('')
     } catch (e) {
       setErro(extrairMensagemApi(e, 'Não foi possível carregar os saldos por endereço.'))
@@ -74,6 +112,8 @@ function ConteudoSaldos() {
     setProdutoId(l.produtoId)
     setEndereco(codigo)
     setQuantidade(String(atual).replace('.', ','))
+    const posicoes = saldosApi.find((s) => s.id === l.produtoId)?.posicoes.filter((p) => p.endereco.codigoCompleto === codigo) ?? []
+    setLoteAjuste(posicoes.length === 1 ? posicoes[0]!.lote : '')
     setAviso(null)
     document.getElementById('ajuste-quantidade')?.focus()
   }
@@ -83,7 +123,13 @@ function ConteudoSaldos() {
     setSalvando(true)
     setAviso(null)
     try {
-      await clienteHttp.post('/estoque-enderecos/ajuste', { produtoId, endereco, quantidade, motivo })
+      const posicoes = saldosApi.find((s) => s.id === produtoId)?.posicoes.filter((p) => p.endereco.codigoCompleto.toUpperCase() === endereco.trim().toUpperCase()) ?? []
+      if (posicoes.length > 1) throw new Error('Há vários lotes neste endereço. Faça o ajuste na operação de estoque por lote.')
+      const posicao = posicoes[0]
+      await clienteHttp.post('/estoque-enderecos/ajuste', {
+        produtoId, endereco, lote: posicao?.lote ?? loteAjuste,
+        quantidade, saldoEsperado: posicao?.quantidade ?? '0', operacaoId: crypto.randomUUID(), motivo,
+      })
       setAviso({ tipo: 'ok', texto: `Saldo de ${endereco.toUpperCase()} ajustado para ${quantidade}.` })
       setQuantidade('')
       setMotivo('')
@@ -254,7 +300,7 @@ function ConteudoSaldos() {
                   </span>
                 </div>
               ) : null}
-              {avisoGuarda?.produtoId === l.produtoId ? (
+              {avisoGuarda && avisoGuarda.produtoId === l.produtoId ? (
                 <p
                   role={avisoGuarda.tipo === 'erro' ? 'alert' : 'status'}
                   className={cn('mt-1 text-sm', avisoGuarda.tipo === 'erro' ? 'text-destructive' : 'text-emerald-700')}
@@ -347,7 +393,7 @@ function ConteudoSaldos() {
                 {movimentos.slice(0, 50).map((m) => (
                   <tr key={m.id} className="border-b border-border last:border-0">
                     <td className="px-3 py-2">{dataHora(m.em)}</td>
-                    <td className="px-3 py-2">{nomeProduto(m.produtoId)}</td>
+                    <td className="px-3 py-2">{m.produtoNome ?? nomeProduto(m.produtoId)}</td>
                     <td className="px-3 py-2 font-mono">{m.endereco}</td>
                     <td className="px-3 py-2 text-right tabular-nums">
                       {m.delta > 0 ? '+' : ''}

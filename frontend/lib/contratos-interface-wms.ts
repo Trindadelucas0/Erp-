@@ -156,12 +156,12 @@ export type IndicadoresWms = {
   acuraciaInventario: { percentual: number | null; contagens: number; certas: number; periodoDias: number }
   ocupacao: { percentual: number | null; ocupados: number; enderecosAtivos: number }
   semEndereco: { produtos: number; unidades: number }
-  pickingsAbaixoDoMinimo: number
+  pickingsAbaixoDoMinimo: number | null
   enderecosBloqueados: number
   guarda: { abertas: number; concluidas30Dias: number; tempoMedioHoras: number | null }
   reposicoesAbertas: number
   contagensAbertas: number
-  contagensVencidas: number
-  enderecosPorClasse: Record<'A' | 'B' | 'C', number>
+  contagensVencidas: number | null
+  enderecosPorClasse: Record<'A' | 'B' | 'C', number | null>
   entregasNoPrazo: { percentual: number | null; entregas: number; noPrazo: number; periodoDias: number }
 }

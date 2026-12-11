@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.1 — Vida do cliente
-**Última atualização:** 11/12/2026 (cópia da interface da origem para main2; contratos com a API ainda em adaptação)
+**Versão do sistema:** 1.51.2 — Vida do cliente
+**Última atualização:** 11/12/2026 (Confirmar devolução adaptada ao contrato Fastify; demais telas da interface copiada ainda em adaptação)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.2 — Vida do cliente (11/12/2026).** Logística → Confirmar devolução passou a carregar a fila paginada e a ficha de cada solicitação pelo contrato Fastify, com conferência por item, qualidade, endereço e restituição. A validação completa das demais telas da interface copiada continua pendente.
 - **1.51.1 — Vida do cliente (11/12/2026).** A interface da revisão `cliente/design` em `4cc8780` foi copiada para a `main2` como etapa de integração. A API JSON da origem não foi copiada. Ações que dependem de contratos ainda não adaptados ao Fastify não estão homologadas; esta versão não está pronta para produção. A rota exclusiva `/relatorios-financeiros` foi retirada.
 - **1.51.0 — Vida do cliente (09/12/2026).** Vendas ganha Vida do cliente e Compras ganha Vida do fornecedor. Configurações passa a gravar condições de pagamento, TEF só no computador local, agentes de consulta e a distribuição de trabalho da logística. Salários aceita premiações por cargo. A espera por pagamento em Configurações → Vendas é em horas. Contas a receber mostra a data civil do vencimento. O pedido mostra o título das parcelas conforme a forma recebida no caixa. Boleto bancário continua fora desta versão.
 - **1.50.13 — Contracheques (07/12/2026).** A atualização do banco registra as permissões de Pessoas para atribuição aos perfis de Cargos, Jornadas, Funcionários e Feriados.
@@ -119,10 +120,12 @@ flowchart LR
 - Concluir está desabilitado: selecionar ao menos uma linha de cada lado e conferir se as somas assinadas fecham em centavos.
 - Desvincular não apaga o pagamento: comportamento esperado; o vínculo é desfeito, mas título e baixa permanecem.
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
+- Em **Confirmar devolução**, a fila não aparece ou a página falha ao abrir: conferir `GET /devolucoes-venda/conferencia` (resposta `lista` paginada), `GET /devolucoes-venda/conferencia/:id` e `frontend/app/confirmar-devolucao/page.tsx`.
 
 ### 3.8 Mapa comercial
 
 **Interface da origem na main2 (em adaptação):** telas copiadas → conexão das ações ao ERP → conferência de gravação, permissões e uso. A presença da tela ainda não confirma que seus botões estejam operacionais.
+- Em **Logística → Confirmar devolução**, escolha a solicitação na fila, confira cada produto pelo código, registre condição, foto e endereço WMS quando o produto controla estoque, confira a restituição e confirme o recebimento. A fila vem do ERP e mostra as solicitações da empresa ativa.
 
 **Convocação com agrupamento:** marque a opção no coletor antes de receber a convocação. Confira os pedidos oferecidos, aceite e use a caixa indicada em cada venda.
 
@@ -5429,6 +5432,8 @@ Cargos e jornadas em uso podem ser inativados. Se houver tentativa de exclusão,
 
 **Onde olhar no código:** `frontend/app/saldos-endereco/page.tsx`, `src/modulos/estoque-enderecos/`, `src/modulos/estoque/repositorio-estoque.ts` e os modelos `EstoquePosicao` e `EstoquePosicaoMovimento`.
 
+**Adaptação da interface `4cc8780` em andamento:** a lista de produtos e posições converte o contrato do Fastify (`nomeVenda`, `fisico`, `posicoes`) para a tela copiada; o histórico exibe as contagens gravadas no PostgreSQL. Ajustar saldo envia lote, saldo esperado e identificador único para proteger contra repetição e mudança concorrente. O painel lê etiquetas, caminho e indicadores calculáveis da empresa ativa; os indicadores sem base equivalente no modelo atual aparecem como indisponíveis. A guarda automática, reposição por mínimo, plano ABC e decisão de inventário ainda exigem reconciliação funcional antes de produção. O ajuste visual não muda o desenho da origem.
+
 ### 6.32 Logística → Entregas e Totem de retirada
 
 **Como usar:** confirme o pagamento de um pedido convertido e conclua a separação. Em **Entregas**, é possível **Agendar**, selecionar um entregador no momento de **Confirmar saída** e depois **Confirmar entrega**. Para retirada, use **Confirmar retirada** no balcão ou **Gerar código** para o cliente informar no **Totem de retirada**.
@@ -5537,6 +5542,8 @@ As rotas exigem sessão, empresa ativa e as permissões `fiscal-emissao:view`, `
 Em **Devoluções de venda**, selecione uma venda expedida paga por dinheiro, Pix, cartão ou crédito do cliente, informe quantidades e motivo. Cada solicitação em aberto reduz o saldo disponível para novas solicitações. O cancelamento anterior ao recebimento libera o saldo e mantém histórico.
 
 Em **Confirmar devolução**, outro operador lê código e quantidade, classifica o item e anexa uma foto de até 3 MB. Produtos de revenda voltam a endereço ativo. Avarias vão para endereço bloqueado de quarentena, com bloqueio da quantidade no estoque geral. A confirmação exige plano de despesa e vencimento, e gera título para o cliente cadastrado quando houver valor a reembolsar. A transação guarda estado e histórico, lança o estoque e atualiza o lote. A fila de logística omite valores. As fotos ficam protegidas por sessão, empresa e permissão.
+
+Na interface da main2, a fila usa `GET /devolucoes-venda/conferencia?pagina=N` (`lista`, `total`, 25 por página). **Conferir** carrega a ficha por ID, a prévia de restituição e os planos ativos. Cada leitura envia item, código, uma unidade e identificador de operação. A qualidade envia condição, foto JPG/PNG, endereço e lote quando aplicável. **Confirmar recebimento** só habilita após todas as quantidades e fotos; se houver valor financeiro, exige plano e vencimento. Resposta inválida da fila aparece como erro na tela.
 
 Na devolução de venda paga com crédito, **Crédito a restituir** usa a proporção dos pagamentos gravados e o total já restituído. O conferente aprova a prévia em `GET /devolucoes-venda/conferencia/:id/restituicao` e a API verifica o valor novamente ao receber. O ERP recompõe os títulos originais, guarda o vínculo com cada uso em `CreditoClienteRestituicao` e registra **Valor do reembolso** em Contas a Pagar quando houver saldo restante. O vencimento permanece obrigatório para qualquer título gerado.
 

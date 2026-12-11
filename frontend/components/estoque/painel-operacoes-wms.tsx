@@ -196,16 +196,16 @@ export function PainelOperacoesWms({ podeGravar, aoMudar }: { podeGravar: boolea
         {
           id: 'picking',
           rotulo: 'Pickings abaixo do mínimo',
-          valor: String(indicadores.pickingsAbaixoDoMinimo),
+          valor: indicadores.pickingsAbaixoDoMinimo == null ? '—' : String(indicadores.pickingsAbaixoDoMinimo),
           detalhe: `${indicadores.reposicoesAbertas} reposição(ões) aberta(s)`,
-          alerta: indicadores.pickingsAbaixoDoMinimo > 0,
+          alerta: (indicadores.pickingsAbaixoDoMinimo ?? 0) > 0,
         },
         {
           id: 'contagens',
           rotulo: 'Contagens vencidas',
-          valor: String(indicadores.contagensVencidas),
+          valor: indicadores.contagensVencidas == null ? '—' : String(indicadores.contagensVencidas),
           detalhe: `${indicadores.contagensAbertas} em aberto · ${indicadores.enderecosBloqueados} endereço(s) bloqueado(s)`,
-          alerta: indicadores.contagensVencidas > 0,
+          alerta: (indicadores.contagensVencidas ?? 0) > 0,
         },
         {
           id: 'entregas',
@@ -216,7 +216,7 @@ export function PainelOperacoesWms({ podeGravar, aoMudar }: { podeGravar: boolea
         {
           id: 'curva',
           rotulo: 'Endereços por curva ABC',
-          valor: `A ${indicadores.enderecosPorClasse.A} · B ${indicadores.enderecosPorClasse.B} · C ${indicadores.enderecosPorClasse.C}`,
+          valor: `A ${indicadores.enderecosPorClasse.A ?? '—'} · B ${indicadores.enderecosPorClasse.B ?? '—'} · C ${indicadores.enderecosPorClasse.C ?? '—'}`,
           detalhe: 'Pelo valor que saiu nos últimos 90 dias',
         },
       ]

@@ -1,349 +1,174 @@
 'use client'
 
-/**
- * Logística › Confirmar devolução. O cliente entrega a mercadoria; aqui aparece só
- * o que volta (sem valores). Bipa cada unidade pelo código de barras, registra a condição
- * com foto e dá a baixa (com senha): sai a nota de entrada, o estoque volta e é gerada a
- * requisição de guardar — que outra pessoa precisa executar.
- */
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ProtegerRota } from '@/components/compartilhado/proteger-rota'
-import { ModalConfirmacaoComSenha } from '@/components/compartilhado/modal-confirmacao-com-senha'
-import { cabecalhoConfirmacao } from '@/components/compartilhado/confirmacao-com-senha'
-import { ConferenciaQualidadeForm, RegistroQualidade, type DadosQualidade } from '@/components/compartilhado/conferencia-qualidade'
-import { Button } from '@/components/ui/button'
 import { CardPadrao } from '@/components/ui/card-padrao'
+import { Button } from '@/components/ui/button'
+import { SelectPadrao } from '@/components/ui/select-padrao'
 import { TituloPagina } from '@/components/ui/titulo-pagina'
 import { classesCampo } from '@/components/ui/classes-campo'
-import { Aviso, LinhaVazia, LinhasCarregando, Th, dataBr, mensagemDeErroApi } from '@/components/pessoas/comum'
+import { Aviso, LinhaVazia, LinhasCarregando, Th, hojeIsoLocal, mensagemDeErroApi } from '@/components/pessoas/comum'
 import { clienteHttp } from '@/services/api'
-import { ROTULO_STATUS_DEVOLUCAO, type ConferenciaQualidade, type StatusDevolucao } from '@/lib/devolucoes'
-import { cn } from '@/lib/utils'
+import { reduzirFoto } from '@/lib/foto-baixa'
 
-type ItemConferencia = {
-  itemId: string
-  codigo: string
-  descricao: string
-  unidade: string
-  quantidade: number
-  codigoBarras: string | null
-  conferida: number
-  qualidade: ConferenciaQualidade | null
+type Linha = { id: string; criadaEm: string; venda: { numero: number; clienteNome: string } }
+type Item = {
+  id: string; descricao: string; codigo: string | null; unidade: string; quantidade: string; conferida: string
+  condicao: 'revenda' | 'avariada' | null; temFoto: boolean; controlaEstoque: boolean
 }
-
-type Pendente = {
-  id: string
-  numero: string
-  data: string
-  pedidoNumero: string
-  clienteNome: string
-  solicitadaPor: string
-  itens: ItemConferencia[]
-  pendencia: string
-}
-
-type Recente = {
-  id: string
-  numero: string
-  clienteNome: string
-  status: StatusDevolucao
-  recebimento: { pessoaNome: string; em: string } | null
-  notaFiscal: { numero: number } | null
-  avisoNota: string | null
-  requisicoesGuardar: number[]
-}
-
-const qtd = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 })
-const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+type Ficha = { id: string; venda: { numero: number; clienteNome: string }; itens: Item[] }
+type Previa = { usaCreditoDaVenda: boolean; credito: string; financeiro: string }
+type Plano = { id: string; nome: string }
+const moeda = (n: string) => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 function Conteudo() {
-  const [pendentes, setPendentes] = useState<Pendente[]>([])
-  const [recentes, setRecentes] = useState<Recente[]>([])
+  const [lista, setLista] = useState<Linha[]>([])
+  const [total, setTotal] = useState(0)
+  const [pagina, setPagina] = useState(1)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [mensagem, setMensagem] = useState('')
-  const [selecionadaId, setSelecionadaId] = useState<string | null>(null)
+  const [ficha, setFicha] = useState<Ficha | null>(null)
+  const [previa, setPrevia] = useState<Previa | null>(null)
+  const [planos, setPlanos] = useState<Plano[]>([])
+  const [planoId, setPlanoId] = useState('')
+  const [vencimento, setVencimento] = useState(hojeIsoLocal)
+  const [restituicao, setRestituicao] = useState('reembolso')
+  const [itemId, setItemId] = useState('')
   const [codigo, setCodigo] = useState('')
-  const [erroBip, setErroBip] = useState('')
-  const [okBip, setOkBip] = useState('')
-  const [bipando, setBipando] = useState(false)
-  const [qualidadeItem, setQualidadeItem] = useState<string | null>(null)
-  const [confirmando, setConfirmando] = useState(false)
-  const [baixando, setBaixando] = useState(false)
-  const campoBip = useRef<HTMLInputElement>(null)
+  const [condicao, setCondicao] = useState<'revenda' | 'avariada'>('revenda')
+  const [endereco, setEndereco] = useState('')
+  const [lote, setLote] = useState('')
+  const [foto, setFoto] = useState('')
+  const [ocupado, setOcupado] = useState(false)
 
   const carregar = useCallback(async () => {
     setCarregando(true)
+    try {
+      const { data } = await clienteHttp.get<{ lista: Linha[]; total: number }>('/devolucoes-venda/conferencia', { params: { pagina } })
+      if (!Array.isArray(data.lista)) throw new Error('A fila de devoluções retornou um formato inválido.')
+      setLista(data.lista)
+      setTotal(data.total)
+      setErro('')
+    } catch (falha) {
+      setErro(mensagemDeErroApi(falha, 'Não foi possível carregar a fila de devoluções.'))
+    } finally { setCarregando(false) }
+  }, [pagina])
+
+  useEffect(() => { void carregar() }, [carregar])
+
+  async function atualizarFicha(id: string) {
+    const { data } = await clienteHttp.get<Ficha>(`/devolucoes-venda/conferencia/${id}`)
+    setFicha(data)
+  }
+
+  async function abrir(id: string) {
+    setOcupado(true)
     setErro('')
     try {
-      const { data } = await clienteHttp.get<{ pendentes: Pendente[]; recentes: Recente[] }>('/devolucoes-venda/conferencia')
-      setPendentes(data.pendentes)
-      setRecentes(data.recentes)
-    } catch (falha) {
-      setErro(mensagemDeErroApi(falha, 'Não foi possível carregar as devoluções.'))
-    } finally {
-      setCarregando(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    void carregar()
-  }, [carregar])
-
-  const atual = pendentes.find((p) => p.id === selecionadaId) ?? null
-
-  function abrir(id: string) {
-    setSelecionadaId(id)
-    setCodigo('')
-    setErroBip('')
-    setOkBip('')
-    setQualidadeItem(null)
-    setMensagem('')
-    setTimeout(() => campoBip.current?.focus(), 50)
+      const [{ data: d }, { data: r }, { data: p }] = await Promise.all([
+        clienteHttp.get<Ficha>(`/devolucoes-venda/conferencia/${id}`),
+        clienteHttp.get<Previa>(`/devolucoes-venda/conferencia/${id}/restituicao`),
+        clienteHttp.get<Plano[]>('/devolucoes-venda/conferencia/planos'),
+      ])
+      if (!Array.isArray(d.itens) || !Array.isArray(p)) throw new Error('A ficha da devolução retornou um formato inválido.')
+      setFicha(d); setPrevia(r); setPlanos(p); setItemId(d.itens[0]?.id ?? '')
+      setPlanoId(''); setCodigo(''); setFoto(''); setMensagem('')
+    } catch (falha) { setErro(mensagemDeErroApi(falha, 'Não foi possível abrir a devolução.')) }
+    finally { setOcupado(false) }
   }
 
-  async function bipar(e: FormEvent) {
-    e.preventDefault()
-    if (!atual) return
-    const valor = codigo.trim()
-    if (!valor) return
-    setCodigo('')
-    setBipando(true)
-    setErroBip('')
-    setOkBip('')
+  async function bipar() {
+    if (!ficha || !itemId || !codigo.trim()) return
+    setOcupado(true); setErro('')
     try {
-      const { data } = await clienteHttp.post<{ itemId: string }>(`/devolucoes-venda/${atual.id}/bipar`, { valor })
+      await clienteHttp.post(`/devolucoes-venda/conferencia/${ficha.id}/bipar`, {
+        itemId, codigo: codigo.trim(), quantidade: '1', operacaoId: crypto.randomUUID(),
+      })
+      await atualizarFicha(ficha.id)
+      setCodigo(''); setMensagem('Unidade conferida.')
+    } catch (falha) { setErro(mensagemDeErroApi(falha, 'Não foi possível conferir o produto.')) }
+    finally { setOcupado(false) }
+  }
+
+  async function escolherFoto(arquivo?: File) {
+    if (!arquivo) return
+    try { setFoto(await reduzirFoto(arquivo)) }
+    catch (falha) { setErro(falha instanceof Error ? falha.message : 'Não foi possível ler a foto.') }
+  }
+
+  async function classificar() {
+    if (!ficha || !itemId || !foto) return
+    const item = ficha.itens.find((i) => i.id === itemId)
+    if (item?.controlaEstoque && !endereco.trim()) return setErro('Informe o endereço WMS de destino.')
+    setOcupado(true); setErro('')
+    try {
+      const [prefixo, base64] = foto.split(',', 2)
+      await clienteHttp.post(`/devolucoes-venda/conferencia/${ficha.id}/qualidade`, {
+        itemId, condicao, foto: { mimeType: prefixo.includes('image/png') ? 'image/png' : 'image/jpeg', base64 },
+        destinoCodigo: item?.controlaEstoque ? endereco.trim() : null,
+        lote: item?.controlaEstoque ? lote.trim() || null : null,
+      })
+      await atualizarFicha(ficha.id)
+      setFoto(''); setMensagem('Qualidade registrada.')
+    } catch (falha) { setErro(mensagemDeErroApi(falha, 'Não foi possível registrar a qualidade.')) }
+    finally { setOcupado(false) }
+  }
+
+  async function receber() {
+    if (!ficha || !previa) return
+    if (Number(previa.financeiro) > 0 && (!planoId || !vencimento)) return setErro('Informe plano de despesa e vencimento.')
+    setOcupado(true); setErro('')
+    try {
+      await clienteHttp.post(`/devolucoes-venda/conferencia/${ficha.id}/receber`, {
+        operacaoId: crypto.randomUUID(), restituicao,
+        ...(previa.usaCreditoDaVenda ? { creditoConferido: Number(previa.credito).toFixed(2) } : {}),
+        ...(Number(previa.financeiro) > 0 ? { planoFinanceiroId: planoId, vencimento } : {}),
+      })
+      setFicha(null); setPrevia(null); setMensagem('Devolução recebida.')
       await carregar()
-      const item = atual.itens.find((i) => i.itemId === data.itemId)
-      setOkBip(item ? `${item.descricao}: conferido +1.` : 'Conferido.')
-    } catch (falha) {
-      setErroBip(mensagemDeErroApi(falha, 'Código não aceito.'))
-    } finally {
-      setBipando(false)
-      campoBip.current?.focus()
-    }
+    } catch (falha) { setErro(mensagemDeErroApi(falha, 'Não foi possível receber a devolução.')) }
+    finally { setOcupado(false) }
   }
 
-  async function registrarQualidade(itemId: string, dados: DadosQualidade) {
-    if (!atual) return
-    try {
-      await clienteHttp.post(`/devolucoes-venda/${atual.id}/qualidade`, { itemId, ...dados })
-    } catch (falha) {
-      throw new Error(mensagemDeErroApi(falha, 'Não foi possível registrar a conferência.'))
-    }
-    setQualidadeItem(null)
-    await carregar()
-  }
+  const item = ficha?.itens.find((i) => i.id === itemId)
+  const pronta = !!ficha?.itens.length && ficha.itens.every((i) => Number(i.conferida) === Number(i.quantidade) && i.condicao && i.temFoto)
 
-  async function darBaixa(tokenConfirmacao: string) {
-    if (!atual) return
-    setBaixando(true)
-    try {
-      const { data } = await clienteHttp.post<{ devolucao: { numero: string; notaFiscal?: { numero: number } | null; avisoNota?: string | null; requisicoesGuardar?: number[] } }>(
-        `/devolucoes-venda/${atual.id}/receber`,
-        {},
-        cabecalhoConfirmacao(tokenConfirmacao)
-      )
-      const d = data.devolucao
-      setConfirmando(false)
-      setSelecionadaId(null)
-      setMensagem(
-        `Devolução nº ${d.numero} recebida.` +
-          (d.notaFiscal ? ` Nota de entrada nº ${d.notaFiscal.numero} gerada.` : d.avisoNota ? ` ${d.avisoNota}` : '') +
-          ` ${d.requisicoesGuardar?.length ?? 0} requisição(ões) de guardar criada(s) — outra pessoa precisa guardar.`
-      )
-      await carregar()
-    } catch (falha) {
-      throw new Error(mensagemDeErroApi(falha, 'Não foi possível dar baixa.'))
-    } finally {
-      setBaixando(false)
-    }
-  }
-
-  return (
-    <div className="min-w-0 space-y-4">
-      <TituloPagina caminho="Logística > Confirmar devolução">Confirmar devolução</TituloPagina>
-      {mensagem && <Aviso tipo="sucesso">{mensagem}</Aviso>}
-      {erro && <Aviso tipo="erro">{erro}</Aviso>}
-
-      <CardPadrao
-        titulo="1. Devoluções aguardando a mercadoria"
-        descricao="Solicitadas pelo vendedor. Escolha a do cliente que está entregando."
-        acoes={
-          <Button type="button" variant="outline" size="sm" onClick={() => void carregar()} disabled={carregando}>
-            Atualizar
-          </Button>
-        }
-      >
-        <div className="overflow-x-auto rounded-md border border-border">
-          <table className="w-full min-w-[640px] text-sm">
-            <caption className="sr-only">Devoluções aguardando a mercadoria</caption>
-            <thead>
-              <tr className="border-b border-border bg-muted/50">
-                <Th>Devolução</Th>
-                <Th>Cliente</Th>
-                <Th>Produtos</Th>
-                <Th>Situação</Th>
-                <Th className="sr-only">Ações</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {carregando && pendentes.length === 0 && <LinhasCarregando colunas={5} />}
-              {!carregando && pendentes.length === 0 && <LinhaVazia colunas={5}>Nenhuma devolução aguardando a mercadoria.</LinhaVazia>}
-              {pendentes.map((p) => (
-                <tr key={p.id} className={cn('border-b border-border align-top last:border-0', p.id === selecionadaId && 'bg-primary/5')}>
-                  <td className="px-2 py-2 font-medium">
-                    nº {p.numero}
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      {dataBr(p.data)} · pedido nº {p.pedidoNumero}
-                    </span>
-                  </td>
-                  <td className="px-2 py-2">{p.clienteNome}</td>
-                  <td className="px-2 py-2">
-                    {p.itens.map((i) => (
-                      <span key={i.itemId} className="block">
-                        {qtd(i.quantidade)} {i.unidade} · {i.descricao}
-                      </span>
-                    ))}
-                  </td>
-                  <td className="px-2 py-2 text-xs">{p.pendencia ? <span className="text-amber-700">{p.pendencia}</span> : <span className="text-emerald-700">Pronta para a baixa</span>}</td>
-                  <td className="px-2 py-2 text-right">
-                    <Button type="button" size="sm" variant={p.id === selecionadaId ? 'default' : 'outline'} onClick={() => abrir(p.id)} aria-label={`Conferir devolução ${p.numero}`}>
-                      {p.id === selecionadaId ? 'Conferindo' : 'Conferir'}
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </CardPadrao>
-
-      {atual && (
-        <CardPadrao
-          titulo={`2. Conferência da devolução nº ${atual.numero} — ${atual.clienteNome}`}
-          descricao="Bipe cada unidade pelo código de barras e registre a condição de cada produto com foto. Só aparece o que o cliente está devolvendo."
-        >
-          <form onSubmit={(e) => void bipar(e)} className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end">
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <label htmlFor="devolucao-codigo-barras" className="text-sm font-medium">
-                Bipe o código de barras do produto devolvido
-              </label>
-              <input
-                ref={campoBip}
-                id="devolucao-codigo-barras"
-                name="devolucao-codigo-barras"
-                autoComplete="off"
-                value={codigo}
-                onChange={(e) => setCodigo(e.target.value)}
-                disabled={bipando}
-                className={cn(classesCampo, 'min-h-12 text-base')}
-              />
-            </div>
-            <Button type="submit" className="min-h-12" disabled={bipando || !codigo.trim()}>
-              Conferir código
-            </Button>
-          </form>
-          {okBip && (
-            <p className="mb-3 rounded-md border-2 border-primary bg-primary/10 px-3 py-2 text-sm font-medium" role="status">
-              {okBip}
-            </p>
-          )}
-          {erroBip && (
-            <div className="mb-3 rounded-md border-2 border-destructive bg-destructive/10 px-3 py-2" role="alert">
-              {erroBip.startsWith('PRODUTO INCORRETO') && <p className="font-bold">PRODUTO INCORRETO</p>}
-              <p className="text-sm">{erroBip.replace(/^PRODUTO INCORRETO:\s*/, '')}</p>
-            </div>
-          )}
-
-          <div className="space-y-3">
-            {atual.itens.map((i) => {
-              const completo = i.conferida >= i.quantidade
-              return (
-                <div key={i.itemId} className="space-y-2 rounded-md border border-border p-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <p className="font-medium">{i.descricao}</p>
-                      <p className="text-xs text-muted-foreground">
-                        Código {i.codigo || '—'} · Barras {i.codigoBarras || '—'}
-                      </p>
-                    </div>
-                    <p className={cn('text-sm font-semibold', completo ? 'text-emerald-700' : 'text-amber-700')}>
-                      Conferido {qtd(i.conferida)} de {qtd(i.quantidade)} {i.unidade} {completo ? '✓' : ''}
-                    </p>
-                  </div>
-                  {i.qualidade ? (
-                    <RegistroQualidade registro={i.qualidade} />
-                  ) : qualidadeItem === i.itemId ? (
-                    <ConferenciaQualidadeForm idBase={`qualidade-${i.itemId}`} descricao={i.descricao} aoRegistrar={(dados) => registrarQualidade(i.itemId, dados)} />
-                  ) : (
-                    <Button type="button" variant="outline" size="sm" onClick={() => setQualidadeItem(i.itemId)} aria-label={`Conferir qualidade de ${i.descricao}`}>
-                      Conferir qualidade e tirar foto
-                    </Button>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-            <p className={cn('text-sm', atual.pendencia ? 'text-amber-700' : 'text-emerald-700')}>
-              {atual.pendencia || 'Tudo conferido. A baixa gera a nota de entrada, volta o estoque e cria a requisição de guardar.'}
-            </p>
-            <Button type="button" disabled={!!atual.pendencia || baixando} onClick={() => setConfirmando(true)}>
-              Confirmar recebimento e dar baixa
-            </Button>
-          </div>
-        </CardPadrao>
-      )}
-
-      <CardPadrao titulo="Recebidas recentemente" descricao="Baixas feitas e o andamento do guardar.">
-        <div className="overflow-x-auto rounded-md border border-border">
-          <table className="w-full min-w-[640px] text-sm">
-            <caption className="sr-only">Devoluções recebidas recentemente</caption>
-            <thead>
-              <tr className="border-b border-border bg-muted/50">
-                <Th>Devolução</Th>
-                <Th>Baixa</Th>
-                <Th>Nota de entrada</Th>
-                <Th>Guardar</Th>
-                <Th>Situação</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {!carregando && recentes.length === 0 && <LinhaVazia colunas={5}>Nenhuma devolução recebida ainda.</LinhaVazia>}
-              {recentes.map((r) => (
-                <tr key={r.id} className="border-b border-border last:border-0">
-                  <td className="px-2 py-2">
-                    nº {r.numero} · {r.clienteNome}
-                  </td>
-                  <td className="px-2 py-2">{r.recebimento ? `${r.recebimento.pessoaNome}, ${dataHora(r.recebimento.em)}` : '—'}</td>
-                  <td className="px-2 py-2">{r.notaFiscal ? `nº ${r.notaFiscal.numero}` : <span className="text-amber-700">{r.avisoNota ?? 'Não gerada'}</span>}</td>
-                  <td className="px-2 py-2">{r.requisicoesGuardar.length ? r.requisicoesGuardar.map((n) => `REQ-${String(n).padStart(5, '0')}`).join(', ') : '—'}</td>
-                  <td className="px-2 py-2">{ROTULO_STATUS_DEVOLUCAO[r.status]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </CardPadrao>
-
-      <ModalConfirmacaoComSenha
-        aberto={confirmando && !!atual}
-        titulo={atual ? `Dar baixa na devolução nº ${atual.numero}` : 'Dar baixa'}
-        mensagem="A baixa não se desfaz: gera a nota de entrada, volta o estoque, mexe no financeiro e cria a requisição de guardar (que você não poderá executar). Digite sua senha para confirmar."
-        aoConfirmar={darBaixa}
-        aoCancelar={() => !baixando && setConfirmando(false)}
-        ocupado={baixando}
-      />
-    </div>
-  )
+  return <div className="min-w-0 space-y-4">
+    <TituloPagina caminho="Logística > Confirmar devolução">Confirmar devolução</TituloPagina>
+    {mensagem && <Aviso tipo="sucesso">{mensagem}</Aviso>}
+    {erro && <Aviso tipo="erro">{erro}</Aviso>}
+    <CardPadrao titulo="Devoluções aguardando a mercadoria" acoes={<Button variant="outline" onClick={() => void carregar()} disabled={carregando}>Atualizar</Button>}>
+      <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead><tr><Th>Pedido</Th><Th>Cliente</Th><Th>Solicitada em</Th><Th>Ação</Th></tr></thead><tbody>
+        {carregando && <LinhasCarregando colunas={4} />}
+        {!carregando && lista.length === 0 && <LinhaVazia colunas={4}>Nenhuma devolução pendente.</LinhaVazia>}
+        {lista.map((linha) => <tr key={linha.id} className="border-t"><td className="p-2">{linha.venda.numero}</td><td className="p-2">{linha.venda.clienteNome}</td><td className="p-2">{new Date(linha.criadaEm).toLocaleString('pt-BR')}</td><td className="p-2"><Button size="sm" onClick={() => void abrir(linha.id)} disabled={ocupado}>Conferir</Button></td></tr>)}
+      </tbody></table></div>
+      <div className="mt-3 flex items-center gap-3 text-sm"><Button variant="outline" disabled={pagina === 1 || carregando} onClick={() => setPagina((p) => p - 1)}>Anterior</Button><span>Página {pagina} · {total} devolução(ões)</span><Button variant="outline" disabled={pagina * 25 >= total || carregando} onClick={() => setPagina((p) => p + 1)}>Próxima</Button></div>
+    </CardPadrao>
+    {ficha && <CardPadrao titulo={`Conferência do pedido ${ficha.venda.numero}`} descricao={ficha.venda.clienteNome}>
+      <div className="space-y-4">
+        <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-sm"><thead><tr><Th>Produto</Th><Th>Quantidade</Th><Th>Conferida</Th><Th>Qualidade</Th></tr></thead><tbody>{ficha.itens.map((i) => <tr key={i.id} className="border-t"><td className="p-2">{i.descricao}</td><td className="p-2">{i.quantidade} {i.unidade}</td><td className="p-2">{i.conferida}</td><td className="p-2">{i.condicao ?? 'Pendente'}</td></tr>)}</tbody></table></div>
+        <SelectPadrao id="item-devolucao" rotulo="Produto a conferir" valor={itemId} aoMudar={(id) => { setItemId(id); setFoto('') }} opcoes={ficha.itens.map((i) => ({ value: i.id, label: i.descricao }))} />
+        {item && <div className="space-y-3 rounded border p-3">
+          <p className="text-sm">{item.conferida} de {item.quantidade} {item.unidade} conferidos. Código: {item.codigo || 'consulte o cadastro do produto'}.</p>
+          {Number(item.conferida) < Number(item.quantidade) && <div className="flex flex-wrap items-end gap-2"><label className="text-sm">Código de barras ou SKU<input className={classesCampo} value={codigo} onChange={(e) => setCodigo(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void bipar() } }} /></label><Button onClick={() => void bipar()} disabled={ocupado || !codigo.trim()}>Conferir uma unidade</Button></div>}
+          {Number(item.conferida) === Number(item.quantidade) && !item.condicao && <div className="space-y-2">
+            <div className="flex gap-2"><Button variant={condicao === 'revenda' ? 'default' : 'outline'} onClick={() => setCondicao('revenda')}>Revenda</Button><Button variant={condicao === 'avariada' ? 'default' : 'outline'} onClick={() => setCondicao('avariada')}>Avariada</Button></div>
+            {item.controlaEstoque && <><label className="block text-sm">Endereço WMS de {condicao === 'avariada' ? 'quarentena' : 'destino'}<input className={classesCampo} value={endereco} onChange={(e) => setEndereco(e.target.value)} /></label><label className="block text-sm">Lote, se houver<input className={classesCampo} value={lote} onChange={(e) => setLote(e.target.value)} /></label></>}
+            <label className="block text-sm">Foto JPG ou PNG<input type="file" accept="image/jpeg,image/png" onChange={(e) => void escolherFoto(e.target.files?.[0])} className="block" /></label>
+            <Button onClick={() => void classificar()} disabled={ocupado || !foto}>Registrar qualidade</Button>
+          </div>}
+        </div>}
+        {previa && <div className="space-y-3 border-t pt-4"><p className="font-medium">Crédito a restituir: {moeda(previa.credito)} · valor financeiro: {moeda(previa.financeiro)}</p>
+          {Number(previa.financeiro) > 0 && <><SelectPadrao id="plano-devolucao" rotulo="Plano de despesa" valor={planoId} aoMudar={setPlanoId} opcoes={planos.map((p) => ({ value: p.id, label: p.nome }))} /><label className="block text-sm">Vencimento<input type="date" className={classesCampo} min={hojeIsoLocal()} value={vencimento} onChange={(e) => setVencimento(e.target.value)} /></label><SelectPadrao id="destino-restituicao" rotulo="Destino do valor financeiro" valor={restituicao} aoMudar={setRestituicao} opcoes={[{ value: 'reembolso', label: 'Reembolso' }, { value: 'credito', label: 'Crédito para próxima compra' }]} /></>}
+          <Button onClick={() => void receber()} disabled={ocupado || !pronta || (Number(previa.financeiro) > 0 && (!planoId || !vencimento))}>Confirmar recebimento</Button>
+        </div>}
+      </div>
+    </CardPadrao>}
+  </div>
 }
 
 export default function PaginaConfirmarDevolucao() {
-  return (
-    <ProtegerRota chaveDaPagina="confirmar-devolucao">
-      <Conteudo />
-    </ProtegerRota>
-  )
+  return <ProtegerRota chaveDaPagina="confirmar-devolucao"><Conteudo /></ProtegerRota>
 }

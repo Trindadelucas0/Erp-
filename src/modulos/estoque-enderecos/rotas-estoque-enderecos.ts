@@ -7,6 +7,8 @@ import { ajustarEstoqueEndereco, listarEstoqueEnderecos, listarMovimentosEnderec
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
 import { clientePrisma } from '../../compartilhado/banco-dados/cliente-prisma.js'
+import { consultarIndicadoresEstoque } from './indicadores-estoque.js'
+import { gerarGuardaDoSaldo } from './gerar-guarda-origem.js'
 
 function empresa(req: FastifyRequest) {
   if (!req.empresaAtivaId) throw new ErroDaAplicacao('Selecione uma empresa ativa.', 400)
@@ -20,16 +22,9 @@ export async function rotasEstoqueEnderecos(app: FastifyInstance) {
   app.get('/movimentos', leitura, (req) => listarMovimentosEndereco(empresa(req), req.query))
   app.post('/ajuste', { preHandler: [...auth, middlewareDeAutorizacao('estoque:edit')] },
     (req) => ajustarEstoqueEndereco(empresa(req), req.idDoUsuario!, req.body))
-  app.get('/indicadores', leitura, async (req) => {
-    const companyId = empresa(req)
-    const [posicoes, semEndereco, tarefas, ajustes] = await Promise.all([
-      clientePrisma.estoquePosicao.count({ where: { companyId, quantidade: { gt: 0 } } }),
-      clientePrisma.estoqueSaldo.count({ where: { companyId, qtdFisica: { gt: 0 }, posicoes: { none: { companyId, quantidade: { gt: 0 } } } } }),
-      clientePrisma.requisicaoWms.groupBy({ by: ['status'], where: { companyId }, _count: true }),
-      clientePrisma.ajusteInventarioWms.count({ where: { companyId, status: 'pendente' } }),
-    ])
-    return { posicoes, semEndereco, tarefas, ajustesPendentes: ajustes }
-  })
+  app.post('/guardar', { preHandler: [...auth, middlewareDeAutorizacao('estoque:edit')], bodyLimit: 512 },
+    (req) => gerarGuardaDoSaldo(empresa(req), req.body))
+  app.get('/indicadores', leitura, (req) => consultarIndicadoresEstoque(empresa(req)))
   app.get('/inventario-ciclico', leitura, async (req) => {
     const companyId = empresa(req)
     return {
@@ -75,12 +70,32 @@ export async function rotasEstoqueEnderecos(app: FastifyInstance) {
     const companyId = empresa(req); const config = await clientePrisma.configuracaoOperacaoWms.findUnique({ where: { companyId } })
     const enderecos = await clientePrisma.enderecoWms.findMany({ where: { companyId, ativo: true }, orderBy: [{ rua: 'asc' }, { sequencia: 'asc' }, { codigo: 'asc' }], select: { id: true, codigoCompleto: true, rua: true, codigo: true, andar: true, sequencia: true } })
     if (config?.serpentina) enderecos.sort((a, b) => a.rua.localeCompare(b.rua) || ((a.sequencia % 2 ? -1 : 1) * a.codigo.localeCompare(b.codigo)))
-    return { serpentina: config?.serpentina ?? false, enderecos }
+    return { parametros: { serpentina: config?.serpentina ?? false }, total: enderecos.length,
+      amostra: enderecos.slice(0, 24).map((endereco) => endereco.codigoCompleto) }
+  })
+  app.put('/caminho', { preHandler: [...auth, middlewareDeAutorizacao('estoque:edit')], bodyLimit: 512 }, async (req) => {
+    const entrada = z.object({ serpentina: z.boolean() }).strict().safeParse(req.body)
+    if (!entrada.success) throw new ErroDaAplicacao('Configuração do caminho inválida.', 400)
+    const companyId = empresa(req)
+    await clientePrisma.configuracaoOperacaoWms.upsert({ where: { companyId },
+      create: { companyId, serpentina: entrada.data.serpentina }, update: entrada.data })
+    return { parametros: entrada.data }
   })
   app.get('/etiquetas', leitura, async (req) => {
-    const ids = z.object({ ids: z.string().max(2000) }).safeParse(req.query); if (!ids.success) throw new ErroDaAplicacao('Selecione endereços para imprimir.', 400)
-    const selecionados = ids.data.ids.split(',').filter(Boolean).slice(0, 100)
-    return { etiquetas: await clientePrisma.enderecoWms.findMany({ where: { companyId: empresa(req), id: { in: selecionados } }, select: { id: true, codigoCompleto: true, local: true, area: true } }) }
+    const ids = z.object({ ids: z.string().max(2000).optional() }).safeParse(req.query)
+    if (!ids.success) throw new ErroDaAplicacao('Selecione endereços para imprimir.', 400)
+    const companyId = empresa(req)
+    if (ids.data.ids) {
+      const selecionados = ids.data.ids.split(',').filter(Boolean).slice(0, 100)
+      return { etiquetas: await clientePrisma.enderecoWms.findMany({ where: { companyId, id: { in: selecionados } }, select: { id: true, codigoCompleto: true, local: true, area: true } }) }
+    }
+    const [enderecos, produtos] = await Promise.all([
+      clientePrisma.enderecoWms.findMany({ where: { companyId, ativo: true }, select: { codigoCompleto: true }, orderBy: { codigoCompleto: 'asc' }, take: 500 }),
+      clientePrisma.produto.findMany({ where: { companyId, ativo: true }, select: { id: true, nomeVenda: true, sku: true, codigoBarras: true, unidade: true }, orderBy: { nomeVenda: 'asc' }, take: 500 }),
+    ])
+    return { enderecos: enderecos.map((e) => e.codigoCompleto), produtos: produtos.map((p) => ({
+      id: p.id, nome: p.nomeVenda, sku: p.sku, codigoBarras: p.codigoBarras, unidade: p.unidade,
+    })) }
   })
   app.get('/ajustes-inventario', leitura, async (req) => ({
     pendentes: await clientePrisma.ajusteInventarioWms.findMany({ where: { companyId: empresa(req), status: 'pendente' }, orderBy: { createdAt: 'asc' } }),

@@ -47,6 +47,7 @@ export async function listarEstoqueEnderecos(companyId: string, query: unknown) 
       orderBy: [{ nomeVenda: 'asc' }, { id: 'asc' }],
       select: {
         id: true, sku: true, nomeVenda: true, unidade: true,
+        enderecosEstoque: { select: { endereco: true } },
         estoqueSaldo: { select: {
           companyId: true, qtdFisica: true, qtdReservada: true, qtdBloqueada: true,
           posicoes: {
@@ -54,7 +55,7 @@ export async function listarEstoqueEnderecos(companyId: string, query: unknown) 
             orderBy: [{ endereco: { codigoCompleto: 'asc' } }, { lote: 'asc' }],
             select: {
               id: true, lote: true, quantidade: true,
-              endereco: { select: { codigoCompleto: true, status: true } },
+              endereco: { select: { codigoCompleto: true, status: true, ativo: true, area: true, tipoEndereco: true } },
             },
           },
         } },
