@@ -77,7 +77,7 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
   {
     id: 'notas-fiscais',
     rotulo: 'Notas Fiscais',
-    chaves: ['emissao-nf', 'apuracao-impostos', 'nota-manual'],
+    chaves: ['emissao-fiscal', 'apuracao-fiscal', 'nota-fiscal-manual'],
   },
   {
     id: 'compras',
@@ -95,7 +95,7 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
       'saldos-endereco',
       'requisicoes',
       'separacao',
-      'indicadores-separacao',
+      'separacao-indicadores',
       'entregas',
       'totem-retirada',
       'confirmar-devolucao',
@@ -116,7 +116,7 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
   {
     id: 'relatorios',
     rotulo: 'Relatórios',
-    chaves: ['dashboard', 'relatorio-vendas', 'relatorio-dre', 'relatorio-comissao', 'relatorio-estoque'],
+    chaves: ['dashboard', 'relatorio-vendas', 'relatorio-dre', 'comissao-vendas', 'relatorio-estoque'],
   },
   {
     id: 'pessoas',
@@ -127,9 +127,9 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
       'cargos',
       'controle-ponto',
       'contratacao',
-      'salarios',
+      'salarios-rh',
       'vale-transporte',
-      'contra-cheques',
+      'contracheques-rh',
       'desempenho',
       'ferias',
     ],
@@ -142,7 +142,7 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
  */
 export const TELA_PRINCIPAL_DE: Readonly<Record<string, string>> = {
   'enderecos-wms': 'saldos-endereco',
-  'indicadores-separacao': 'separacao',
+  'separacao-indicadores': 'separacao',
 }
 
 /**

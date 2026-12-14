@@ -66,6 +66,8 @@ model Company {
   nfesRecebidasAnexos         NfeRecebidaAnexo[]
   despesasEntradaDocumento    DespesaEntradaDocumento[]
   produtos                    Produto[]
+  ncmsFiscais                 NcmFiscal[]
+  metasVendas                 MetaVendasMes[]
   pedidosCompra               PedidoCompra[]
   orcamentos                  Orcamento[]
   pedidosVenda                PedidoVenda[]
@@ -2126,8 +2128,45 @@ model ParametrizacaoCustoVenda {
   travarCreditoDeFormaMaisCara Boolean  @default(true)
   permitirVendaPessoaFisica    Boolean  @default(true)
   horasEsperaPagamento         Int      @default(0)
+  diasMaximoEntrega            Int      @default(30)
+  diasRetirada                 Int      @default(7)
+  acaoRetiradaVencida          String   @default("bloquear_supervisor") @db.VarChar(30)
   createdAt                    DateTime @default(now())
   updatedAt                    DateTime @updatedAt
+}
+
+model NcmFiscal {
+  id                   String   @id @default(uuid())
+  companyId            String
+  company              Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  codigo               String   @db.VarChar(8)
+  descricao            String   @db.VarChar(300)
+  cstIcms              String   @default("00") @db.VarChar(2)
+  reducaoBaseIcms      Decimal  @default(0) @db.Decimal(6, 2)
+  aliquotaIcmsInterna  Decimal? @db.Decimal(6, 2)
+  regimePisCofins      String   @default("tributado") @db.VarChar(20)
+  cest                 String   @default("") @db.VarChar(7)
+  aliquotaIpi          Decimal  @default(0) @db.Decimal(6, 2)
+  ativo                Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@unique([companyId, codigo])
+  @@unique([companyId, id])
+}
+
+model MetaVendasMes {
+  id            String   @id @default(uuid())
+  companyId     String
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  competencia   String   @db.VarChar(7)
+  geral         Decimal? @db.Decimal(18, 2)
+  porVendedor   Json     @default("{}")
+  observacoes   String   @default("") @db.VarChar(1000)
+  atualizadoPor String?
+  updatedAt     DateTime @updatedAt
+
+  @@unique([companyId, competencia])
 }
 
 // ─── Orçamento (proposta de venda; Fechar pedido converte em PedidoVenda) ───

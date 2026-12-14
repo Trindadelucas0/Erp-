@@ -21,7 +21,7 @@ import {
 function ConteudoLista() {
   const { perfil } = useSessaoDoUsuario()
   const padraoFila = perfil?.ehAdmin ? 'todas' : 'minha'
-  const verIndicadores = !!perfil?.ehAdmin || !!perfil?.paginasPermitidas.some((p) => p.chave === 'indicadores-separacao')
+  const verIndicadores = !!perfil?.ehAdmin || !!perfil?.paginasPermitidas.some((p) => p.chave === 'separacao-indicadores')
   const [fila, setFila] = useState<'minha' | 'todas'>(padraoFila)
   const [itens, setItens] = useState<RequisicaoWms[]>([])
   const [carregando, setCarregando] = useState(true)

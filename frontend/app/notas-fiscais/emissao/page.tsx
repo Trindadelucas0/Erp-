@@ -296,7 +296,7 @@ function ConteudoEmissao() {
 
 export default function PaginaEmissaoNota() {
   return (
-    <ProtegerRota chaveDaPagina="emissao-nf">
+    <ProtegerRota chaveDaPagina="emissao-fiscal">
       <ConteudoEmissao />
     </ProtegerRota>
   )

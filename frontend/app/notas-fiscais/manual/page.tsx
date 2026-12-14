@@ -566,7 +566,7 @@ function ConteudoNotaManual() {
 
 export default function PaginaNotaManual() {
   return (
-    <ProtegerRota chaveDaPagina="nota-manual">
+    <ProtegerRota chaveDaPagina="nota-fiscal-manual">
       <ConteudoNotaManual />
     </ProtegerRota>
   )

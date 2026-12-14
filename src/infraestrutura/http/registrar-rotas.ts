@@ -13,6 +13,8 @@ import { rotasDeClientes } from '../../modulos/clientes/rotas-clientes.js'
 import { rotasDeFornecedores } from '../../modulos/fornecedores/rotas-fornecedores.js'
 import { rotasDeTransportadoras } from '../../modulos/transportadoras/rotas-transportadoras.js'
 import { rotasDeConfiguracoes } from '../../modulos/configuracoes/rotas-configuracoes.js'
+import { rotasParametrosVendas } from '../../modulos/configuracoes/rotas-parametros-vendas.js'
+import { rotasMetasVendas } from '../../modulos/metas-vendas/rotas-metas-vendas.js'
 import { rotasConfiguracaoCompras } from '../../modulos/configuracoes/rotas-configuracao-compras.js'
 import { rotasDeCatalogos } from '../../modulos/catalogos/rotas-catalogos.js'
 import { rotasDePlanosFinanceiros } from '../../modulos/planos-financeiros/rotas-planos-financeiros.js'
@@ -28,6 +30,7 @@ import { rotasEntradaNotas } from '../../modulos/entrada-notas/rotas-entrada-not
 import { rotasContagens } from '../../modulos/contagens/rotas-contagens.js'
 import { rotasDeIntegracoes } from '../../modulos/integracoes/rotas-integracoes.js'
 import { rotasDeProdutos } from '../../modulos/produtos/rotas-produtos.js'
+import { rotasNcms } from '../../modulos/ncms/rotas-ncms.js'
 import { rotasDePedidosCompra } from '../../modulos/pedidos-compra/rotas-pedidos-compra.js'
 import { rotasDeOrcamentos } from '../../modulos/orcamentos/rotas-orcamentos.js'
 import { rotasPedidosVenda } from '../../modulos/pedidos-venda/rotas-pedidos-venda.js'
@@ -40,6 +43,7 @@ import { rotasExpedicaoVendas } from '../../modulos/expedicao-vendas/rotas-exped
 import { rotasMissoesVenda } from '../../modulos/missoes-venda/rotas-missoes-venda.js'
 import { rotasAdmissaoRh } from '../../modulos/admissao-rh/rotas-admissao-rh.js'
 import { rotasPonto } from '../../modulos/ponto/rotas-ponto.js'
+import { rotasRegistrosPontoConsulta } from '../../modulos/ponto/rotas-registros-ponto-consulta.js'
 import { rotasMeuPontoOrigem } from '../../modulos/ponto/rotas-meu-ponto-origem.js'
 import { rotasAprovacoesPendentesOrigem } from '../../modulos/admissao-rh/rotas-aprovacoes-pendentes-origem.js'
 import { rotasMissoesSeparacaoOrigem } from '../../modulos/missoes-venda/rotas-missoes-separacao-origem.js'
@@ -48,6 +52,7 @@ import { rotasNotasFiscais } from '../../modulos/notas-fiscais/rotas-notas-fisca
 import { rotasDevolucoesVenda } from '../../modulos/devolucoes-venda/rotas-devolucoes-venda.js'
 import { rotasRelatoriosVendas } from '../../modulos/relatorios-vendas/rotas-relatorios-vendas.js'
 import { rotasFolhaRh } from '../../modulos/folha-rh/rotas-folha-rh.js'
+import { rotasRegrasSalarioConsulta } from '../../modulos/folha-rh/rotas-regras-salario-consulta.js'
 import { rotasDeContasAPagar } from '../../modulos/contas-a-pagar/rotas-contas-a-pagar.js'
 import { rotasDeContasAReceber } from '../../modulos/contas-a-receber/rotas-contas-a-receber.js'
 import { rotasDeContas } from '../../modulos/contas/rotas-contas.js'
@@ -86,6 +91,7 @@ export async function registrarRotas(aplicacao: FastifyInstance): Promise<void> 
   await aplicacao.register(rotasDeFornecedores, { prefix: '/fornecedores' })
   await aplicacao.register(rotasDeTransportadoras, { prefix: '/transportadoras' })
   await aplicacao.register(rotasDeProdutos, { prefix: '/produtos' })
+  await aplicacao.register(rotasNcms, { prefix: '/ncms' })
   await aplicacao.register(rotasDePedidosCompra, { prefix: '/pedidos-compra' })
   await aplicacao.register(rotasDeOrcamentos, { prefix: '/orcamentos' })
   await aplicacao.register(rotasPedidosVenda, { prefix: '/pedidos-venda' })
@@ -101,12 +107,14 @@ export async function registrarRotas(aplicacao: FastifyInstance): Promise<void> 
   await aplicacao.register(rotasAdmissaoRh, { prefix: '/admissoes-rh' })
   await aplicacao.register(rotasAprovacoesPendentesOrigem, { prefix: '/aprovacoes-pendentes' })
   await aplicacao.register(rotasPonto, { prefix: '/ponto' })
+  await aplicacao.register(rotasRegistrosPontoConsulta, { prefix: '/registros-ponto' })
   await aplicacao.register(rotasMeuPontoOrigem, { prefix: '/meu-ponto' })
   await aplicacao.register(rotasBeneficiosRh, { prefix: '/beneficios-rh' })
   await aplicacao.register(rotasNotasFiscais, { prefix: '/notas-fiscais' })
   await aplicacao.register(rotasDevolucoesVenda, { prefix: '/devolucoes-venda' })
   await aplicacao.register(rotasRelatoriosVendas, { prefix: '/relatorios' })
   await aplicacao.register(rotasFolhaRh, { prefix: '/folha-rh' })
+  await aplicacao.register(rotasRegrasSalarioConsulta, { prefix: '/regras-salario' })
   await aplicacao.register(rotasDeContasAPagar, { prefix: '/contas-a-pagar' })
   await aplicacao.register(rotasDeContasAReceber, { prefix: '/contas-a-receber' })
   await aplicacao.register(rotasDeContas, { prefix: '/contas' })
@@ -150,6 +158,8 @@ export async function registrarRotas(aplicacao: FastifyInstance): Promise<void> 
   await aplicacao.register(rotasDePaginas, { prefix: '/paginas' })
   await aplicacao.register(rotasDeAuditoria, { prefix: '/auditoria' })
   await aplicacao.register(rotasDeConfiguracoes, { prefix: '/configuracoes' })
+  await aplicacao.register(rotasParametrosVendas, { prefix: '/configuracoes' })
+  await aplicacao.register(rotasMetasVendas)
   await aplicacao.register(rotasConfiguracaoCompras, { prefix: '/configuracoes-compras' })
   await aplicacao.register(rotasDePlanosFinanceiros, { prefix: '/planos-financeiros' })
   await aplicacao.register(rotasDeRecorrenciasFinanceiras, { prefix: '/recorrencias-financeiras' })

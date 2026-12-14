@@ -31,6 +31,7 @@ function ConteudoPendencias() {
   const tela = searchParams.get('tela')?.trim() || undefined
   const [itens, setItens] = useState<ItemPendencia[]>([])
   const [total, setTotal] = useState(0)
+  const [pagina, setPagina] = useState(1)
   const [setor, setSetor] = useState(() => searchParams.get('setor')?.trim() || '')
   const [porSetor, setPorSetor] = useState<Record<string, number>>({})
   const [carregando, setCarregando] = useState(true)
@@ -44,8 +45,8 @@ function ConteudoPendencias() {
         params: {
           ...(tela ? { tela } : {}),
           ...(setor ? { setor } : {}),
-          limite: 200,
-          pagina: 1,
+          limite: 100,
+          pagina,
         },
       })
       setItens(data.itens)
@@ -58,7 +59,7 @@ function ConteudoPendencias() {
     } finally {
       setCarregando(false)
     }
-  }, [tela, setor])
+  }, [tela, setor, pagina])
 
   useEffect(() => {
     void carregar()
@@ -111,7 +112,7 @@ function ConteudoPendencias() {
         </div>
 
         <div role="group" aria-label="Filtrar por setor" className="mb-3 flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant={setor ? 'outline' : 'default'} aria-pressed={!setor} onClick={() => setSetor('')}>
+          <Button type="button" size="sm" variant={setor ? 'outline' : 'default'} aria-pressed={!setor} onClick={() => { setPagina(1); setSetor('') }}>
             Todos os setores ({totalGeral})
           </Button>
           {SETORES_PENDENCIA.filter((s) => (porSetor[s.valor] ?? 0) > 0 || s.valor === setor).map((s) => (
@@ -121,7 +122,7 @@ function ConteudoPendencias() {
               size="sm"
               variant={setor === s.valor ? 'default' : 'outline'}
               aria-pressed={setor === s.valor}
-              onClick={() => setSetor(s.valor)}
+              onClick={() => { setPagina(1); setSetor(s.valor) }}
             >
               {s.rotulo} ({porSetor[s.valor] ?? 0})
             </Button>
@@ -180,6 +181,13 @@ function ConteudoPendencias() {
             </section>
           ))}
         </div>
+        {!carregando && total > 100 && (
+          <div className="mt-4 flex items-center justify-between gap-3 text-sm">
+            <Button type="button" variant="outline" size="sm" disabled={pagina === 1} onClick={() => setPagina((atual) => atual - 1)}>Anterior</Button>
+            <span>Página {pagina} de {Math.ceil(total / 100)}</span>
+            <Button type="button" variant="outline" size="sm" disabled={pagina * 100 >= total} onClick={() => setPagina((atual) => atual + 1)}>Próxima</Button>
+          </div>
+        )}
       </CardPadrao>
     </div>
   )
