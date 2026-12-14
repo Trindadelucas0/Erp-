@@ -1408,6 +1408,7 @@ model Adquirente {
 /// Conta bancária ou caixa da empresa (Financeiro → Contas).
 model ContaEmpresa {
   turnosCaixa TurnoCaixa[]
+  parametrizacoesPix ParametrizacaoCustoVenda[] @relation("ContaPixParametrizacao")
   id                    String                @id @default(uuid())
   companyId             String
   company               Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -2119,6 +2120,8 @@ model ParametrizacaoCustoVenda {
   permitirClienteSemCadastro  Boolean  @default(true)
   /// Chave Pix exibida no totem ao receber por Pix (Configurações → Vendas).
   chavePix                     String?
+  contaPixId                   String?
+  contaPix                     ContaEmpresa? @relation("ContaPixParametrizacao", fields: [companyId, contaPixId], references: [companyId, id], onDelete: Restrict)
   travarFormaMaisCara          Boolean  @default(true)
   travarCreditoDeFormaMaisCara Boolean  @default(true)
   permitirVendaPessoaFisica    Boolean  @default(true)

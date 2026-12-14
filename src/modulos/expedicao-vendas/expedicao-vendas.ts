@@ -47,7 +47,7 @@ function resumo(venda: Venda, companyId: string) {
     [...esperado].every(([id, qtd]) => separados.get(id)?.equals(qtd))
   return {
     id: venda.id, numero: venda.orcamento?.pedidoVenda?.numero ?? String(venda.numero),
-    cliente: venda.clienteNome, modalidade, pronta, pagoEm: venda.pagaEm,
+    cliente: venda.clienteNome, modalidade, prazoEntrega: venda.orcamento?.prazoEntrega ?? '', pronta, pagoEm: venda.pagaEm,
     endereco: venda.orcamento?.logradouro ? [
       venda.orcamento.logradouro, venda.orcamento.numeroEndereco, venda.orcamento.bairro,
       venda.orcamento.cidade, venda.orcamento.uf, venda.orcamento.cep,
@@ -86,6 +86,46 @@ export async function listarExpedicao(companyId: string, pagina = 1) {
     total, porPagina }
 }
 
+function documentosDaBusca(digitos: string) {
+  if (digitos.length === 11) {
+    return [digitos, `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-${digitos.slice(9)}`]
+  }
+  if (digitos.length === 14) {
+    return [digitos, `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8, 12)}-${digitos.slice(12)}`]
+  }
+  return []
+}
+
+export async function buscarRetiradasTotem(companyId: string, busca: string) {
+  const documentos = documentosDaBusca(busca)
+  const vendas = await clientePrisma.vendaCaixa.findMany({
+    where: {
+      companyId, status: 'paga',
+      OR: [{ expedicao: null }, { expedicao: { saiuEm: null } }],
+      orcamento: {
+        companyId, prazoEntrega: { in: ['a_retirar', 'encomenda'] },
+        pedidoVenda: { is: { companyId } },
+        OR: [
+          { pedidoVenda: { is: { companyId, numero: busca } } },
+          ...(documentos.length ? [{ cnpj: { in: documentos } }] : []),
+        ],
+      },
+    },
+    select: selectVenda,
+    orderBy: { pagaEm: 'desc' },
+    take: 10,
+  })
+  return { pedidos: vendas.map((venda) => {
+    const pedido = resumo(venda, companyId)
+    return {
+      id: pedido.id, numero: pedido.numero, cliente: pedido.cliente,
+      quantidadeItens: venda.itens.length,
+      etapa: pedido.pronta ? 'separado' : venda.missao ? 'em_separacao' : 'aguardando_separacao',
+      podeRetirar: pedido.pronta && !pedido.saiuEm,
+    }
+  }) }
+}
+
 async function lerVenda(db: Db, companyId: string, vendaId: string) {
   const venda = await db.vendaCaixa.findFirst({
     where: { id: vendaId, companyId, status: 'paga', orcamento: { companyId, pedidoVenda: { is: { companyId } } } },
@@ -110,7 +150,7 @@ const agendamento = z.object({
 }).strict()
 const saida = z.object({ entregadorId: z.string().uuid() }).strict()
 const recebido = z.object({ recebidoPor: z.string().trim().max(150).default('') }).strict()
-type Acao = 'agendar' | 'sair' | 'entregar' | 'codigo-retirada' | 'retirar-balcao'
+type Acao = 'agendar' | 'sair' | 'entregar' | 'codigo-retirada' | 'retirar-balcao' | 'retirar-totem'
 
 export async function executarExpedicao(companyId: string, vendaId: string, usuarioId: string, acao: Acao, corpo: unknown) {
   return clientePrisma.$transaction(async (tx) => {
@@ -163,7 +203,10 @@ export async function executarExpedicao(companyId: string, vendaId: string, usua
       })
       return { mensagem: 'Código válido por 24 horas. Envie ao cliente.', chave }
     }
-    if (p.modalidade === 'retirada' && acao === 'retirar-balcao') {
+    if (p.modalidade === 'retirada' && (acao === 'retirar-balcao' || acao === 'retirar-totem')) {
+      if (acao === 'retirar-totem' && !['a_retirar', 'encomenda'].includes(p.prazoEntrega)) {
+        throw new ErroDaAplicacao('Pedido indisponível para retirada no totem.', 409)
+      }
       await expedirMissao(tx, { companyId, vendaId, usuarioId })
       await registrar(tx, companyId, vendaId, usuarioId, acao, {
         saiuEm: agora, entregueEm: agora, saiuPorId: usuarioId, entreguePorId: usuarioId,

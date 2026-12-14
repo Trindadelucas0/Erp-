@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.4 — Vida do cliente
-**Última atualização:** 11/12/2026 (Vale-transporte conectado ao Fastify; demais telas da interface copiada ainda em adaptação)
+**Versão do sistema:** 1.51.5 — Vida do cliente
+**Última atualização:** 14/12/2026 (Conta Pix ligada ao PostgreSQL e busca de retirada no Totem; demais telas da interface copiada ainda em adaptação)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.5 — Vida do cliente (14/12/2026).** Contas permite escolher a conta bancária do Pix por empresa e gravar a chave exibida no caixa. O Totem de retirada busca pedidos pagos por número ou CPF/CNPJ e confirma a retirada separada uma única vez. A auditoria ainda aponta contratos da interface sem backend.
 - **1.51.4 — Vida do cliente (11/12/2026).** Vale-transporte descarta trechos antigos ao registrar que o funcionário não usa o benefício e valida trajetos novos antes de gravar.
 - **1.51.3 — Vida do cliente (11/12/2026).** Pessoas → Vale-transporte lê linhas, teto e trajetos por empresa ativa no PostgreSQL; o RH salva o teto e aprova trajetos pela API Fastify com as permissões existentes. As demais telas da interface copiada continuam em adaptação.
 - **1.51.2 — Vida do cliente (11/12/2026).** Logística → Saldo por endereço lê produtos e posições no contrato Fastify, permite ajuste seguro e geração de guarda, além de consultar etiquetas, caminho e indicadores disponíveis no PostgreSQL. As demais telas da interface copiada continuam em adaptação.
@@ -125,6 +126,8 @@ flowchart LR
 - Em **Confirmar devolução**, a fila não aparece ou a página falha ao abrir: conferir `GET /devolucoes-venda/conferencia` (resposta `lista` paginada), `GET /devolucoes-venda/conferencia/:id` e `frontend/app/confirmar-devolucao/page.tsx`.
 
 ### 3.8 Mapa comercial
+
+**Conta Pix e retirada (1.51.5):** em **Configurações → Financeiro → Contas**, a empresa escolhe a conta bancária que recebe o Pix e grava a chave. No **Totem de retirada**, o cliente procura pelo número do pedido ou CPF/CNPJ, escolhe um pedido pago que já foi separado e confirma a retirada. Uma nova tentativa após a saída é recusada.
 
 **Interface da origem na main2 (em adaptação):** telas copiadas → conexão das ações ao ERP → conferência de gravação, permissões e uso. A presença da tela ainda não confirma que seus botões estejam operacionais.
 - Em **Logística → Confirmar devolução**, escolha a solicitação na fila, confira cada produto pelo código, registre condição, foto e endereço WMS quando o produto controla estoque, confira a restituição e confirme o recebimento. A fila vem do ERP e mostra as solicitações da empresa ativa.
@@ -404,6 +407,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+- Em **Configurações → Financeiro → Contas**, escolha a conta bancária que recebe Pix, informe a chave e clique em **Gravar Pix**. No **Totem de retirada**, digite o número do pedido ou CPF/CNPJ, escolha o pedido separado e toque em **Retirar este pedido**. A confirmação registra a saída uma vez.
 - A interface copiada da origem na `main2` está em adaptação. Use as telas somente para conferência visual até que a ação específica tenha validação de leitura, gravação e permissão no backend do ERP. A rota `/relatorios-financeiros` não faz parte dessa interface.
 - Em **Vendas → Vida do cliente** ou **Compras → Vida do fornecedor**, digite nome, CPF ou CNPJ e clique na pessoa. A tela mostra o total movimentado, o financeiro em aberto e a linha do tempo da empresa ativa.
 - Em **Configurações → Financeiro → Condições de pagamento**, cadastre o nome, a forma e os custos. O Caixa usa essas condições ao receber. Boleto continua só como rótulo; a emissão bancária não entra nesta versão.
@@ -798,8 +802,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.51.2 | Vida do cliente | Correção da lista e do histórico de Saldo por endereço, ajuste seguro, guarda, etiquetas, caminho e indicadores disponíveis. Interface completa ainda não homologada. | `/saldos-endereco` |
 | 1.51.3 | Vida do cliente | Trajetos e teto do vale-transporte lidos e gravados pela API Fastify na empresa ativa. Interface completa ainda não homologada. | `/pessoas/vale-transporte` |
 | 1.51.4 | Vida do cliente | Ao marcar que não usa vale-transporte, trajetos antigos não são gravados na nova decisão. | `/pessoas/vale-transporte` |
+| 1.51.5 | Vida do cliente | Conta Pix por empresa e busca/retirada no Totem, com API Fastify e PostgreSQL. | `/contas`, `/totem-retirada` |
 
-**Versão vigente:** 1.51.4 — Vida do cliente.
+**Versão vigente:** 1.51.5 — Vida do cliente.
 
 ### Endereços em desenvolvimento local
 
@@ -5238,6 +5243,7 @@ Legado API
   ──► POST /contas (Caixa: nome + tipo; Bancária: + banco, agência, CC e dígito)
   ──► PUT /contas/:id
   ──► PATCH /contas/:id/ativo
+  ──► GET/PUT /contas/conta-pix (conta bancária e chave por empresa)
 ```
 
 **Onde olhar no código:** `frontend/app/configuracoes/page.tsx`, `frontend/app/contas/conteudo-contas.tsx`, `frontend/app/contas/page.tsx` (redirect), `frontend/components/ui/combobox-banco.tsx`, `frontend/lib/brasil-api.ts`, `frontend/lib/contas-empresa.ts`, `src/modulos/integracoes/` (`servico-brasil-api.ts`, `rotas-integracoes.ts`), `src/modulos/contas/` (`rotas-contas.ts`, `esquema-contas.ts`, `servico-contas.ts`, `repositorio-contas.ts`), `prisma/schema.prisma` (`ContaEmpresa`, `PessoaDadosBancario`), `src/compartilhado/paginas/registro-de-paginas.ts` (chave `contas`), `frontend/lib/menu-grupos.ts`.
@@ -5257,7 +5263,9 @@ Legado API
 | Limite de cheque especial | Limite | Não | Usuário | Digitação | `ContaEmpresa.limiteChequeEspecial` | Moeda BR | ≥ 0; Caixa ignora |
 | Ativo | Situação | Sim | Usuário | Checkbox / Desativar | `ContaEmpresa.ativo` | Inativo permanece na lista | PATCH `/ativo` |
 
-**Efeitos em cadeia:** a sessão mantém a chave `contas` para autorização e vínculo nos papéis, embora o item não apareça isolado no menu. API e dados cadastrados permanecem iguais, sem migração. Contas a Pagar/Receber · aba Baixas lista só contas **ativas**; inativar tira do seletor. Histórico de baixas exibe o **Nome** da conta. Auditoria grava criar/editar em `ContaEmpresa`.
+**Efeitos em cadeia:** a sessão mantém a chave `contas` para autorização e vínculo nos papéis, embora o item não apareça isolado no menu. O cadastro e as baixas permanecem iguais; a versão 1.51.5 acrescenta apenas o vínculo opcional da conta Pix. Contas a Pagar/Receber · aba Baixas lista só contas **ativas**; inativar tira do seletor. Histórico de baixas exibe o **Nome** da conta. Auditoria grava criar/editar em `ContaEmpresa`.
+
+**Conta que recebe o Pix:** na mesma seção, `GET /contas/conta-pix` exige `financeiro:view` e devolve `contaPixId` e `chavePix` da empresa ativa. `PUT /contas/conta-pix` exige `financeiro:edit`, aceita conta bancária ativa da própria empresa ou `null` e grava o vínculo em `ParametrizacaoCustoVenda` no PostgreSQL. Conta de caixa ou de outra empresa é recusada. A escolha não altera baixas já registradas. A alteração é auditada sem registrar o texto da chave no log.
 
 **Como validar**
 
@@ -5441,7 +5449,7 @@ Cargos e jornadas em uso podem ser inativados. Se houver tentativa de exclusão,
 
 ### 6.32 Logística → Entregas e Totem de retirada
 
-**Como usar:** confirme o pagamento de um pedido convertido e conclua a separação. Em **Entregas**, é possível **Agendar**, selecionar um entregador no momento de **Confirmar saída** e depois **Confirmar entrega**. Para retirada, use **Confirmar retirada** no balcão ou **Gerar código** para o cliente informar no **Totem de retirada**.
+**Como usar:** confirme o pagamento de um pedido convertido e conclua a separação. Em **Entregas**, é possível **Agendar**, selecionar um entregador no momento de **Confirmar saída** e depois **Confirmar entrega**. Para retirada no balcão, use **Confirmar retirada**. No **Totem de retirada**, o cliente pesquisa pelo número do pedido ou CPF/CNPJ e confirma o pedido separado. O fluxo antigo por código continua disponível na API para instalações que ainda usam essa interface.
 
 | Seção | Campo | Origem | Regra |
 | --- | --- | --- | --- |
@@ -5450,7 +5458,7 @@ Cargos e jornadas em uso podem ser inativados. Se houver tentativa de exclusão,
 | Entregas | Recebido por | Operador | Opcional. Grava após saída |
 | Balcão e Totem | Código de retirada | Gerado em Entregas | 24 horas, uma confirmação. Regerar troca o código anterior. O totem exibe só o número do pedido |
 
-**Permissões e estoque.** A fila exige `expedicao:view` e as ações exigem `expedicao:edit`. O totem exige sessão com `retirada:view`, página vinculada e código válido. Pedidos tratados em **Minha missão** baixam o estoque na saída ou retirada, após a conferência. As requisições individuais baixam o físico ao concluir a separação, conforme §7.27. A confirmação do recebimento da entrega atualiza o histórico de expedição.
+**Permissões e estoque.** A fila exige `expedicao:view` e as ações exigem `expedicao:edit`. O totem exige sessão com `retirada:view` e página vinculada. A busca limita-se a pedidos pagos para retirada/encomenda da empresa ativa, por número exato ou documento completo. A confirmação só aceita pedido separado, ainda sem saída, e grava a baixa uma vez na transação existente. Pedidos tratados em **Minha missão** baixam o estoque na saída ou retirada, após a conferência. As requisições individuais baixam o físico ao concluir a separação, conforme §7.27. A confirmação do recebimento da entrega atualiza o histórico de expedição.
 
 **Onde olhar:** `frontend/app/entregas/page.tsx`, `frontend/app/totem-retirada/page.tsx`, `src/modulos/expedicao-vendas/`.
 

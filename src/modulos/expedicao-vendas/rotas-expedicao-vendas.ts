@@ -4,7 +4,7 @@ import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
 import { middlewareDeAutenticacao } from '../../infraestrutura/autenticacao/middleware-de-autenticacao.js'
 import { middlewareDeAutorizacao } from '../../infraestrutura/autenticacao/middleware-de-autorizacao.js'
 import { middlewareEmpresaAtiva } from '../../infraestrutura/autenticacao/middleware-empresa-ativa.js'
-import { executarExpedicao, listarExpedicao, usarCodigoRetirada } from './expedicao-vendas.js'
+import { buscarRetiradasTotem, executarExpedicao, listarExpedicao, usarCodigoRetirada } from './expedicao-vendas.js'
 
 const parametros = z.object({
   id: z.string().uuid(),
@@ -26,6 +26,12 @@ export async function rotasExpedicaoVendas(app: FastifyInstance) {
     reply.header('Cache-Control', 'no-store')
     return listarExpedicao(empresa(req), query.data.pagina)
   })
+  app.get('/retirada', totem, (req, reply) => {
+    const query = z.object({ busca: z.string().regex(/^\d{1,14}$/) }).safeParse(req.query)
+    if (!query.success) throw new ErroDaAplicacao('Informe o número do pedido ou CPF/CNPJ.', 400)
+    reply.header('Cache-Control', 'private, no-store')
+    return buscarRetiradasTotem(empresa(req), query.data.busca)
+  })
   app.post('/pedidos/:id/:acao', { ...escrita, bodyLimit: 2048 }, (req, reply) => {
     const dados = parametros.safeParse(req.params)
     if (!dados.success) throw new ErroDaAplicacao('Ação de expedição não encontrada.', 404)
@@ -38,4 +44,10 @@ export async function rotasExpedicaoVendas(app: FastifyInstance) {
       return usarCodigoRetirada(empresa(req), req.idDoUsuario!, req.body, acao === 'confirmar')
     })
   }
+  app.post('/retirada/:id', { ...totem, bodyLimit: 512 }, (req, reply) => {
+    const parametros = z.object({ id: z.string().uuid() }).safeParse(req.params)
+    if (!parametros.success) throw new ErroDaAplicacao('Pedido não encontrado.', 404)
+    reply.header('Cache-Control', 'private, no-store')
+    return executarExpedicao(empresa(req), parametros.data.id, req.idDoUsuario!, 'retirar-totem', {})
+  })
 }

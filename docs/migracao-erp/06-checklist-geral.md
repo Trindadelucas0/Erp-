@@ -5,7 +5,7 @@ Uma unidade só será marcada **INTEGRADO NA MAIN2** após implementação compl
 | ID | Unidade candidata | Dependências principais a verificar | Frontend | API/serviço | Banco | Testes | Documentação | Merge |
 |---|---|---|---|---|---|---|---|---|
 | MIG-001 | Fundação de ambiente e banco isolado | Configuração atual, infraestrutura e migrations | N/A | EM DESENVOLVIMENTO | EM TESTES | EM TESTES | EM ANÁLISE | PENDENTE |
-| MIG-041 | Cópia visual integral do frontend `4cc8780` | Adaptar contratos ao Fastify, persistência e permissões | COPIADO | PENDENTE | EXISTENTE; PARIDADE PENDENTE | FALHANDO | EM ATUALIZAÇÃO | CÓPIA NA MAIN2; FUNCIONALIDADE NÃO INTEGRADA |
+| MIG-041 | Cópia visual integral do frontend `4cc8780` | Adaptar contratos ao Fastify, persistência e permissões | COPIADO; TOTEM LIGADO | CONTA PIX E TOTEM LIGADOS; 42 URLs LITERAIS PENDENTES | MIGRATION 146 CONTA PIX EM erp_main2 E erp_main2_test; PARIDADE PENDENTE | PIX POSTGRES APROVADO; TOTEM E DEMAIS TELAS PENDENTES | EM ATUALIZAÇÃO | CÓPIA NA MAIN2; FUNCIONALIDADE NÃO INTEGRADA |
 | MIG-002 | Acessos, pessoas e permissões compartilhadas | Papéis, usuários, empresas e sessão atuais | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-003 | Cadastros e configuração de compras | Produtos, fornecedores, estoque e pedidos | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE | PENDENTE |
 | MIG-003A | Clientes: e-mail opcional | Cliente, contatos, aprovação e assinatura existentes | INTEGRADO | INTEGRADO | EXISTENTE (PessoaContato, sem migration) | UNITÁRIOS, ROTA HTTP E POSTGRES ISOLADO APROVADOS APÓS MERGE | ATUALIZADA | INTEGRADO NA MAIN2 |

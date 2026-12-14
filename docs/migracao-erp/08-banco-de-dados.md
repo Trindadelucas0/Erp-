@@ -1,5 +1,7 @@
 # Banco independente da main2
 
+**14/12/2026 — conta Pix.** A migration `20261214100000_conta_pix_empresa` acrescenta `ParametrizacaoCustoVenda.contaPixId` opcional, com vínculo composto por empresa para `ContaEmpresa`. Antes de aplicá-la, foi feito backup completo do banco local `erp_main2` fora do Git. A migration anterior `20261211100000_tef_interface_origem` também estava pendente nessa cópia e foi aplicada na mesma execução; `erp_main2_test` recebeu somente a migration da conta Pix. O banco original `erp` não foi usado. Em reversão de código, preservar a coluna e as escolhas já gravadas até migração deliberada.
+
 ## Preparação da VPS para a interface completa (em desenvolvimento)
 
 Os scripts `deploy:preflight` e `deploy:backup` foram acrescentados na branch de integração e **ainda não representam uma entrega da interface**. Na VPS, o `.env` da raiz deverá conter `ERP_MAIN2_VPS=1`, `ERP_MAIN2_DB_NAME` igual a `DB_NAME` e `ERP_MAIN2_DB_HOST` igual a `DB_HOST`. A trava `.main2-db-guard` só permite o destino da VPS quando os três valores são explícitos e iguais à conexão ativa. O pré conferência exige branch `main2` limpa, URL pública HTTPS terminada em `/api`, ferramentas PostgreSQL instaladas e confirma por consulta somente leitura o nome do banco conectado. Não imprime a senha.
