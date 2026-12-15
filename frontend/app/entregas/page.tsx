@@ -2,8 +2,8 @@
 
 /**
  * Logística › Entregas e retiradas.
- *  - Entregas: agenda por data e horário. No dia agendado a separação sai sozinha para a
- *    equipe; separado → "Saiu para entrega" (baixa o estoque físico) → "Entregue".
+ *  - Entregas: agenda por data e horário. A separação pode ser liberada na tela;
+ *    separado → "Saiu para entrega" (baixa o estoque físico) → "Entregue".
  *  - Balcão: vendas no ato e retiradas em separação ou prontas → "Entregue ao cliente".
  */
 import { useCallback, useEffect, useState } from 'react'
@@ -167,7 +167,7 @@ function Conteudo() {
       {aba === 'entregas' && (
         <CardPadrao
           titulo="Entregas"
-          descricao="Ordenadas pela data e horário agendados. No dia da entrega a separação sai sozinha para a equipe; quando separado, registre a saída (baixa o estoque físico)."
+          descricao="Ordenadas pela data e horário agendados. Libere a separação quando necessário; após a conferência, registre a saída (baixa o estoque físico)."
         >
           <div className="overflow-x-auto rounded-md border border-border">
             <table className="w-full min-w-[720px] text-sm">
@@ -362,7 +362,7 @@ function Conteudo() {
         aberto={!!agendando}
         aoFechar={() => setAgendando(null)}
         titulo={agendando ? `Agendar entrega — pedido nº ${agendando.numero}` : 'Agendar entrega'}
-        descricao="No dia agendado a separação é liberada sozinha para a equipe."
+        descricao="O agendamento registra a data da entrega. Use Separar agora para liberar a separação."
         largura="md"
         rodape={
           <>
@@ -400,7 +400,7 @@ function Conteudo() {
         aberto={!!saindo}
         aoFechar={() => setSaindo(null)}
         titulo={saindo ? `Saída para entrega — pedido nº ${saindo.numero}` : 'Saída para entrega'}
-        descricao="Registrar a saída baixa o estoque físico e emite a nota fiscal."
+        descricao="Registrar a saída baixa o estoque físico após a conferência."
         largura="md"
         rodape={
           <>
@@ -418,7 +418,7 @@ function Conteudo() {
             Entregador
           </label>
           <select id="saida-entregador" name="saida-entregador" value={entregadorId} onChange={(e) => setEntregadorId(e.target.value)} className={classesCampo}>
-            <option value="">Não informar</option>
+            <option value="">Selecione um entregador</option>
             {entregadores.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nome} — {c.livre ? 'livre' : !c.noTurno ? 'fora do turno' : 'ocupado'}
