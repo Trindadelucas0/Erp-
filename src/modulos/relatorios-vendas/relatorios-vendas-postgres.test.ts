@@ -54,10 +54,13 @@ it.skipIf(!executar)('consolida vendas e devoluções e protege a comissão por 
     const vendas = '/vendas?inicio=2026-12-01&fim=2026-12-02'
     expect((await chamar(vendas, semAcesso.token)).statusCode).toBe(403)
     expect((await chamar('/vendas?inicio=2026-02-31&fim=2026-12-02')).statusCode).toBe(400)
-    expect((await chamar(vendas)).json()).toMatchObject({ bruto: '100', devolvido: '50', liquido: '50', margem: '20' })
-    expect((await chamar(vendas, vendedor.token, outra)).json()).toMatchObject({ liquido: '0', pedidos: [] })
+    expect((await chamar(vendas)).json()).toMatchObject({
+      totais: { faturamento: '100', devolucoes: '50', liquido: '50', margem: '20' },
+      porProduto: [{ codigo: 'R-1', valor: '50', custo: '30', margem: '20' }],
+    })
+    expect((await chamar(vendas, vendedor.token, outra)).json()).toMatchObject({ totais: { liquido: '0' }, pedidos: [] })
     const dashboard = await dashboardVendas(companyId, '2026-12-02')
-    expect(dashboard.vendas.mes.liquido.toString()).toBe('50')
+    expect(dashboard.vendas.mes.total.toString()).toBe('50')
     const comissao = '/comissao/2026-12'
     const regra = { vendedorId: vendedor.id, percentual: '10' }
     expect((await chamar(comissao, vendedor.token, outra, regra)).statusCode).toBe(404)

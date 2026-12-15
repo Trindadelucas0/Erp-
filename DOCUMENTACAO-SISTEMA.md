@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.6 — Vida do cliente
-**Última atualização:** 15/12/2026 (menu do ERP 2 agrupado conforme a interface de referência)
+**Versão do sistema:** 1.51.7 — Vida do cliente
+**Última atualização:** 15/12/2026 (Dashboard e Relatório de vendas alinhados à interface de referência)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.7 — Vida do cliente (15/12/2026).** Dashboard recupera comparações, evolução mensal, compras e logística da interface de referência. Relatório de vendas recupera colunas e agrupamentos, incluindo custo e margem por produto. Saldo em contas fica indisponível até o cadastro guardar saldo inicial; a paridade das demais telas ainda exige validação.
 - **1.51.6 — Vida do cliente (15/12/2026).** O menu da `main2` agrupa páginas fiscais, relatórios e pessoas pelas chaves recebidas do backend. Minha missão não aparece duas vezes e Aprovações pendentes continua no cabeçalho. As rotas e permissões não mudam.
 - **1.51.5 — Vida do cliente (14/12/2026).** Contas permite escolher a conta bancária do Pix por empresa e gravar a chave exibida no caixa. O Totem de retirada busca pedidos pagos por número ou CPF/CNPJ e confirma a retirada separada uma única vez. A auditoria ainda aponta contratos da interface sem backend.
 - **1.51.4 — Vida do cliente (11/12/2026).** Vale-transporte descarta trechos antigos ao registrar que o funcionário não usa o benefício e valida trajetos novos antes de gravar.
@@ -188,9 +189,12 @@ flowchart LR
 ```mermaid
 flowchart LR
   Dashboard[Abrir Dashboard] --> Vendas[Conferir vendas do dia, mês e ano]
+  Vendas --> Evolucao[Comparar períodos e acompanhar evolução mensal]
   Dashboard --> Financeiro[Conferir contas abertas e vencidas]
+  Dashboard --> Compras[Conferir limite e metas de compras]
   Dashboard --> Separacao[Acompanhar a separação]
   Relatorio[Abrir Relatórios e Vendas] --> Periodo[Escolher período e agrupamento]
+  Periodo --> Exportar[Conferir valores e exportar CSV]
   Comissao[Abrir Relatórios e Comissão] --> Competencia[Escolher mês e configurar percentual por vendedor]
 ```
 
@@ -453,8 +457,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 - Em **Pessoas → Salários**, selecione o cargo, informe a vigência e salve o valor mensal de referência.
 - Em **Pessoas → Contracheques**, selecione a competência e o funcionário. Transcreva os proventos e descontos conferidos pela folha e salve o rascunho. Revise o valor líquido e confirme **Liberar contracheque**. O funcionário vinculado pode abrir **Meus contracheques** e imprimir o documento liberado.
 
-- Abra **Dashboard** para conferir vendas brutas, devoluções, saldo de títulos e missões da empresa ativa.
-- Em **Relatórios → Vendas**, informe início e fim e escolha o agrupamento. A margem estimada usa o custo atual dos itens cadastrados.
+- Abra **Dashboard** para conferir vendas do dia, mês e ano com comparação ao período anterior, contas a pagar e receber, limite e metas de compras e separação da empresa ativa. O cartão **Saldo em contas** mostra um traço enquanto o cadastro não guardar saldo inicial; as baixas sozinhas não comprovam o saldo real.
+- Em **Relatórios → Vendas**, informe início e fim e escolha o agrupamento. As abas mostram dia, vendedor, produto, cliente, pagamento e pedidos, com exportação CSV. A margem estimada usa o custo atual dos itens cadastrados e aparece como traço quando não há custo.
 - Em **Relatórios → Comissão**, escolha o mês. Com permissão de edição, escolha **Percentual fixo** ou **Faixas progressivas**, informe os percentuais e salve. Em faixas, cada parte da venda líquida recebe a alíquota da sua faixa. A última faixa cobre o valor acima do último limite. O ERP calcula sobre os produtos com comissão em vendas pagas, deduz devoluções elegíveis e destaca vendas deixadas fora do cálculo.
 
 **Vendas → Devoluções de venda.** Clique em **Nova devolução**, escolha uma venda expedida, informe itens e motivo e clique em **Solicitar**. Outro operador abre **Logística → Confirmar devolução**, registra as leituras, a condição, a foto e o endereço de cada item. Escolha plano financeiro e vencimento e clique em **Confirmar recebimento**. O título de reembolso fica em **Financeiro → Contas a Pagar**.
@@ -5585,9 +5589,10 @@ A Sugestão de compras desconta devoluções no mês do recebimento. Permanecem 
 
 | Tela | Campo | Regra | Onde olhar no código |
 |---|---|---|---|
-| Dashboard | Vendas do dia, mês e ano | Pedidos convertidos e devoluções recebidas. | `src/modulos/relatorios-vendas/relatorios-vendas.ts` |
-| Dashboard | Financeiro e separação | Saldo por vencimento de parcelas em aberto e missões. | `dashboardVendas` |
-| Relatório de vendas | Período e agrupamento | Até 367 dias. A margem é estimada pelo custo cadastrado e fica indisponível com custo ausente. | `vendasDoPeriodo` |
+| Dashboard | Vendas do dia, mês e ano | Pedidos convertidos menos devoluções recebidas, comparação com período anterior e gráfico mensal. | `src/modulos/relatorios-vendas/relatorios-vendas.ts`, `frontend/app/dashboard/page.tsx` |
+| Dashboard | Financeiro | Parcelas abertas, vencidas, de hoje e dos próximos sete dias. Saldo em contas fica indisponível enquanto `ContaEmpresa` não guardar saldo inicial. | `dashboardVendas` |
+| Dashboard | Compras e logística | Limite e metas consultam o acompanhamento de compras; separação usa requisições WMS da empresa. | `dashboardVendas`, `acompanhamentoCompras` |
+| Relatório de vendas | Período e agrupamento | Até 367 dias. Abas e CSV mostram dia, vendedor, produto, cliente, pagamento e pedidos. Margem total e por produto são estimadas pelo custo atual; custo ausente aparece como indisponível. | `vendasDoPeriodo`, `frontend/app/relatorios/vendas/page.tsx` |
 | Comissão | Competência e cálculo da comissão | Percentual fixo ou faixas progressivas por vendedor e mês, com auditoria. As faixas têm limites crescentes e a última é ilimitada. Venda paga com desconto geral fica destacada fora do cálculo até existir rateio aprovado. | `calcularComissaoVendas`, `gravarComissaoVendas` |
 
 As consultas usam a empresa ativa validada na sessão. As permissões são independentes para painel, relatório, leitura de comissão e edição. Comissão exibe apuração e fica disponível para conferência. Pagamento, condições por produto e vínculo com a folha seguem pendentes.
