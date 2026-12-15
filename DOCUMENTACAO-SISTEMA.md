@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.14 — Vida do cliente
-**Última atualização:** 15/12/2026 (Contratação e Admissão ligadas ao fluxo de RH)
+**Versão do sistema:** 1.51.15 — Vida do cliente
+**Última atualização:** 15/12/2026 (Salários e Contracheques ligados à folha RH)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.15 — Vida do cliente (15/12/2026).** Salários e Contracheques passam a consultar e gravar pela API de folha RH da `main2`, respeitando empresa ativa, permissões, revisão e liberação dos documentos. As páginas do menu mantêm seus caminhos.
 - **1.51.14 — Vida do cliente (15/12/2026).** Contratação e Admissão usam o fluxo real de convites, ficha, anexos e revisão do RH. O link gerado é apresentado no momento da criação ou renovação; a aprovação do vínculo deixa a liberação de acesso para Aprovações pendentes.
 - **1.51.13 — Vida do cliente (15/12/2026).** Pendências carrega páginas de até 100 itens e filtra por setor sem perder os totais dos demais setores. O filtro e a paginação respeitam as permissões e a empresa ativa.
 - **1.51.12 — Vida do cliente (15/12/2026).** Registra as 41 rotas da interface de referência que ainda não existiam no Fastify (Contratação, Configurações — frete, metas, NCM, promoções, parâmetros de vendas —, Fiscal, Ponto, Férias, Indicadores de separação, Vale-transporte, Comissão, Contracheques, Registros de ponto e IA de orçamento). Auditoria de rotas agora com 0 pendentes de 256 chamadas conferidas. Os controladores são placeholders a serem preenchidos conforme cada módulo de backend é concluído.
@@ -463,8 +464,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 - No detalhe de **Entrada de Notas**, clique em **Cadastrar fornecedor**. Com acesso à nota e permissão para cadastrar, o formulário abre com o documento e o nome do emitente. Ao salvar, o ERP volta à nota e mantém a reanálise automática.
 
-- Em **Pessoas → Salários**, selecione o cargo, informe a vigência e salve o valor mensal de referência.
-- Em **Pessoas → Contracheques**, selecione a competência e o funcionário. Transcreva os proventos e descontos conferidos pela folha e salve o rascunho. Revise o valor líquido e confirme **Liberar contracheque**. O funcionário vinculado pode abrir **Meus contracheques** e imprimir o documento liberado.
+- Em **Pessoas → Salários**, selecione o cargo, informe a vigência e salve o valor mensal de referência. Se necessário, configure as regras da folha por vigência e as premiações do cargo.
+- Em **Pessoas → Contracheques**, selecione a competência e o funcionário. Gere o rascunho mensal ou transcreva os proventos e descontos conferidos pela folha. Revise o valor líquido e confirme **Liberar contracheque**. Para vínculo desligado, confira os dados e gere o rascunho de rescisão. O funcionário vinculado pode abrir **Meus contracheques** e imprimir o documento liberado.
 
 - Abra **Dashboard** para conferir vendas do dia, mês e ano com comparação ao período anterior, contas a pagar e receber, limite e metas de compras e separação da empresa ativa. O cartão **Saldo em contas** mostra um traço enquanto o cadastro não guardar saldo inicial; as baixas sozinhas não comprovam o saldo real.
 - Em **Relatórios → Vendas**, informe início e fim e escolha o agrupamento. As abas mostram dia, vendedor, produto, cliente, pagamento e pedidos, com exportação CSV. A margem estimada usa o custo atual dos itens cadastrados e aparece como traço quando não há custo.
@@ -522,8 +523,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.51.14 — Vida do cliente |
-| Última atualização | 15/12/2026 (Contratação e Admissão integradas) |
+| Versão do sistema  | 1.51.15 — Vida do cliente |
+| Última atualização | 15/12/2026 (Salários e Contracheques integrados) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -5625,6 +5626,8 @@ A Sugestão de compras desconta devoluções no mês do recebimento. Permanecem 
 As consultas usam a empresa ativa validada na sessão. As permissões são independentes para painel, relatório, leitura de comissão e edição. Comissão exibe apuração e fica disponível para conferência. Pagamento, condições por produto e vínculo com a folha seguem pendentes.
 
 ### 6.40 Pessoas → Salários e Contracheques
+
+As páginas `/pessoas/salarios` e `/pessoas/contra-cheques` usam `frontend/components/pessoas/folha-rh.tsx` e o contrato `/folha-rh`. A consulta e a gravação exigem as permissões do módulo; gestão de contracheques e consulta do próprio funcionário são acessos distintos. As chamadas antigas `/regras-salario` e `/contracheques` não são usadas nessas páginas.
 
 | Tela | Campo ou ação | Regra | Onde olhar no código |
 |---|---|---|---|
