@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.15 — Vida do cliente
-**Última atualização:** 15/12/2026 (Salários e Contracheques ligados à folha RH)
+**Versão do sistema:** 1.51.16 — Vida do cliente
+**Última atualização:** 15/12/2026 (Emissão fiscal, nota manual e apuração integradas)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.16 — Vida do cliente (15/12/2026).** Emissão de NF-e, Nota fiscal manual e Apuração usam os contratos reais de `/notas-fiscais`. A transmissão permanece limitada à homologação, conforme a configuração e as travas do servidor. Os botões de envio, consulta e descarte respeitam permissão e situação da nota.
 - **1.51.15 — Vida do cliente (15/12/2026).** Salários e Contracheques passam a consultar e gravar pela API de folha RH da `main2`, respeitando empresa ativa, permissões, revisão e liberação dos documentos. As páginas do menu mantêm seus caminhos.
 - **1.51.14 — Vida do cliente (15/12/2026).** Contratação e Admissão usam o fluxo real de convites, ficha, anexos e revisão do RH. O link gerado é apresentado no momento da criação ou renovação; a aprovação do vínculo deixa a liberação de acesso para Aprovações pendentes.
 - **1.51.13 — Vida do cliente (15/12/2026).** Pendências carrega páginas de até 100 itens e filtra por setor sem perder os totais dos demais setores. O filtro e a paginação respeitam as permissões e a empresa ativa.
@@ -473,7 +474,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 **Vendas → Devoluções de venda.** Clique em **Nova devolução**, escolha uma venda expedida, informe itens e motivo e clique em **Solicitar**. Outro operador abre **Logística → Confirmar devolução**, registra as leituras, a condição, a foto e o endereço de cada item. Escolha plano financeiro e vencimento e clique em **Confirmar recebimento**. O título de reembolso fica em **Financeiro → Contas a Pagar**.
 
-**Notas fiscais.** Em **Emissão de NF-e**, cadastre inscrição estadual, município do emitente e série de homologação. Escolha um pedido pago, confirme destinatário, CFOP e tributação. Salve o rascunho e use **Enviar em homologação** com uma conta de testes da Focus ativa. Para nota avulsa ou entrada por XML, abra **Nota fiscal manual**. Em **Apuração fiscal**, escolha a competência e grave os valores conferidos na escrituração.
+**Notas fiscais.** Em **Emissão de NF-e**, cadastre inscrição estadual, código IBGE do município emitente e série de homologação. Escolha um pedido pago, confirme destinatário, CFOP ativo e tributação. Crie o rascunho e use **Enviar à homologação** com uma conta de testes da Focus ativa. Para nota avulsa ou entrada por XML, abra **Nota fiscal manual**; o rascunho avulso aparece na lista de Emissão. Em **Apuração fiscal**, escolha a competência e grave os valores conferidos na escrituração. Notas rejeitadas não são reenviadas diretamente: descarte o rascunho rejeitado e prepare uma nova nota após conferir a causa.
 
 **Pessoas → Férias.** Escolha o funcionário e o período aquisitivo. Use **Conferir faltas** e registre a referência usada. Clique em **Programar férias**, informe a data, dias, abono e descanso semanal e confirme a concordância quando fracionar. Programe a comunicação ao funcionário e registre a data quando já realizada.
 
@@ -523,8 +524,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.51.15 — Vida do cliente |
-| Última atualização | 15/12/2026 (Salários e Contracheques integrados) |
+| Versão do sistema  | 1.51.16 — Vida do cliente |
+| Última atualização | 15/12/2026 (Fluxo fiscal integrado à API) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -5586,6 +5587,8 @@ A gestão exige acesso à página e `beneficios-rh:view`, `beneficios-rh:edit` p
 **Onde olhar no código.** `frontend/app/pessoas/ferias/`, `frontend/app/pessoas/vale-transporte/`, `src/modulos/beneficios-rh/`.
 
 ### 6.37 Notas fiscais → Emissão, Nota fiscal manual e Apuração
+
+As três páginas usam `/notas-fiscais` para configuração, pedidos pagos, rascunhos, importação XML e valores por competência. **Enviar à homologação** só é exibido para rascunhos quando há conta Focus de testes ativa e permissão de aprovação. **Consultar** acompanha envio em andamento, erro de transmissão ou autorização; **Descartar** atende rascunhos e rejeições com permissão de edição. O servidor verifica novamente ambiente, estado e empresa ativa em cada operação. Não existe ação de transmissão em produção nestas telas.
 
 **Pagamentos registrados no Caixa:** o rascunho copia os valores por meio e o troco do pedido. A diferença entre pagamentos e troco deve coincidir com o total da nota. Em Pix do Caixa, o operador confirma se foi estático ou dinâmico. Os valores ficam no rascunho e seguem para o Focus em homologação. Ver `src/modulos/notas-fiscais/emissao.ts` e `transmissao-focus.ts`.
 
