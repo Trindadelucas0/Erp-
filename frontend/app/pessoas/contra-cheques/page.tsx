@@ -295,7 +295,7 @@ function ConteudoContracheques() {
 
 export default function PaginaContracheques() {
   return (
-    <ProtegerRota chaveDaPagina="contra-cheques">
+    <ProtegerRota chaveDaPagina="contracheques-rh">
       <ConteudoContracheques />
     </ProtegerRota>
   )

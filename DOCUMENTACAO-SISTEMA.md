@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.13 — Vida do cliente
-**Última atualização:** 15/12/2026 (Pendências paginadas e filtradas por setor)
+**Versão do sistema:** 1.51.14 — Vida do cliente
+**Última atualização:** 15/12/2026 (Acesso às telas Indicadores de separação e Contracheques)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.14 — Vida do cliente (15/12/2026).** Indicadores de separação e Contracheques usam as páginas liberadas ao papel; o clique não retorna ao Início por divergência na chave de acesso. As chamadas de dados da interface copiada ainda seguem o estado de integração documentado em §8.
 - **1.51.13 — Vida do cliente (15/12/2026).** Pendências carrega páginas de até 100 itens e filtra por setor sem perder os totais dos demais setores. O filtro e a paginação respeitam as permissões e a empresa ativa.
 - **1.51.12 — Vida do cliente (15/12/2026).** Registra as 41 rotas da interface de referência que ainda não existiam no Fastify (Contratação, Configurações — frete, metas, NCM, promoções, parâmetros de vendas —, Fiscal, Ponto, Férias, Indicadores de separação, Vale-transporte, Comissão, Contracheques, Registros de ponto e IA de orçamento). Auditoria de rotas agora com 0 pendentes de 256 chamadas conferidas. Os controladores são placeholders a serem preenchidos conforme cada módulo de backend é concluído.
 - **1.51.11 — Vida do cliente (15/12/2026).** Entregas e retiradas percorre as páginas da fila de expedição em lotes de até cinco consultas paralelas e remove pedidos repetidos quando a fila muda durante o carregamento.
@@ -111,6 +112,7 @@ flowchart LR
 
 ### 3.6 Roteiro por sintoma
 
+- Indicadores de separação ou Contracheques retorna ao Início ao clicar: comparar a chave de `ProtegerRota` com `registro-de-paginas.ts`. As chaves são `separacao-indicadores` e `contracheques-rh`; o acesso continua condicionado ao papel.
 - Orçamento não salva ou não fecha: escolher uma das cinco condições atuais; boleto exige parâmetro ativo da empresa, prazos positivos crescentes e limites por parcela; crédito exige parcelas de cartão ativo. Código: `pagamento-orcamento.ts` e `servico-orcamentos.ts`. Fechar sempre converte; nova tentativa no convertido retorna 409.
 - WhatsApp sem anexo: no navegador sem compartilhamento de arquivos, o PDF é baixado; usar **Abrir WhatsApp e anexar PDF baixado** e anexar manualmente. Abrir o aplicativo não confirma envio. Telefone deve ter DDD. Código: `frontend/lib/compartilhar-orcamento.ts`.
 
@@ -148,6 +150,9 @@ flowchart LR
 **Conta Pix e retirada (1.51.5):** em **Configurações → Financeiro → Contas**, a empresa escolhe a conta bancária que recebe o Pix e grava a chave. No **Totem de retirada**, o cliente procura pelo número do pedido ou CPF/CNPJ, escolhe um pedido pago que já foi separado e confirma a retirada. Uma nova tentativa após a saída é recusada.
 
 **Interface da origem na main2 (em adaptação):** telas copiadas → conexão das ações ao ERP → conferência de gravação, permissões e uso. A presença da tela ainda não confirma que seus botões estejam operacionais.
+
+**Acesso a Indicadores e Contracheques:** quem tem a página liberada no papel pode abrir **Logística → Indicadores de separação** ou **Pessoas → Contracheques** sem retorno indevido ao Início. A liberação da tela não conclui a integração das consultas e ações da interface copiada.
+
 - Em **Logística → Confirmar devolução**, escolha a solicitação na fila, confira cada produto pelo código, registre condição, foto e endereço WMS quando o produto controla estoque, confira a restituição e confirme o recebimento. A fila vem do ERP e mostra as solicitações da empresa ativa.
 
 **Convocação com agrupamento:** marque a opção no coletor antes de receber a convocação. Confira os pedidos oferecidos, aceite e use a caixa indicada em cada venda.
@@ -428,6 +433,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+- Em **Logística → Separação de pedidos → Indicadores** ou **Pessoas → Contracheques**, o acesso à página depende da liberação no papel em **Configurações → Geral → Papéis**. As consultas e ações da interface copiada ainda precisam da validação funcional indicada abaixo.
 - Em **Pendências**, escolha **Todos os setores** ou um setor, use **Anterior** e **Próxima** para percorrer até 100 itens por página e clique **Abrir** no item. **Atualizar** busca o estado mais recente.
 
 - Abra o menu pelo ícone do cabeçalho. Em **Notas Fiscais** ficam Emissão, Apuração e Nota fiscal manual; em **Logística**, Minha missão; a Conferência abre por ela. Em **Relatórios**, Comissão; em **Pessoas**, Salários e Contracheques. **Aprovações pendentes** abre pelo botão do cabeçalho. Só aparecem páginas liberadas ao papel.
@@ -519,8 +525,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.51.13 — Vida do cliente |
-| Última atualização | 15/12/2026 (Pendências por setor e página) |
+| Versão do sistema  | 1.51.14 — Vida do cliente |
+| Última atualização | 15/12/2026 (Acesso a Indicadores de separação e Contracheques) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -5520,7 +5526,7 @@ Um pedido convertido e pago com todas as requisições disponíveis pode ser ass
 | Minha missão | Volumes e Área de expedição | Separador | Obrigatórios para enviar a missão completa à conferência. |
 | Conferência de separação | Leituras registradas | Conferente | Outro usuário assume a conferência. A tela mostra somente as quantidades lidas. |
 | Conferência de separação | Concluir conferência | Conferente | As quantidades devem coincidir com a venda por produto. Divergências voltam à supervisão. |
-| Indicadores de separação | Período dos eventos | Gestor | Exibe totais provenientes dos eventos gravados e a fila atual da empresa. |
+| Indicadores de separação | Período dos eventos | Gestor com página `separacao-indicadores` liberada | Exibe totais provenientes dos eventos gravados e a fila atual da empresa. A página usa a mesma chave de acesso do cadastro. |
 
 As permissões são `missoes:view` para separação, `missoes:edit` para supervisão, `conferencia-wms:view` para conferir e `indicadores-wms:view` para indicadores. As permissões são atribuídas em **Configurações → Geral → Papéis**, com acesso às páginas correspondentes. Leituras identificadas e repetidas são aceitas uma única vez. Confirmação da saída, baixa nas posições, lançamento de estoque e registro de saída são feitos na mesma transação.
 
@@ -5626,7 +5632,7 @@ As consultas usam a empresa ativa validada na sessão. As permissões são indep
 | Tela | Campo ou ação | Regra | Onde olhar no código |
 |---|---|---|---|
 | Salários | Cargo, Vigência, Valor mensal em reais | Valor de referência por empresa, cargo e mês. A referência mais recente até a competência é exibida no rascunho. | `src/modulos/folha-rh/rotas-folha-rh.ts`, `SalarioCargoRh` |
-| Contracheques | Competência, Funcionário, Lançamentos | Um documento por tipo, vínculo e mês. O servidor totaliza proventos e descontos e rejeita revisões ultrapassadas ou líquido negativo. | `salvarRascunho`, `ContrachequeRh`, `ContrachequeRhLinha` |
+| Contracheques | Competência, Funcionário, Lançamentos | A página usa a chave `contracheques-rh` liberada ao papel. Um documento por tipo, vínculo e mês; o servidor totaliza proventos e descontos e rejeita revisões ultrapassadas ou líquido negativo. | `salvarRascunho`, `ContrachequeRh`, `ContrachequeRhLinha` |
 | Salários | Regras da folha por vigência | Divisor mensal, adicional de dia útil, adicional de descanso e base de insalubridade por empresa. | `PUT /folha-rh/salarios/regra-folha`, `RegraFolhaRh` |
 | Contracheques | Documento, Gerar rascunho de rescisão | Demonstrativo separado no mês do desligamento com motivo, aviso e quantidades conferidas pelo RH. | `POST /folha-rh/contracheques/gerar-rescisao`, `gerar-previa-rescisao.ts` |
 | Contracheques | Liberar contracheque | Exige permissão de aprovação e confirma a revisão exibida. Cada liberação tem um registro de auditoria. | `POST /folha-rh/contracheques/:id/liberar` |

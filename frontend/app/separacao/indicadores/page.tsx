@@ -684,7 +684,7 @@ function ConteudoIndicadores() {
 
 export default function PaginaIndicadoresSeparacao() {
   return (
-    <ProtegerRota chaveDaPagina="indicadores-separacao">
+    <ProtegerRota chaveDaPagina="separacao-indicadores">
       <ConteudoIndicadores />
     </ProtegerRota>
   )
