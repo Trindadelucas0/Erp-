@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.8 — Vida do cliente
-**Última atualização:** 15/12/2026 (Sugestão de compras pesquisa o catálogo completo por páginas)
+**Versão do sistema:** 1.51.9 — Vida do cliente
+**Última atualização:** 15/12/2026 (Comissão de vendas abre o relatório da empresa ativa)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.9 — Vida do cliente (15/12/2026).** Relatórios → Comissão de vendas abre o relatório mensal autorizado para a empresa ativa, sem voltar para Início. A página usa o contrato de comissão já integrado ao PostgreSQL.
 - **1.51.8 — Vida do cliente (15/12/2026).** O filtro Produto de Sugestão de compras pesquisa no catálogo inteiro da empresa e carrega os resultados por páginas de 50. As marcas continuam disponíveis mesmo fora da página carregada; os produtos já marcados permanecem selecionados ao mudar a busca.
 - **1.51.7 — Vida do cliente (15/12/2026).** Dashboard recupera comparações, evolução mensal, compras e logística da interface de referência. Relatório de vendas recupera colunas e agrupamentos, incluindo custo e margem por produto. Saldo em contas fica indisponível até o cadastro guardar saldo inicial; a paridade das demais telas ainda exige validação.
 - **1.51.6 — Vida do cliente (15/12/2026).** O menu da `main2` agrupa páginas fiscais, relatórios e pessoas pelas chaves recebidas do backend. Minha missão não aparece duas vezes e Aprovações pendentes continua no cabeçalho. As rotas e permissões não mudam.
@@ -196,7 +197,7 @@ flowchart LR
   Dashboard --> Separacao[Acompanhar a separação]
   Relatorio[Abrir Relatórios e Vendas] --> Periodo[Escolher período e agrupamento]
   Periodo --> Exportar[Conferir valores e exportar CSV]
-  Comissao[Abrir Relatórios e Comissão] --> Competencia[Escolher mês e configurar percentual por vendedor]
+  Comissao[Abrir Relatórios e Comissão de vendas] --> Competencia[Escolher mês e configurar percentual por vendedor]
 ```
 
 **Pessoas → Feriados:** o responsável abre o ano, confere os feriados nacionais e pontos facultativos, acrescenta os estaduais ou municipais e marca **Folga** ou **Trabalha** em cada data. **Salvar calendário** grava a decisão para a empresa ativa. Essas datas serão usadas na apuração do ponto e dos benefícios quando os respectivos módulos forem integrados.
@@ -460,7 +461,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 - Abra **Dashboard** para conferir vendas do dia, mês e ano com comparação ao período anterior, contas a pagar e receber, limite e metas de compras e separação da empresa ativa. O cartão **Saldo em contas** mostra um traço enquanto o cadastro não guardar saldo inicial; as baixas sozinhas não comprovam o saldo real.
 - Em **Relatórios → Vendas**, informe início e fim e escolha o agrupamento. As abas mostram dia, vendedor, produto, cliente, pagamento e pedidos, com exportação CSV. A margem estimada usa o custo atual dos itens cadastrados e aparece como traço quando não há custo.
-- Em **Relatórios → Comissão**, escolha o mês. Com permissão de edição, escolha **Percentual fixo** ou **Faixas progressivas**, informe os percentuais e salve. Em faixas, cada parte da venda líquida recebe a alíquota da sua faixa. A última faixa cobre o valor acima do último limite. O ERP calcula sobre os produtos com comissão em vendas pagas, deduz devoluções elegíveis e destaca vendas deixadas fora do cálculo.
+- Em **Relatórios → Comissão de vendas**, abra o relatório, escolha a **Competência** e clique em **Consultar**. Com permissão de edição, escolha **Percentual fixo** ou **Faixas progressivas**, informe os percentuais e salve. Em faixas, cada parte da venda líquida recebe a alíquota da sua faixa. A última faixa cobre o valor acima do último limite. O ERP calcula sobre os produtos com comissão em vendas pagas, deduz devoluções elegíveis e destaca vendas deixadas fora do cálculo.
 
 **Vendas → Devoluções de venda.** Clique em **Nova devolução**, escolha uma venda expedida, informe itens e motivo e clique em **Solicitar**. Outro operador abre **Logística → Confirmar devolução**, registra as leituras, a condição, a foto e o endereço de cada item. Escolha plano financeiro e vencimento e clique em **Confirmar recebimento**. O título de reembolso fica em **Financeiro → Contas a Pagar**.
 
@@ -512,8 +513,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.51.8 — Vida do cliente |
-| Última atualização | 15/12/2026 (busca paginada de produtos na Sugestão de compras) |
+| Versão do sistema  | 1.51.9 — Vida do cliente |
+| Última atualização | 15/12/2026 (acesso ao relatório de Comissão de vendas) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -5597,7 +5598,7 @@ A Sugestão de compras desconta devoluções no mês do recebimento. Permanecem 
 | Dashboard | Financeiro | Parcelas abertas, vencidas, de hoje e dos próximos sete dias. Saldo em contas fica indisponível enquanto `ContaEmpresa` não guardar saldo inicial. | `dashboardVendas` |
 | Dashboard | Compras e logística | Limite e metas consultam o acompanhamento de compras; separação usa requisições WMS da empresa. | `dashboardVendas`, `acompanhamentoCompras` |
 | Relatório de vendas | Período e agrupamento | Até 367 dias. Abas e CSV mostram dia, vendedor, produto, cliente, pagamento e pedidos. Margem total e por produto são estimadas pelo custo atual; custo ausente aparece como indisponível. | `vendasDoPeriodo`, `frontend/app/relatorios/vendas/page.tsx` |
-| Comissão | Competência e cálculo da comissão | Percentual fixo ou faixas progressivas por vendedor e mês, com auditoria. As faixas têm limites crescentes e a última é ilimitada. Venda paga com desconto geral fica destacada fora do cálculo até existir rateio aprovado. | `calcularComissaoVendas`, `gravarComissaoVendas` |
+| Comissão de vendas | Acesso, competência e cálculo | A página exige a chave `comissao-vendas` entregue no menu da sessão. Consulta por competência a API Fastify da empresa ativa; percentual fixo ou faixas progressivas por vendedor e mês têm auditoria. As faixas têm limites crescentes e a última é ilimitada. Venda paga com desconto geral fica destacada fora do cálculo até existir rateio aprovado. | `frontend/app/relatorios/comissao/page.tsx`, `frontend/components/relatorios/visao-vendas.tsx`, `calcularComissaoVendas`, `gravarComissaoVendas` |
 
 As consultas usam a empresa ativa validada na sessão. As permissões são independentes para painel, relatório, leitura de comissão e edição. Comissão exibe apuração e fica disponível para conferência. Pagamento, condições por produto e vínculo com a folha seguem pendentes.
 
