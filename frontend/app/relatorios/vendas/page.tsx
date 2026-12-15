@@ -11,7 +11,7 @@ import { Abas } from '@/components/ui/abas'
 import { CardPadrao } from '@/components/ui/card-padrao'
 import { TituloPagina } from '@/components/ui/titulo-pagina'
 import { Aviso, mensagemDeErroApi } from '@/components/pessoas/comum'
-import { BotaoCsv, Indicador, Periodo, hojeIso, inicioDoMes, moeda } from '@/components/relatorios/comum'
+import { BotaoCsv, Indicador, Periodo, hojeIso, inicioDoMes, moeda as formatarMoeda } from '@/components/relatorios/comum'
 import { clienteHttp } from '@/services/api'
 
 type Numero = number | string
@@ -37,6 +37,7 @@ type Relatorio = {
 type Aba = 'dia' | 'vendedor' | 'produto' | 'cliente' | 'pagamento' | 'pedidos'
 
 const num = (v: Numero | null | undefined) => Number(v) || 0
+const moeda = (v: Numero | null | undefined) => formatarMoeda(num(v))
 const dataBr = (iso: string) => iso.split('-').reverse().join('/')
 const numeroBr = (v: Numero) => num(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 })
 const pct = (v: Numero) => `${num(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`

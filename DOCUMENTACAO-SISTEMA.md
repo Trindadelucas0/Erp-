@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.5 — Vida do cliente
-**Última atualização:** 14/12/2026 (Conta Pix ligada ao PostgreSQL e busca de retirada no Totem; demais telas da interface copiada ainda em adaptação)
+**Versão do sistema:** 1.51.6 — Vida do cliente
+**Última atualização:** 15/12/2026 (menu do ERP 2 agrupado conforme a interface de referência)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.6 — Vida do cliente (15/12/2026).** O menu da `main2` agrupa páginas fiscais, relatórios e pessoas pelas chaves recebidas do backend. Minha missão não aparece duas vezes e Aprovações pendentes continua no cabeçalho. As rotas e permissões não mudam.
 - **1.51.5 — Vida do cliente (14/12/2026).** Contas permite escolher a conta bancária do Pix por empresa e gravar a chave exibida no caixa. O Totem de retirada busca pedidos pagos por número ou CPF/CNPJ e confirma a retirada separada uma única vez. A auditoria ainda aponta contratos da interface sem backend.
 - **1.51.4 — Vida do cliente (11/12/2026).** Vale-transporte descarta trechos antigos ao registrar que o funcionário não usa o benefício e valida trajetos novos antes de gravar.
 - **1.51.3 — Vida do cliente (11/12/2026).** Pessoas → Vale-transporte lê linhas, teto e trajetos por empresa ativa no PostgreSQL; o RH salva o teto e aprova trajetos pela API Fastify com as permissões existentes. As demais telas da interface copiada continuam em adaptação.
@@ -126,6 +127,16 @@ flowchart LR
 - Em **Confirmar devolução**, a fila não aparece ou a página falha ao abrir: conferir `GET /devolucoes-venda/conferencia` (resposta `lista` paginada), `GET /devolucoes-venda/conferencia/:id` e `frontend/app/confirmar-devolucao/page.tsx`.
 
 ### 3.8 Mapa comercial
+
+```mermaid
+flowchart LR
+  U[Usuário e páginas liberadas] --> M[Menu do ERP 2]
+  M --> F[Notas Fiscais]
+  M --> L[Logística]
+  M --> R[Relatórios]
+  M --> P[Pessoas]
+  U --> A[Aprovações pendentes no cabeçalho, se administrador]
+```
 
 **Conta Pix e retirada (1.51.5):** em **Configurações → Financeiro → Contas**, a empresa escolhe a conta bancária que recebe o Pix e grava a chave. No **Totem de retirada**, o cliente procura pelo número do pedido ou CPF/CNPJ, escolhe um pedido pago que já foi separado e confirma a retirada. Uma nova tentativa após a saída é recusada.
 
@@ -407,6 +418,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+- Abra o menu pelo ícone do cabeçalho. Em **Notas Fiscais** ficam Emissão, Apuração e Nota fiscal manual; em **Logística**, Minha missão; a Conferência abre por ela. Em **Relatórios**, Comissão; em **Pessoas**, Salários e Contracheques. **Aprovações pendentes** abre pelo botão do cabeçalho. Só aparecem páginas liberadas ao papel.
 - Em **Configurações → Financeiro → Contas**, escolha a conta bancária que recebe Pix, informe a chave e clique em **Gravar Pix**. No **Totem de retirada**, digite o número do pedido ou CPF/CNPJ, escolha o pedido separado e toque em **Retirar este pedido**. A confirmação registra a saída uma vez.
 - A interface copiada da origem na `main2` está em adaptação. Use as telas somente para conferência visual até que a ação específica tenha validação de leitura, gravação e permissão no backend do ERP. A rota `/relatorios-financeiros` não faz parte dessa interface.
 - Em **Vendas → Vida do cliente** ou **Compras → Vida do fornecedor**, digite nome, CPF ou CNPJ e clique na pessoa. A tela mostra o total movimentado, o financeiro em aberto e a linha do tempo da empresa ativa.
@@ -495,8 +507,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.51.4 — Vida do cliente |
-| Última atualização | 09/12/2026 (Vendas → Vida do cliente, Compras → Vida do fornecedor, condições de pagamento, TEF local, agentes e premiações) |
+| Versão do sistema  | 1.51.6 — Vida do cliente |
+| Última atualização | 15/12/2026 (agrupamento do menu da main2) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -803,8 +815,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.51.3 | Vida do cliente | Trajetos e teto do vale-transporte lidos e gravados pela API Fastify na empresa ativa. Interface completa ainda não homologada. | `/pessoas/vale-transporte` |
 | 1.51.4 | Vida do cliente | Ao marcar que não usa vale-transporte, trajetos antigos não são gravados na nova decisão. | `/pessoas/vale-transporte` |
 | 1.51.5 | Vida do cliente | Conta Pix por empresa e busca/retirada no Totem, com API Fastify e PostgreSQL. | `/contas`, `/totem-retirada` |
+| 1.51.6 | Vida do cliente | Menu lateral alinhado aos grupos da interface de referência, sem atalhos fiscais ou de RH soltos. | `frontend/lib/menu-grupos.ts` |
 
-**Versão vigente:** 1.51.5 — Vida do cliente.
+**Versão vigente:** 1.51.6 — Vida do cliente.
 
 ### Endereços em desenvolvimento local
 
@@ -2568,7 +2581,7 @@ Sem as etapas 1–4, o pedido pode falhar ou ficar incompleto (código/unidade v
 | Portal do fornecedor — pedido (público) | `/portal-fornecedor/pedido`                                                                          | `frontend/app/portal-fornecedor/pedido/page.tsx`                                                                        |
 
 
-O menu aberto pelo hambúrguer do cabeçalho lista só as páginas liberadas (`paginasPermitidas`), agrupadas em acordeão: **Cadastros** (Clientes, **Aprovação de clientes**, Fornecedores, Transportadoras, Produtos, Empresas), **Vendas** (Orçamentos, Pedidos de venda, Receber pagamento, Vida do cliente), **Compras** (Pedidos de Compra, Entrada de Notas, Auditoria de entradas, Vida do fornecedor), **Logística** (Contagens de entrada, Kardex/Estoque, Endereços WMS, Requisições, Guardar mercadorias, Separação de pedidos) e **Financeiro**. **Pendências**, **Configurações** e **Auditoria** ficam avulsas. **Sem** itens separados de Usuários, Papéis, CFOP, Planos financeiros, Assinatura Digital, Focus NFe, Unidades de medida ou **Estrutura WMS** — esses parâmetros ficam em **Configurações**. Usuários e Papéis (só admin) abrem em **Configurações → Geral**. Em **Configurações → Geral → Papéis**, o bloco **Telas e abas** define menu e recorte de abas; a grade Ver/Criar/Editar/Excluir controla ações. Menu vem de `RolePageAccess` (não mais `modulo:view` nem vínculo de páginas no usuário). Após deploy 1.27.2, rodar `npm run db:backfill-role-telas` uma vez. Rotas antigas (`/users`, `/papeis`, `/cfops`, `/planos-financeiros`, `/estrutura-wms`, `/configuracoes/focus-nfe`, `/configuracoes/assinatura`) redirecionam para a aba correspondente. O portal do fornecedor é público (fora do menu do ERP) — ver seção 6.19.
+O menu aberto pelo hambúrguer do cabeçalho mostra somente as páginas liberadas em `paginasPermitidas`, agrupadas em **Cadastros**, **Vendas**, **Notas Fiscais**, **Compras**, **Logística**, **Financeiro**, **Relatórios** e **Pessoas**. As chaves da sessão Fastify e as da interface de referência apontam para os mesmos grupos, sem alterar as rotas. **Pendências**, **Configurações** e **Auditoria** ficam avulsas. **Aprovações pendentes** abre no cabeçalho. **Guardar mercadorias** e **Conferência de separação** são acessados por Minha missão. Usuários e Papéis ficam em **Configurações → Geral**. O acesso continua definido por `RolePageAccess` e `RoleTabAccess`; o menu não concede permissão. Rotas antigas (`/users`, `/papeis`, `/cfops`, `/planos-financeiros`, `/estrutura-wms`, `/configuracoes/focus-nfe`, `/configuracoes/assinatura`) mantêm os redirecionamentos existentes.
 
 ---
 

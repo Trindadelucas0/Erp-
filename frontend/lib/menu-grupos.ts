@@ -77,7 +77,7 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
   {
     id: 'notas-fiscais',
     rotulo: 'Notas Fiscais',
-    chaves: ['emissao-nf', 'apuracao-impostos', 'nota-manual'],
+    chaves: ['emissao-fiscal', 'emissao-nf', 'apuracao-fiscal', 'apuracao-impostos', 'nota-fiscal-manual', 'nota-manual'],
   },
   {
     id: 'compras',
@@ -89,6 +89,7 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
     rotulo: 'Logística',
     chaves: [
       'minha-missao',
+      'separacao-missao',
       'contagens',
       'estoque',
       'enderecos-wms',
@@ -96,6 +97,8 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
       'requisicoes',
       'separacao',
       'indicadores-separacao',
+      'separacao-indicadores',
+      'separacao-conferencia',
       'entregas',
       'totem-retirada',
       'confirmar-devolucao',
@@ -116,7 +119,7 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
   {
     id: 'relatorios',
     rotulo: 'Relatórios',
-    chaves: ['dashboard', 'relatorio-vendas', 'relatorio-dre', 'relatorio-comissao', 'relatorio-estoque'],
+    chaves: ['dashboard', 'relatorio-vendas', 'relatorio-dre', 'comissao-vendas', 'relatorio-comissao', 'relatorio-estoque'],
   },
   {
     id: 'pessoas',
@@ -128,8 +131,10 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
       'controle-ponto',
       'contratacao',
       'salarios',
+      'salarios-rh',
       'vale-transporte',
       'contra-cheques',
+      'contracheques-rh',
       'desempenho',
       'ferias',
     ],
@@ -143,13 +148,14 @@ export const GRUPOS_DO_MENU: readonly GrupoDoMenu[] = [
 export const TELA_PRINCIPAL_DE: Readonly<Record<string, string>> = {
   'enderecos-wms': 'saldos-endereco',
   'indicadores-separacao': 'separacao',
+  'separacao-indicadores': 'separacao',
 }
 
 /**
  * Telas que continuam existindo (abrem por link de outra tela) mas não têm item no menu.
  * Guardar mercadorias: a guarda chega ao operador pela Minha missão; a lista é só um filtro de Requisições.
  */
-export const TELAS_FORA_DO_MENU: readonly string[] = ['guardar-mercadorias']
+export const TELAS_FORA_DO_MENU: readonly string[] = ['guardar-mercadorias', 'separacao-conferencia', 'aprovacoes-pendentes']
 
 /** Item do menu que não é uma tela do cargo: aparece para quem tem alguma tela do coletor. */
 export const PAGINA_MINHA_MISSAO: PaginaDoSistema = { chave: 'minha-missao', caminho: '/separacao/missao', rotulo: 'Minha missão' }
@@ -174,14 +180,18 @@ const ICONES_POR_CHAVE: Record<string, LucideIcon> = {
   'vida-fornecedor': Factory,
   'confirmar-devolucao': PackageCheck,
   'emissao-nf': FileText,
+  'emissao-fiscal': FileText,
   'apuracao-impostos': Calculator,
+  'apuracao-fiscal': Calculator,
   'nota-manual': FilePen,
+  'nota-fiscal-manual': FilePen,
   'receber-pagamento': HandCoins,
   'pedidos-compra': ShoppingCart,
   'sugestao-compras': Lightbulb,
   dashboard: LayoutDashboard,
   'relatorio-dre': FileText,
   'relatorio-comissao': BadgePercent,
+  'comissao-vendas': BadgePercent,
   'relatorio-vendas': TrendingUp,
   'relatorio-estoque': Boxes,
   'entrada-notas': FileInput,
@@ -192,8 +202,11 @@ const ICONES_POR_CHAVE: Record<string, LucideIcon> = {
   'saldos-endereco': Boxes,
   requisicoes: ClipboardList,
   'minha-missao': Smartphone,
+  'separacao-missao': Smartphone,
   separacao: PackageCheck,
   'indicadores-separacao': Gauge,
+  'separacao-indicadores': Gauge,
+  'separacao-conferencia': PackageCheck,
   entregas: Truck,
   'totem-retirada': MonitorSmartphone,
   'contas-a-pagar': Banknote,
@@ -209,8 +222,10 @@ const ICONES_POR_CHAVE: Record<string, LucideIcon> = {
   'controle-ponto': Clock,
   contratacao: UserPlus,
   salarios: Wallet,
+  'salarios-rh': Wallet,
   'vale-transporte': Bus,
   'contra-cheques': Receipt,
+  'contracheques-rh': Receipt,
   desempenho: TrendingUp,
   ferias: Plane,
   pendencias: Bell,
@@ -262,13 +277,16 @@ export function montarEntradasDoMenu(paginas: PaginaDoSistema[]): EntradaDoMenu[
       rotulo: 'Configurações',
     })
   }
-  if (TELAS_DO_COLETOR.some((tela) => porChave.has(tela))) porChave.set(PAGINA_MINHA_MISSAO.chave, PAGINA_MINHA_MISSAO)
+  if (!porChave.has('separacao-missao') && TELAS_DO_COLETOR.some((tela) => porChave.has(tela))) {
+    porChave.set(PAGINA_MINHA_MISSAO.chave, PAGINA_MINHA_MISSAO)
+  }
   const usadas = new Set<string>(['contas', ...TELAS_FORA_DO_MENU])
   const entradas: EntradaDoMenu[] = []
 
   for (const grupo of GRUPOS_DO_MENU) {
     const filhos = grupo.chaves
       .filter((chave) => {
+        if (usadas.has(chave)) return false
         const principal = TELA_PRINCIPAL_DE[chave]
         if (!principal || !porChave.has(chave) || !porChave.has(principal)) return true
         usadas.add(chave)
