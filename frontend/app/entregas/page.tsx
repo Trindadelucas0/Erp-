@@ -37,6 +37,7 @@ type PedidoLogistica = {
 }
 
 type Colaborador = { id: string; nome: string; noTurno: boolean; tarefasAbertas: number; livre: boolean }
+type PaginaLogistica = { entregas: PedidoLogistica[]; balcao: PedidoLogistica[]; entregadores: Colaborador[]; total: number; porPagina: number }
 
 type Aba = 'entregas' | 'balcao'
 
@@ -46,6 +47,15 @@ const COR_ETAPA: Partial<Record<EtapaLogistica, string>> = {
   separado: 'text-emerald-700 font-semibold',
   saiu_para_entrega: 'text-violet-700',
   entregue: 'text-muted-foreground',
+}
+
+function pedidosUnicos(paginas: PaginaLogistica[], grupo: 'entregas' | 'balcao') {
+  const vistos = new Set<string>()
+  return paginas.flatMap((pagina) => pagina[grupo]).filter((pedido) => {
+    if (vistos.has(pedido.id)) return false
+    vistos.add(pedido.id)
+    return true
+  })
 }
 
 function TextoSeparacao({ p }: { p: PedidoLogistica }) {
@@ -81,10 +91,18 @@ function Conteudo() {
     setCarregando(true)
     setErro('')
     try {
-      const { data } = await clienteHttp.get<{ entregas: PedidoLogistica[]; balcao: PedidoLogistica[]; entregadores: Colaborador[] }>('/logistica/entregas')
-      setEntregas(data.entregas)
+      const { data } = await clienteHttp.get<PaginaLogistica>('/logistica/entregas')
+      const paginas = [data]
+      const totalPaginas = Math.ceil(data.total / data.porPagina)
+      for (let inicio = 2; inicio <= totalPaginas; inicio += 5) {
+        const numeros = Array.from({ length: Math.min(5, totalPaginas - inicio + 1) }, (_, i) => inicio + i)
+        const lote = await Promise.all(numeros.map(async (pagina) =>
+          (await clienteHttp.get<PaginaLogistica>('/logistica/entregas', { params: { pagina } })).data))
+        paginas.push(...lote)
+      }
+      setEntregas(pedidosUnicos(paginas, 'entregas'))
       setEntregadores(data.entregadores)
-      setBalcao(data.balcao)
+      setBalcao(pedidosUnicos(paginas, 'balcao'))
     } catch (falha) {
       setErro(mensagemDeErroApi(falha, 'Não foi possível carregar a logística.'))
     } finally {

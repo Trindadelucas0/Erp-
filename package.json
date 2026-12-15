@@ -1,6 +1,6 @@
 {
   "name": "erp",
-  "version": "1.51.10",
+  "version": "1.51.11",
   "private": true,
   "type": "module",
   "scripts": {

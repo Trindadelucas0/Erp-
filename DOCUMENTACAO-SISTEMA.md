@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.10 — Vida do cliente
-**Última atualização:** 15/12/2026 (Entregas e retiradas usa a expedição da empresa ativa)
+**Versão do sistema:** 1.51.11 — Vida do cliente
+**Última atualização:** 15/12/2026 (Entregas carrega todas as páginas da fila)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.11 — Vida do cliente (15/12/2026).** Entregas e retiradas percorre as páginas da fila de expedição em lotes de até cinco consultas paralelas e remove pedidos repetidos quando a fila muda durante o carregamento.
 - **1.51.10 — Vida do cliente (15/12/2026).** Entregas e retiradas consulta pedidos e entregadores pela expedição Fastify, libera a separação por pedido e registra agendamento, saída, entrega e retirada nas rotas da empresa ativa. O relatório de vendas limita o vendedor às próprias vendas. O agendamento não libera separação automaticamente; a saída não emite nota fiscal.
 - **1.51.9 — Vida do cliente (15/12/2026).** Relatórios → Comissão de vendas abre o relatório mensal autorizado para a empresa ativa, sem voltar para Início. A página usa o contrato de comissão já integrado ao PostgreSQL.
 - **1.51.8 — Vida do cliente (15/12/2026).** O filtro Produto de Sugestão de compras pesquisa no catálogo inteiro da empresa e carrega os resultados por páginas de 50. As marcas continuam disponíveis mesmo fora da página carregada; os produtos já marcados permanecem selecionados ao mudar a busca.
@@ -514,8 +515,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.51.10 — Vida do cliente |
-| Última atualização | 15/12/2026 (Entregas e retiradas na expedição Fastify) |
+| Versão do sistema  | 1.51.11 — Vida do cliente |
+| Última atualização | 15/12/2026 (Entregas carrega todas as páginas da fila) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -827,8 +828,9 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.51.8 | Vida do cliente | Filtro Produto da Sugestão de compras consulta todo o catálogo da empresa em páginas de 50. | `/sugestao-compras` |
 | 1.51.9 | Vida do cliente | Comissão de vendas abre o relatório mensal autorizado da empresa ativa. | `/relatorios/comissao` |
 | 1.51.10 | Vida do cliente | Entregas e retiradas usa expedição Fastify; vendedor vê somente as próprias vendas no relatório. | `/entregas`, `/relatorios/vendas` |
+| 1.51.11 | Vida do cliente | Entregas consulta todas as páginas da fila sem repetir pedidos. | `/entregas` |
 
-**Versão vigente:** 1.51.10 — Vida do cliente.
+**Versão vigente:** 1.51.11 — Vida do cliente.
 
 ### Endereços em desenvolvimento local
 
@@ -5485,7 +5487,7 @@ Cargos e jornadas em uso podem ser inativados. Se houver tentativa de exclusão,
 
 **Permissões e estoque.** A fila exige `expedicao:view` e as ações exigem `expedicao:edit`. O totem exige sessão com `retirada:view` e página vinculada. A busca limita-se a pedidos pagos para retirada/encomenda da empresa ativa, por número exato ou documento completo. A confirmação só aceita pedido separado, ainda sem saída, e grava a baixa uma vez na transação existente. Pedidos tratados em **Minha missão** baixam o estoque na saída ou retirada, após a conferência. As requisições individuais baixam o físico ao concluir a separação, conforme §7.27. A confirmação do recebimento da entrega atualiza o histórico de expedição.
 
-**Contrato da lista:** `GET /logistica/entregas` devolve `entregas`, `balcao`, `entregadores` e o contrato anterior `pedidos`. A lista consulta até 50 vendas pagas por página; a tela atual mostra a primeira página. `POST /logistica/pedidos/:id/separar` cria somente ordens ausentes, sem repetir a separação já existente. As ações de agendamento, saída, entrega e retirada usam o mesmo prefixo e exigem a empresa ativa.
+**Contrato da lista:** `GET /logistica/entregas` devolve `entregas`, `balcao`, `entregadores` e o contrato anterior `pedidos`. A API consulta até 50 vendas pagas por página; a tela percorre as páginas em lotes de até cinco consultas paralelas e remove pedidos repetidos. Mudanças simultâneas na fila podem exigir **Atualizar** para refletir todas as posições. `POST /logistica/pedidos/:id/separar` cria somente ordens ausentes, sem repetir a separação já existente. As ações de agendamento, saída, entrega e retirada usam o mesmo prefixo e exigem a empresa ativa.
 
 **Onde olhar:** `frontend/app/entregas/page.tsx`, `frontend/app/totem-retirada/page.tsx`, `src/modulos/expedicao-vendas/`.
 
@@ -5533,7 +5535,7 @@ Permissões de RH em **Configurações → Geral → Papéis** com `admissao-rh:
 
 **Onde olhar no código.** `frontend/app/pessoas/contratacao/`, `frontend/app/admissao/[token]/`, `frontend/app/aprovacoes-pendentes/`, `src/modulos/admissao-rh/`, `src/modulos/funcionarios/criar-funcionario-no-banco.ts`.
 
-**Adaptação da interface `4cc8780` em andamento.** O resumo e a lista de aprovações consultam `AdmissaoRh` por empresa em `rotas-aprovacoes-pendentes-origem.ts`. A recusa usa a decisão auditada do backend. A aprovação só libera acesso quando há exatamente um papel operacional com o mesmo nome do cargo; caso contrário, devolve conflito e não cria conta. A lista de contratos retorna vazia porque este contrato da origem ainda não está persistido na `main2`; o resultado da aprovação informa que o envio não ocorreu. A criação e assinatura de contratos continuam pendentes.
+**Adaptação da interface `4cc8780` em andamento.** O resumo e a lista de aprovações consultam `AdmissaoRh` por empresa em `rotas-aprovacoes-pendentes-origem.ts`. A recusa usa a decisão auditada do backend. A aprovação só libera acesso quando há exatamente um papel operacional com o mesmo nome do cargo; caso contrário, devolve conflito e não cria conta. A lista de contratos retorna vazia porque este contrato da origem ainda não está persistido na `main2`; o resultado da aprovação informa que o envio não ocorreu. A criação e assinatura de contratos continuam pendentes. A tela **Contratação** ainda chama `/admissoes`, enquanto o fluxo protegido está registrado em `/admissoes-rh`; seus formatos e ações não são equivalentes. O backend conserva apenas o hash do convite, portanto não consegue reapresentar o link anterior após recarregar a página. A edição da ficha pelo RH após o envio também não consta do fluxo atual; a tela não está homologada.
 
 ### 6.35 Pessoas → Controle de ponto, Terminal de ponto e Comprovantes
 
