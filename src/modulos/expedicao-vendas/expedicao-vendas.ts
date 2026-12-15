@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { clientePrisma } from '../../compartilhado/banco-dados/cliente-prisma.js'
 import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
 import { expedirMissao, travarVendaMissao } from '../missoes-venda/missoes-venda.js'
+import { gerarOsSeparacaoDaVenda } from '../vendas-caixa/gerar-os-separacao-venda.js'
 
 const diaMs = 86_400_000
 const diaCivil = (data: Date) => data.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
@@ -13,13 +14,13 @@ const selectVenda = {
   id: true, numero: true, clienteNome: true, pagaEm: true,
   orcamento: { select: {
     prazoEntrega: true, logradouro: true, numeroEndereco: true, bairro: true, cidade: true, uf: true, cep: true,
-    pedidoVenda: { select: { numero: true } },
+    pedidoVenda: { select: { numero: true, total: true } },
   } },
   itens: { select: { produtoId: true, quantidade: true } },
   missao: { select: { status: true } },
   requisicoes: {
     where: { tipoOperacao: 'separacao' },
-    select: { companyId: true, produtoId: true, quantidade: true, status: true },
+    select: { companyId: true, produtoId: true, quantidade: true, status: true, responsavelId: true },
   },
   expedicao: { select: {
     agendadaPara: true, hora: true, entregadorId: true, saiuEm: true, entregueEm: true, recebidoPor: true,
@@ -78,12 +79,58 @@ export async function listarExpedicao(companyId: string, pagina = 1) {
     clientePrisma.vendaCaixa.count({ where }),
     clientePrisma.funcionario.findMany({
       where: { companyId, ativo: true, cargo: { companyId, ativo: true, funcoes: { has: 'entrega' } } },
-      select: { id: true, pessoa: { select: { nome: true } } },
+      select: { id: true, pessoa: { select: { nome: true } }, acesso: { select: { userId: true } } },
       orderBy: { pessoa: { nome: 'asc' } },
     }),
   ], { isolationLevel: 'RepeatableRead' })
-  return { pedidos: vendas.map((venda) => resumo(venda, companyId)), entregadores: entregadores.map((f) => ({ id: f.id, nome: f.pessoa.nome })),
-    total, porPagina }
+  const idsResponsaveis = [...new Set(vendas.flatMap((v) => v.requisicoes.map((r) => r.responsavelId).filter((id): id is string => !!id)))]
+  const hoje = dataDoDia(diaCivil(new Date()))
+  const [usuarios, batidas, tarefas] = await Promise.all([
+    clientePrisma.user.findMany({ where: { id: { in: idsResponsaveis }, companies: { some: { companyId } } }, select: { id: true, name: true } }),
+    clientePrisma.pontoMarcacao.groupBy({ by: ['funcionarioId'], where: { companyId, dia: hoje, funcionarioId: { in: entregadores.map((f) => f.id) } }, _count: { _all: true } }),
+    clientePrisma.requisicaoWms.groupBy({ by: ['responsavelId'], where: { companyId, responsavelId: { in: entregadores.map((f) => f.acesso?.userId).filter((id): id is string => !!id) }, status: { in: ['atribuida', 'em_execucao', 'pausada'] } }, _count: { _all: true } }),
+  ])
+  const nomes = new Map(usuarios.map((u) => [u.id, u.name]))
+  const batidasPorFuncionario = new Map(batidas.map((b) => [b.funcionarioId, b._count._all]))
+  const tarefasPorUsuario = new Map(tarefas.map((t) => [t.responsavelId, t._count._all]))
+  const colaboradores = entregadores.map((f) => { const noTurno = (batidasPorFuncionario.get(f.id) ?? 0) % 2 === 1
+    const tarefasAbertas = f.acesso?.userId ? tarefasPorUsuario.get(f.acesso.userId) ?? 0 : 0
+    return { id: f.id, nome: f.pessoa.nome, noTurno, tarefasAbertas, livre: noTurno && tarefasAbertas === 0 } })
+  const lista = vendas.map((venda) => {
+    const base = resumo(venda, companyId)
+    const separacoes = venda.requisicoes.filter((r) => r.companyId === companyId)
+    const modalidade = ['a_retirar', 'entregar', 'encomenda'].includes(venda.orcamento?.prazoEntrega ?? '')
+      ? venda.orcamento!.prazoEntrega as 'a_retirar' | 'entregar' | 'encomenda' : 'no_ato'
+    const etapa = base.entregueEm ? 'entregue' : base.saiuEm ? 'saiu_para_entrega' : base.pronta ? 'separado'
+      : separacoes.some((r) => ['atribuida', 'em_execucao', 'pausada'].includes(r.status)) ? 'em_separacao' : 'aguardando_separacao'
+    return { ...base, numero: String(base.numero), clienteNome: base.cliente,
+      total: venda.orcamento?.pedidoVenda?.total ?? 0, modalidade, etapa,
+      agendamento: base.agendadaPara ? { data: base.agendadaPara, hora: base.hora } : null,
+      endereco: base.endereco ?? '', quantidadeItens: venda.itens.length,
+      separacao: { total: separacoes.length, concluidas: separacoes.filter((r) => r.status === 'concluida').length,
+        responsaveis: [...new Set(separacoes.map((r) => r.responsavelId).filter((id): id is string => !!id).map((id) => nomes.get(id) ?? 'Responsável'))],
+        semResponsavel: separacoes.filter((r) => r.status !== 'concluida' && !r.responsavelId).length },
+      entregador: colaboradores.find((f) => f.id === base.entregadorId)?.nome ?? null, aviso: null }
+  })
+  return { pedidos: vendas.map((venda) => resumo(venda, companyId)),
+    entregas: lista.filter((p) => p.modalidade === 'entregar'), balcao: lista.filter((p) => p.modalidade !== 'entregar'),
+    entregadores: colaboradores, total, porPagina }
+}
+
+export async function liberarSeparacaoVenda(companyId: string, vendaId: string, usuarioId: string) {
+  return clientePrisma.$transaction(async (tx) => {
+    await travarVendaMissao(tx, companyId, vendaId)
+    const venda = await tx.vendaCaixa.findFirst({
+      where: { companyId, id: vendaId, status: 'paga', orcamento: { companyId, pedidoVenda: { is: { companyId } } } },
+      select: { id: true, numero: true, expedicao: { select: { saiuEm: true } }, itens: { select: { produtoId: true, quantidade: true } } },
+    })
+    if (!venda) throw new ErroDaAplicacao('Venda paga não encontrada.', 404)
+    if (venda.expedicao?.saiuEm) throw new ErroDaAplicacao('A venda já saiu do estoque.', 409)
+    await gerarOsSeparacaoDaVenda({ companyId, vendaCaixaId: venda.id, numeroVenda: venda.numero, usuarioId,
+      itens: venda.itens.map((i) => ({ produtoId: i.produtoId, quantidade: Number(i.quantidade) })), tx })
+    const ordens = await tx.requisicaoWms.findMany({ where: { companyId, vendaCaixaId: venda.id, tipoOperacao: 'separacao' }, select: { numero: true } })
+    return { separacoes: ordens.map((r) => r.numero) }
+  }, { timeout: 15000 })
 }
 
 function documentosDaBusca(digitos: string) {

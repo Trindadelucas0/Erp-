@@ -81,13 +81,10 @@ function Conteudo() {
     setCarregando(true)
     setErro('')
     try {
-      const [e, b] = await Promise.all([
-        clienteHttp.get<{ entregas: PedidoLogistica[]; entregadores: Colaborador[] }>('/logistica/entregas'),
-        clienteHttp.get<{ pedidos: PedidoLogistica[] }>('/logistica/balcao'),
-      ])
-      setEntregas(e.data.entregas)
-      setEntregadores(e.data.entregadores)
-      setBalcao(b.data.pedidos)
+      const { data } = await clienteHttp.get<{ entregas: PedidoLogistica[]; balcao: PedidoLogistica[]; entregadores: Colaborador[] }>('/logistica/entregas')
+      setEntregas(data.entregas)
+      setEntregadores(data.entregadores)
+      setBalcao(data.balcao)
     } catch (falha) {
       setErro(mensagemDeErroApi(falha, 'Não foi possível carregar a logística.'))
     } finally {
@@ -127,8 +124,8 @@ function Conteudo() {
     const p = agendando
     setAgendando(null)
     await executar(p.id, async () => {
-      await clienteHttp.put(`/logistica/pedidos/${p.id}/agendamento`, { data: dataAg, hora: horaAg })
-      return `Entrega do pedido nº ${p.numero} agendada para ${dataBr(dataAg)}${horaAg ? ` às ${horaAg}` : ''}.${dataAg <= hojeLocal() ? ' A separação já foi liberada.' : ''}`
+      await clienteHttp.post(`/logistica/pedidos/${p.id}/agendar`, { dia: dataAg, hora: horaAg || null })
+      return `Entrega do pedido nº ${p.numero} agendada para ${dataBr(dataAg)}${horaAg ? ` às ${horaAg}` : ''}.`
     })
   }
 
@@ -142,8 +139,8 @@ function Conteudo() {
     const p = saindo
     setSaindo(null)
     await executar(p.id, async () => {
-      const { data } = await clienteHttp.post<{ avisoNota: string | null }>(`/pedidos-venda/${p.id}/saida-estoque`, { entregadorId: entregadorId || null })
-      return `Pedido nº ${p.numero} saiu para entrega. Estoque baixado.${data.avisoNota ? ` ${data.avisoNota}` : ''}`
+      await clienteHttp.post(`/logistica/pedidos/${p.id}/sair`, { entregadorId })
+      return `Pedido nº ${p.numero} saiu para entrega. Estoque baixado.`
     })
   }
 
@@ -236,7 +233,7 @@ function Conteudo() {
                               aria-label={`Separar agora o pedido ${p.numero}`}
                               onClick={() =>
                                 void executar(p.id, async () => {
-                                  const { data } = await clienteHttp.post<{ separacoes: number[] }>(`/logistica/pedidos/${p.id}/separacao`)
+                                  const { data } = await clienteHttp.post<{ separacoes: number[] }>(`/logistica/pedidos/${p.id}/separar`, {})
                                   return `Separação do pedido nº ${p.numero} liberada (${data.separacoes.length} ordem(ns)).`
                                 })
                               }
@@ -257,7 +254,7 @@ function Conteudo() {
                               aria-label={`Confirmar entrega do pedido ${p.numero}`}
                               onClick={() =>
                                 void executar(p.id, async () => {
-                                  await clienteHttp.post(`/logistica/pedidos/${p.id}/entregue`, {})
+                                  await clienteHttp.post(`/logistica/pedidos/${p.id}/entregar`, {})
                                   return `Entrega do pedido nº ${p.numero} confirmada.`
                                 })
                               }
@@ -327,7 +324,7 @@ function Conteudo() {
                               aria-label={`Separar agora o pedido ${p.numero}`}
                               onClick={() =>
                                 void executar(p.id, async () => {
-                                  const { data } = await clienteHttp.post<{ separacoes: number[] }>(`/logistica/pedidos/${p.id}/separacao`)
+                                  const { data } = await clienteHttp.post<{ separacoes: number[] }>(`/logistica/pedidos/${p.id}/separar`, {})
                                   return `Separação do pedido nº ${p.numero} liberada (${data.separacoes.length} ordem(ns)).`
                                 })
                               }
@@ -343,8 +340,8 @@ function Conteudo() {
                               aria-label={`Entregar ao cliente o pedido ${p.numero}`}
                               onClick={() =>
                                 void executar(p.id, async () => {
-                                  const { data } = await clienteHttp.post<{ avisoNota: string | null }>(`/pedidos-venda/${p.id}/saida-estoque`, {})
-                                  return `Pedido nº ${p.numero} entregue ao cliente. Estoque baixado.${data.avisoNota ? ` ${data.avisoNota}` : ''}`
+                                  await clienteHttp.post(`/logistica/pedidos/${p.id}/retirar-balcao`, {})
+                                  return `Pedido nº ${p.numero} entregue ao cliente. Estoque baixado.`
                                 })
                               }
                             >

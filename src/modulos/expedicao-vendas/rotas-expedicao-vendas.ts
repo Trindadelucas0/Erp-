@@ -4,11 +4,11 @@ import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
 import { middlewareDeAutenticacao } from '../../infraestrutura/autenticacao/middleware-de-autenticacao.js'
 import { middlewareDeAutorizacao } from '../../infraestrutura/autenticacao/middleware-de-autorizacao.js'
 import { middlewareEmpresaAtiva } from '../../infraestrutura/autenticacao/middleware-empresa-ativa.js'
-import { buscarRetiradasTotem, executarExpedicao, listarExpedicao, usarCodigoRetirada } from './expedicao-vendas.js'
+import { buscarRetiradasTotem, executarExpedicao, liberarSeparacaoVenda, listarExpedicao, usarCodigoRetirada } from './expedicao-vendas.js'
 
 const parametros = z.object({
   id: z.string().uuid(),
-  acao: z.enum(['agendar', 'sair', 'entregar', 'codigo-retirada', 'retirar-balcao']),
+  acao: z.enum(['agendar', 'sair', 'entregar', 'separar', 'codigo-retirada', 'retirar-balcao']),
 })
 function empresa(req: FastifyRequest) {
   if (!req.empresaAtivaId) throw new ErroDaAplicacao('Selecione uma empresa ativa.', 400)
@@ -36,6 +36,7 @@ export async function rotasExpedicaoVendas(app: FastifyInstance) {
     const dados = parametros.safeParse(req.params)
     if (!dados.success) throw new ErroDaAplicacao('Ação de expedição não encontrada.', 404)
     reply.header('Cache-Control', 'no-store')
+    if (dados.data.acao === 'separar') return liberarSeparacaoVenda(empresa(req), dados.data.id, req.idDoUsuario!)
     return executarExpedicao(empresa(req), dados.data.id, req.idDoUsuario!, dados.data.acao, req.body)
   })
   for (const acao of ['consultar', 'confirmar'] as const) {
