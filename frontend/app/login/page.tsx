@@ -100,11 +100,11 @@ export default function PaginaDeLogin() {
         <form onSubmit={aoEnviarFormulario} className="space-y-4">
           <div className="space-y-1">
             <InputPadrao
-              rotulo="CPF"
+              rotulo="CPF ou login"
               name="cpf"
               type="text"
               autoComplete="username"
-              placeholder="000.000.000-00"
+              placeholder="000.000.000-00 ou admin"
               value={email}
               onChange={(evento) => {
                 const valor = evento.target.value
@@ -114,7 +114,8 @@ export default function PaginaDeLogin() {
               required
             />
             <p className="text-xs text-muted-foreground">
-              Quem ainda não tem CPF no cadastro entra com o login antigo (ex.: admin).
+              Use o CPF cadastrado ou o login antigo (ex.: admin). Quem ainda não tem CPF no
+              cadastro entra pelo login antigo ou pelo e-mail do cadastro.
             </p>
           </div>
 

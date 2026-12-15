@@ -39,20 +39,20 @@ const selectPedido = {
   condicaoPagamento: true, orcamento: { select: { vendedorId: true } }, itens: { select: selectItem },
 } satisfies Prisma.PedidoVendaSelect
 
-async function consultarMovimento(db: Db, companyId: string, inicio: string, fim: string) {
+async function consultarMovimento(db: Db, companyId: string, inicio: string, fim: string, vendedorId?: string) {
   const ate = somarDias(fim, 1)
   const pedidos = await db.pedidoVenda.findMany({
-    where: { companyId, orcamento: { companyId }, data: { gte: dia(inicio), lt: dia(ate) } },
+    where: { companyId, orcamento: { companyId, ...(vendedorId ? { vendedorId } : {}) }, data: { gte: dia(inicio), lt: dia(ate) } },
     select: selectPedido, orderBy: [{ data: 'desc' }, { id: 'asc' }],
   })
-  const devolucoes = await consultarDevolucoes(db, companyId, inicio, ate)
+  const devolucoes = await consultarDevolucoes(db, companyId, inicio, ate, vendedorId)
   return { pedidos, devolucoes }
 }
 
-function consultarDevolucoes(db: Db, companyId: string, inicio: string, ate: string) {
+function consultarDevolucoes(db: Db, companyId: string, inicio: string, ate: string, vendedorId?: string) {
   return db.devolucaoVenda.findMany({
     where: { companyId, status: 'recebida', recebidaEm: { gte: instante(inicio), lt: instante(ate) },
-      venda: { companyId, orcamento: { companyId, pedidoVenda: { is: { companyId } } } } },
+      venda: { companyId, orcamento: { companyId, ...(vendedorId ? { vendedorId } : {}), pedidoVenda: { is: { companyId } } } } },
     select: {
       recebidaEm: true, valorTotal: true, itens: { select: { quantidade: true, valor: true, pedidoItem: { select: selectItem } } },
       venda: { select: { status: true, clienteNome: true, orcamento: {
@@ -71,9 +71,20 @@ const grupo = (mapa: Map<string, { nome: string; valor: Prisma.Decimal; quantida
 }
 const linhas = (mapa: Parameters<typeof grupo>[0]) => [...mapa].map(([id, v]) => ({ id, ...v })).sort((a, b) => b.valor.comparedTo(a.valor))
 
-export async function vendasDoPeriodo(companyId: string, { inicio, fim }: z.output<typeof periodoVendas>) {
+async function vendedorRestrito(companyId: string, usuarioId: string) {
+  const [usuario, acesso] = await Promise.all([
+    clientePrisma.user.findUnique({ where: { id: usuarioId }, select: { cargo: true, roles: { select: { role: { select: { name: true } } } } } }),
+    clientePrisma.funcionarioAcesso.findUnique({ where: { userId_companyId: { companyId, userId: usuarioId } },
+      select: { funcionario: { select: { cargo: { select: { nome: true } } } } } }),
+  ])
+  if (usuario?.roles.some((p) => p.role.name === 'admin')) return false
+  return /vendedor/i.test(acesso?.funcionario.cargo.nome ?? usuario?.cargo ?? '')
+}
+
+export async function vendasDoPeriodo(companyId: string, { inicio, fim }: z.output<typeof periodoVendas>, usuarioId?: string) {
+  const somenteProprias = usuarioId ? await vendedorRestrito(companyId, usuarioId) : false
   return clientePrisma.$transaction(async (tx) => {
-    const { pedidos, devolucoes } = await consultarMovimento(tx, companyId, inicio, fim)
+    const { pedidos, devolucoes } = await consultarMovimento(tx, companyId, inicio, fim, somenteProprias ? usuarioId : undefined)
     const vendedores = await nomesVendedores(tx, companyId, [
       ...pedidos.map((p) => p.orcamento.vendedorId), ...devolucoes.map((d) => d.venda.orcamento?.vendedorId ?? ''),
     ])
@@ -141,7 +152,7 @@ export async function vendasDoPeriodo(companyId: string, { inicio, fim }: z.outp
     const grupos = (mapa: typeof porDia) => linhas(mapa)
     const margem = custoCompleto && pedidos.length > 0 ? baseItens.minus(custo).toDecimalPlaces(2) : null
     return {
-      periodo: { inicio, fim }, somenteProprias: false,
+      periodo: { inicio, fim }, somenteProprias,
       totais: { pedidos: pedidos.length, itensVendidos: unidades, faturamento: bruto, descontos, devolucoes: devolvido,
         liquido: bruto.minus(devolvido), custo: custoCompleto ? custo : null, margem,
         margemPercentual: margem !== null && bruto.minus(devolvido).gt(0) ? margem.div(bruto.minus(devolvido)).mul(100).toDecimalPlaces(2) : null,

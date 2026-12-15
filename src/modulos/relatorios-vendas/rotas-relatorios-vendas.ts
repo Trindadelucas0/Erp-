@@ -23,7 +23,7 @@ export async function rotasRelatoriosVendas(app: FastifyInstance) {
   app.get('/vendas', acesso('relatorio-vendas:view'), (req) => {
     const r = periodoVendas.safeParse(req.query)
     if (!r.success) throw new ErroDaAplicacao('Informe um período válido de até 367 dias.', 400)
-    return vendasDoPeriodo(empresa(req), r.data)
+    return vendasDoPeriodo(empresa(req), r.data, req.idDoUsuario!)
   })
   app.get('/comissao', acesso('comissao-vendas:view'), (req) => calcularComissaoVendas(empresa(req), competencia(req.query)))
   app.put('/comissao/:competencia', { ...acesso('comissao-vendas:edit'), bodyLimit: 4096 }, async (req, reply) => {
