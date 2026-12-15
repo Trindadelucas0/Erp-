@@ -166,8 +166,19 @@ export function FluxoDevolucao({ logistica }: { logistica: boolean }) {
   useEffect(() => {
     const controle = new AbortController()
     clienteHttp.get<Fila>(base, { params: { pagina }, signal: controle.signal })
-      .then(({ data }) => { if (!controle.signal.aborted) setFila(data) })
-      .catch((falha) => { if (!controle.signal.aborted) setErro(extrairMensagemApi(falha, 'Não foi possível carregar as devoluções.')) })
+      .then(({ data }) => {
+        if (controle.signal.aborted) return
+        if (!data || !Array.isArray(data.lista) || !Number.isFinite(data.total) ||
+            !Number.isFinite(data.porPagina) || data.porPagina < 1) {
+          throw new Error('A lista de devoluções veio em um formato inesperado. Atualize a página.')
+        }
+        setFila(data)
+      })
+      .catch((falha) => {
+        if (controle.signal.aborted) return
+        setFila(undefined)
+        setErro(extrairMensagemApi(falha, 'Não foi possível carregar as devoluções.'))
+      })
     return () => controle.abort()
   }, [base, pagina, revisao])
   useEffect(() => {

@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.17 — Vida do cliente
-**Última atualização:** 15/12/2026 (Acesso a Indicadores de separação corrigido)
+**Versão do sistema:** 1.51.18 — Vida do cliente
+**Última atualização:** 15/12/2026 (Confirmar devolução ligada à API de conferência)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.18 — Vida do cliente (15/12/2026).** Confirmar devolução usa a fila paginada e as ações de conferência da API Fastify; erros de resposta aparecem na tela.
 - **1.51.17 — Vida do cliente (15/12/2026).** Indicadores de separação usa a chave de página liberada ao papel e deixa de retornar ao Início por divergência de acesso. Contracheques preserva a chave correta e o fluxo integrado à folha RH.
 
 - **1.51.16 — Vida do cliente (15/12/2026).** Emissão de NF-e, Nota fiscal manual e Apuração usam os contratos reais de `/notas-fiscais`. A transmissão permanece limitada à homologação, conforme a configuração e as travas do servidor. Os botões de envio, consulta e descarte respeitam permissão e situação da nota.
@@ -138,7 +139,7 @@ flowchart LR
 - Concluir está desabilitado: selecionar ao menos uma linha de cada lado e conferir se as somas assinadas fecham em centavos.
 - Desvincular não apaga o pagamento: comportamento esperado; o vínculo é desfeito, mas título e baixa permanecem.
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
-- Em **Confirmar devolução**, a fila não aparece ou a página falha ao abrir: conferir `GET /devolucoes-venda/conferencia` (resposta `lista` paginada), `GET /devolucoes-venda/conferencia/:id` e `frontend/app/confirmar-devolucao/page.tsx`.
+- Em **Confirmar devolução**, a fila não aparece ou a página falha ao abrir: conferir `GET /devolucoes-venda/conferencia` (resposta `lista` paginada), `GET /devolucoes-venda/conferencia/:id` e `frontend/components/devolucoes/fluxo-devolucao.tsx (modo logística)`.
 
 ### 3.8 Mapa comercial
 
@@ -480,7 +481,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 - Em **Relatórios → Vendas**, informe início e fim e escolha o agrupamento. As abas mostram dia, vendedor, produto, cliente, pagamento e pedidos, com exportação CSV. A margem estimada usa o custo atual dos itens cadastrados e aparece como traço quando não há custo.
 - Em **Relatórios → Comissão de vendas**, abra o relatório, escolha a **Competência** e clique em **Consultar**. Com permissão de edição, escolha **Percentual fixo** ou **Faixas progressivas**, informe os percentuais e salve. Em faixas, cada parte da venda líquida recebe a alíquota da sua faixa. A última faixa cobre o valor acima do último limite. O ERP calcula sobre os produtos com comissão em vendas pagas, deduz devoluções elegíveis e destaca vendas deixadas fora do cálculo.
 
-**Vendas → Devoluções de venda.** Clique em **Nova devolução**, escolha uma venda expedida, informe itens e motivo e clique em **Solicitar**. Outro operador abre **Logística → Confirmar devolução**, registra as leituras, a condição, a foto e o endereço de cada item. Escolha plano financeiro e vencimento e clique em **Confirmar recebimento**. O título de reembolso fica em **Financeiro → Contas a Pagar**.
+**Vendas → Devoluções de venda.** Clique em **Nova devolução**, escolha uma venda expedida, informe itens e motivo e clique em **Solicitar**. Outro operador abre **Logística → Confirmar devolução**, seleciona a solicitação na fila paginada e registra as leituras, a condição, a foto e o endereço de cada item. Se houver reembolso, escolha plano financeiro e vencimento; então clique em **Confirmar recebimento**. O título de reembolso fica em **Financeiro → Contas a Pagar**.
 
 **Notas fiscais.** Em **Emissão de NF-e**, cadastre inscrição estadual, código IBGE do município emitente e série de homologação. Escolha um pedido pago, confirme destinatário, CFOP ativo e tributação. Crie o rascunho e use **Enviar à homologação** com uma conta de testes da Focus ativa. Para nota avulsa ou entrada por XML, abra **Nota fiscal manual**; o rascunho avulso aparece na lista de Emissão. Em **Apuração fiscal**, escolha a competência e grave os valores conferidos na escrituração. Notas rejeitadas não são reenviadas diretamente: descarte o rascunho rejeitado e prepare uma nova nota após conferir a causa.
 
@@ -532,8 +533,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.51.17 — Vida do cliente |
-| Última atualização | 15/12/2026 (Acesso a Indicadores corrigido) |
+| Versão do sistema  | 1.51.18 — Vida do cliente |
+| Última atualização | 15/12/2026 (Confirmar devolução integrada) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -846,8 +847,15 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.51.9 | Vida do cliente | Comissão de vendas abre o relatório mensal autorizado da empresa ativa. | `/relatorios/comissao` |
 | 1.51.10 | Vida do cliente | Entregas e retiradas usa expedição Fastify; vendedor vê somente as próprias vendas no relatório. | `/entregas`, `/relatorios/vendas` |
 | 1.51.11 | Vida do cliente | Entregas consulta todas as páginas da fila sem repetir pedidos. | `/entregas` |
+| 1.51.12 | Vida do cliente | Rotas da interface de referência registradas para adaptação. | Interface de referência |
+| 1.51.13 | Vida do cliente | Pendências por setor e página. | `/pendencias` |
+| 1.51.14 | Vida do cliente | Contratação e Admissão integradas ao fluxo RH. | `/pessoas/contratacao` |
+| 1.51.15 | Vida do cliente | Salários e Contracheques integrados à folha RH. | `/pessoas/salarios`, `/pessoas/contra-cheques` |
+| 1.51.16 | Vida do cliente | Emissão, Nota manual e Apuração integradas à API fiscal. | `/notas-fiscais` |
+| 1.51.17 | Vida do cliente | Acesso aos Indicadores de separação corrigido. | `/separacao/indicadores` |
+| 1.51.18 | Vida do cliente | Confirmar devolução usa a fila e as ações da API atual. | `/confirmar-devolucao` |
 
-**Versão vigente:** 1.51.11 — Vida do cliente.
+**Versão vigente:** 1.51.18 — Vida do cliente.
 
 ### Endereços em desenvolvimento local
 
@@ -5616,7 +5624,7 @@ Em **Devoluções de venda**, selecione uma venda expedida paga por dinheiro, Pi
 
 Em **Confirmar devolução**, outro operador lê código e quantidade, classifica o item e anexa uma foto de até 3 MB. Produtos de revenda voltam a endereço ativo. Avarias vão para endereço bloqueado de quarentena, com bloqueio da quantidade no estoque geral. A confirmação exige plano de despesa e vencimento, e gera título para o cliente cadastrado quando houver valor a reembolsar. A transação guarda estado e histórico, lança o estoque e atualiza o lote. A fila de logística omite valores. As fotos ficam protegidas por sessão, empresa e permissão.
 
-Na interface da main2, a fila usa `GET /devolucoes-venda/conferencia?pagina=N` (`lista`, `total`, 25 por página). **Conferir** carrega a ficha por ID, a prévia de restituição e os planos ativos. Cada leitura envia item, código, uma unidade e identificador de operação. A qualidade envia condição, foto JPG/PNG, endereço e lote quando aplicável. **Confirmar recebimento** só habilita após todas as quantidades e fotos; se houver valor financeiro, exige plano e vencimento. Resposta inválida da fila aparece como erro na tela.
+Na interface da main2, a página de Confirmar devolução usa TelaDevolucao em modo logística. A fila usa `GET /devolucoes-venda/conferencia?pagina=N` (`lista`, `total`, 25 por página). **Abrir** carrega a ficha por ID, a prévia de restituição e os planos ativos. Cada leitura envia item, código, quantidade e identificador de operação. A qualidade envia condição, foto JPG/PNG, endereço e lote quando aplicável. **Confirmar recebimento** só habilita após todas as quantidades e fotos; se houver valor financeiro, exige plano e vencimento. Erros da API aparecem na tela.
 
 Na devolução de venda paga com crédito, **Crédito a restituir** usa a proporção dos pagamentos gravados e o total já restituído. O conferente aprova a prévia em `GET /devolucoes-venda/conferencia/:id/restituicao` e a API verifica o valor novamente ao receber. O ERP recompõe os títulos originais, guarda o vínculo com cada uso em `CreditoClienteRestituicao` e registra **Valor do reembolso** em Contas a Pagar quando houver saldo restante. O vencimento permanece obrigatório para qualquer título gerado.
 
