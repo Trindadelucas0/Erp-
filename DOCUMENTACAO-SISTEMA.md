@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.13 — Vida do cliente
-**Última atualização:** 15/12/2026 (Pendências paginadas e filtradas por setor)
+**Versão do sistema:** 1.51.14 — Vida do cliente
+**Última atualização:** 15/12/2026 (Confirmar devolução alinhada à API de conferência)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.14 — Vida do cliente (15/12/2026).** Confirmar devolução usa a fila paginada e as ações de conferência do Fastify; a página deixa de falhar ao receber a resposta atual da API.
 - **1.51.13 — Vida do cliente (15/12/2026).** Pendências carrega páginas de até 100 itens e filtra por setor sem perder os totais dos demais setores. O filtro e a paginação respeitam as permissões e a empresa ativa.
 - **1.51.12 — Vida do cliente (15/12/2026).** Registra as 41 rotas da interface de referência que ainda não existiam no Fastify (Contratação, Configurações — frete, metas, NCM, promoções, parâmetros de vendas —, Fiscal, Ponto, Férias, Indicadores de separação, Vale-transporte, Comissão, Contracheques, Registros de ponto e IA de orçamento). Auditoria de rotas agora com 0 pendentes de 256 chamadas conferidas. Os controladores são placeholders a serem preenchidos conforme cada módulo de backend é concluído.
 - **1.51.11 — Vida do cliente (15/12/2026).** Entregas e retiradas percorre as páginas da fila de expedição em lotes de até cinco consultas paralelas e remove pedidos repetidos quando a fila muda durante o carregamento.
@@ -131,7 +132,7 @@ flowchart LR
 - Concluir está desabilitado: selecionar ao menos uma linha de cada lado e conferir se as somas assinadas fecham em centavos.
 - Desvincular não apaga o pagamento: comportamento esperado; o vínculo é desfeito, mas título e baixa permanecem.
 - Em Orçamentos, Frete aparece após selecionar **A retirar**: conferir a renderização por `entregaSemFrete` em `frontend/components/orcamentos/formulario-orcamento-layout.tsx` e a regra documentada em §6.21.
-- Em **Confirmar devolução**, a fila não aparece ou a página falha ao abrir: conferir `GET /devolucoes-venda/conferencia` (resposta `lista` paginada), `GET /devolucoes-venda/conferencia/:id` e `frontend/app/confirmar-devolucao/page.tsx`.
+- Em **Confirmar devolução**, a fila não aparece ou a página falha ao abrir: conferir `GET /devolucoes-venda/conferencia` (resposta `lista` paginada), `GET /devolucoes-venda/conferencia/:id` e `frontend/components/devolucoes/fluxo-devolucao.tsx` (modo logística).
 
 ### 3.8 Mapa comercial
 
@@ -469,7 +470,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 - Em **Relatórios → Vendas**, informe início e fim e escolha o agrupamento. As abas mostram dia, vendedor, produto, cliente, pagamento e pedidos, com exportação CSV. A margem estimada usa o custo atual dos itens cadastrados e aparece como traço quando não há custo.
 - Em **Relatórios → Comissão de vendas**, abra o relatório, escolha a **Competência** e clique em **Consultar**. Com permissão de edição, escolha **Percentual fixo** ou **Faixas progressivas**, informe os percentuais e salve. Em faixas, cada parte da venda líquida recebe a alíquota da sua faixa. A última faixa cobre o valor acima do último limite. O ERP calcula sobre os produtos com comissão em vendas pagas, deduz devoluções elegíveis e destaca vendas deixadas fora do cálculo.
 
-**Vendas → Devoluções de venda.** Clique em **Nova devolução**, escolha uma venda expedida, informe itens e motivo e clique em **Solicitar**. Outro operador abre **Logística → Confirmar devolução**, registra as leituras, a condição, a foto e o endereço de cada item. Escolha plano financeiro e vencimento e clique em **Confirmar recebimento**. O título de reembolso fica em **Financeiro → Contas a Pagar**.
+**Vendas → Devoluções de venda.** Clique em **Nova devolução**, escolha uma venda expedida, informe itens e motivo e clique em **Solicitar**. Outro operador abre **Logística → Confirmar devolução**, seleciona a solicitação na fila paginada, registra as leituras, a condição, a foto e o endereço de cada item. Se houver reembolso, escolha plano financeiro e vencimento; então clique em **Confirmar recebimento**. O título de reembolso fica em **Financeiro → Contas a Pagar**.
 
 **Notas fiscais.** Em **Emissão de NF-e**, cadastre inscrição estadual, município do emitente e série de homologação. Escolha um pedido pago, confirme destinatário, CFOP e tributação. Salve o rascunho e use **Enviar em homologação** com uma conta de testes da Focus ativa. Para nota avulsa ou entrada por XML, abra **Nota fiscal manual**. Em **Apuração fiscal**, escolha a competência e grave os valores conferidos na escrituração.
 
@@ -519,7 +520,7 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.51.13 — Vida do cliente |
+| Versão do sistema  | 1.51.14 — Vida do cliente |
 | Última atualização | 15/12/2026 (Pendências por setor e página) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
@@ -833,8 +834,11 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.51.9 | Vida do cliente | Comissão de vendas abre o relatório mensal autorizado da empresa ativa. | `/relatorios/comissao` |
 | 1.51.10 | Vida do cliente | Entregas e retiradas usa expedição Fastify; vendedor vê somente as próprias vendas no relatório. | `/entregas`, `/relatorios/vendas` |
 | 1.51.11 | Vida do cliente | Entregas consulta todas as páginas da fila sem repetir pedidos. | `/entregas` |
+| 1.51.12 | Vida do cliente | Registra rotas da interface de referência no Fastify; os controladores ainda precisam de adaptação funcional. | Interface de referência |
+| 1.51.13 | Vida do cliente | Pendências com filtro por setor e paginação. | `/pendencias` |
+| 1.51.14 | Vida do cliente | Confirmar devolução usa a fila e as ações da API atual. | `/confirmar-devolucao` |
 
-**Versão vigente:** 1.51.11 — Vida do cliente.
+**Versão vigente:** 1.51.14 — Vida do cliente.
 
 ### Endereços em desenvolvimento local
 
@@ -5601,13 +5605,13 @@ Em **Devoluções de venda**, selecione uma venda expedida paga por dinheiro, Pi
 
 Em **Confirmar devolução**, outro operador lê código e quantidade, classifica o item e anexa uma foto de até 3 MB. Produtos de revenda voltam a endereço ativo. Avarias vão para endereço bloqueado de quarentena, com bloqueio da quantidade no estoque geral. A confirmação exige plano de despesa e vencimento, e gera título para o cliente cadastrado quando houver valor a reembolsar. A transação guarda estado e histórico, lança o estoque e atualiza o lote. A fila de logística omite valores. As fotos ficam protegidas por sessão, empresa e permissão.
 
-Na interface da main2, a fila usa `GET /devolucoes-venda/conferencia?pagina=N` (`lista`, `total`, 25 por página). **Conferir** carrega a ficha por ID, a prévia de restituição e os planos ativos. Cada leitura envia item, código, uma unidade e identificador de operação. A qualidade envia condição, foto JPG/PNG, endereço e lote quando aplicável. **Confirmar recebimento** só habilita após todas as quantidades e fotos; se houver valor financeiro, exige plano e vencimento. Resposta inválida da fila aparece como erro na tela.
+Na interface da main2, a página `/confirmar-devolucao` usa `TelaDevolucao` em modo logística. A fila usa `GET /devolucoes-venda/conferencia?pagina=N` (`lista`, `total`, 25 por página). **Abrir** carrega a ficha por ID, a prévia de restituição e os planos ativos. Cada leitura envia item, código, quantidade e identificador de operação. A qualidade envia condição, foto JPG/PNG, endereço e lote quando aplicável. **Confirmar recebimento** só habilita após a condição e a foto de todos os itens; se houver valor financeiro, exige plano e vencimento. Erros da API aparecem na tela.
 
 Na devolução de venda paga com crédito, **Crédito a restituir** usa a proporção dos pagamentos gravados e o total já restituído. O conferente aprova a prévia em `GET /devolucoes-venda/conferencia/:id/restituicao` e a API verifica o valor novamente ao receber. O ERP recompõe os títulos originais, guarda o vínculo com cada uso em `CreditoClienteRestituicao` e registra **Valor do reembolso** em Contas a Pagar quando houver saldo restante. O vencimento permanece obrigatório para qualquer título gerado.
 
 A Sugestão de compras desconta devoluções no mês do recebimento. Permanecem pendentes a nota de devolução automática, a devolução antes da expedição e os fluxos de boleto ou pedido com tratamento fiscal adicional.
 
-**Onde olhar no código.** `frontend/app/devolucoes-venda/`, `frontend/app/confirmar-devolucao/`, `src/modulos/devolucoes-venda/`, `src/modulos/sugestao-compras/servico-sugestao-compras.ts`.
+**Onde olhar no código.** `frontend/app/devolucoes-venda/`, `frontend/app/confirmar-devolucao/`, `frontend/components/devolucoes/fluxo-devolucao.tsx`, `src/modulos/devolucoes-venda/`, `src/modulos/sugestao-compras/servico-sugestao-compras.ts`.
 
 ### 6.39 Dashboard, Relatório de vendas e Comissão
 
