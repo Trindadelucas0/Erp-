@@ -1,6 +1,6 @@
 {
   "name": "erp-frontend",
-  "version": "1.51.9",
+  "version": "1.51.10",
   "private": true,
   "scripts": {
     "dev": "node ./scripts/dev-next.mjs",

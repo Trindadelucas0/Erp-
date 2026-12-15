@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.9 — Vida do cliente
-**Última atualização:** 15/12/2026 (Comissão de vendas abre o relatório da empresa ativa)
+**Versão do sistema:** 1.51.10 — Vida do cliente
+**Última atualização:** 15/12/2026 (Entregas e retiradas usa a expedição da empresa ativa)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.10 — Vida do cliente (15/12/2026).** Entregas e retiradas consulta pedidos e entregadores pela expedição Fastify, libera a separação por pedido e registra agendamento, saída, entrega e retirada nas rotas da empresa ativa. O relatório de vendas limita o vendedor às próprias vendas. O agendamento não libera separação automaticamente; a saída não emite nota fiscal.
 - **1.51.9 — Vida do cliente (15/12/2026).** Relatórios → Comissão de vendas abre o relatório mensal autorizado para a empresa ativa, sem voltar para Início. A página usa o contrato de comissão já integrado ao PostgreSQL.
 - **1.51.8 — Vida do cliente (15/12/2026).** O filtro Produto de Sugestão de compras pesquisa no catálogo inteiro da empresa e carrega os resultados por páginas de 50. As marcas continuam disponíveis mesmo fora da página carregada; os produtos já marcados permanecem selecionados ao mudar a busca.
 - **1.51.7 — Vida do cliente (15/12/2026).** Dashboard recupera comparações, evolução mensal, compras e logística da interface de referência. Relatório de vendas recupera colunas e agrupamentos, incluindo custo e margem por produto. Saldo em contas fica indisponível até o cadastro guardar saldo inicial; a paridade das demais telas ainda exige validação.
@@ -513,8 +514,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.51.9 — Vida do cliente |
-| Última atualização | 15/12/2026 (acesso ao relatório de Comissão de vendas) |
+| Versão do sistema  | 1.51.10 — Vida do cliente |
+| Última atualização | 15/12/2026 (Entregas e retiradas na expedição Fastify) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -824,8 +825,10 @@ Próxima tela nova = minor posterior à versão vigente + nome da tela. Não inv
 | 1.51.6 | Vida do cliente | Menu lateral alinhado aos grupos da interface de referência, sem atalhos fiscais ou de RH soltos. | `frontend/lib/menu-grupos.ts` |
 | 1.51.7 | Vida do cliente | Dashboard e Relatório de vendas com indicadores e agrupamentos da interface de referência. | `/dashboard`, `/relatorios/vendas` |
 | 1.51.8 | Vida do cliente | Filtro Produto da Sugestão de compras consulta todo o catálogo da empresa em páginas de 50. | `/sugestao-compras` |
+| 1.51.9 | Vida do cliente | Comissão de vendas abre o relatório mensal autorizado da empresa ativa. | `/relatorios/comissao` |
+| 1.51.10 | Vida do cliente | Entregas e retiradas usa expedição Fastify; vendedor vê somente as próprias vendas no relatório. | `/entregas`, `/relatorios/vendas` |
 
-**Versão vigente:** 1.51.8 — Vida do cliente.
+**Versão vigente:** 1.51.10 — Vida do cliente.
 
 ### Endereços em desenvolvimento local
 
@@ -5471,7 +5474,7 @@ Cargos e jornadas em uso podem ser inativados. Se houver tentativa de exclusão,
 
 ### 6.32 Logística → Entregas e Totem de retirada
 
-**Como usar:** confirme o pagamento de um pedido convertido e conclua a separação. Em **Entregas**, é possível **Agendar**, selecionar um entregador no momento de **Confirmar saída** e depois **Confirmar entrega**. Para retirada no balcão, use **Confirmar retirada**. No **Totem de retirada**, o cliente pesquisa pelo número do pedido ou CPF/CNPJ e confirma o pedido separado. O fluxo antigo por código continua disponível na API para instalações que ainda usam essa interface.
+**Como usar:** confirme o pagamento de um pedido convertido. Em **Entregas e retiradas**, consulte as abas **Entregas** e **Balcão**, use **Separar agora** para criar as ordens que faltam e conclua a separação. Em Entregas, use **Agendar**, selecione um entregador em **Saiu para entrega** e depois **Confirmar entrega**. No Balcão, use **Entregue ao cliente**. No **Totem de retirada**, o cliente pesquisa pelo número do pedido ou CPF/CNPJ e confirma o pedido separado. O fluxo antigo por código continua disponível na API para instalações que ainda usam essa interface. O agendamento não libera a separação automaticamente e a saída não emite nota fiscal.
 
 | Seção | Campo | Origem | Regra |
 | --- | --- | --- | --- |
@@ -5481,6 +5484,8 @@ Cargos e jornadas em uso podem ser inativados. Se houver tentativa de exclusão,
 | Balcão e Totem | Código de retirada | Gerado em Entregas | 24 horas, uma confirmação. Regerar troca o código anterior. O totem exibe só o número do pedido |
 
 **Permissões e estoque.** A fila exige `expedicao:view` e as ações exigem `expedicao:edit`. O totem exige sessão com `retirada:view` e página vinculada. A busca limita-se a pedidos pagos para retirada/encomenda da empresa ativa, por número exato ou documento completo. A confirmação só aceita pedido separado, ainda sem saída, e grava a baixa uma vez na transação existente. Pedidos tratados em **Minha missão** baixam o estoque na saída ou retirada, após a conferência. As requisições individuais baixam o físico ao concluir a separação, conforme §7.27. A confirmação do recebimento da entrega atualiza o histórico de expedição.
+
+**Contrato da lista:** `GET /logistica/entregas` devolve `entregas`, `balcao`, `entregadores` e o contrato anterior `pedidos`. A lista consulta até 50 vendas pagas por página; a tela atual mostra a primeira página. `POST /logistica/pedidos/:id/separar` cria somente ordens ausentes, sem repetir a separação já existente. As ações de agendamento, saída, entrega e retirada usam o mesmo prefixo e exigem a empresa ativa.
 
 **Onde olhar:** `frontend/app/entregas/page.tsx`, `frontend/app/totem-retirada/page.tsx`, `src/modulos/expedicao-vendas/`.
 
@@ -5597,7 +5602,7 @@ A Sugestão de compras desconta devoluções no mês do recebimento. Permanecem 
 | Dashboard | Vendas do dia, mês e ano | Pedidos convertidos menos devoluções recebidas, comparação com período anterior e gráfico mensal. | `src/modulos/relatorios-vendas/relatorios-vendas.ts`, `frontend/app/dashboard/page.tsx` |
 | Dashboard | Financeiro | Parcelas abertas, vencidas, de hoje e dos próximos sete dias. Saldo em contas fica indisponível enquanto `ContaEmpresa` não guardar saldo inicial. | `dashboardVendas` |
 | Dashboard | Compras e logística | Limite e metas consultam o acompanhamento de compras; separação usa requisições WMS da empresa. | `dashboardVendas`, `acompanhamentoCompras` |
-| Relatório de vendas | Período e agrupamento | Até 367 dias. Abas e CSV mostram dia, vendedor, produto, cliente, pagamento e pedidos. Margem total e por produto são estimadas pelo custo atual; custo ausente aparece como indisponível. | `vendasDoPeriodo`, `frontend/app/relatorios/vendas/page.tsx` |
+| Relatório de vendas | Período e agrupamento | Até 367 dias. Abas e CSV mostram dia, vendedor, produto, cliente, pagamento e pedidos. Margem total e por produto são estimadas pelo custo atual; custo ausente aparece como indisponível. O vendedor com acesso ao relatório consulta somente as próprias vendas; demais papéis autorizados consultam a empresa ativa. | `vendasDoPeriodo`, `frontend/app/relatorios/vendas/page.tsx` |
 | Comissão de vendas | Acesso, competência e cálculo | A página exige a chave `comissao-vendas` entregue no menu da sessão. Consulta por competência a API Fastify da empresa ativa; percentual fixo ou faixas progressivas por vendedor e mês têm auditoria. As faixas têm limites crescentes e a última é ilimitada. Venda paga com desconto geral fica destacada fora do cálculo até existir rateio aprovado. | `frontend/app/relatorios/comissao/page.tsx`, `frontend/components/relatorios/visao-vendas.tsx`, `calcularComissaoVendas`, `gravarComissaoVendas` |
 
 As consultas usam a empresa ativa validada na sessão. As permissões são independentes para painel, relatório, leitura de comissão e edição. Comissão exibe apuração e fica disponível para conferência. Pagamento, condições por produto e vínculo com a folha seguem pendentes.

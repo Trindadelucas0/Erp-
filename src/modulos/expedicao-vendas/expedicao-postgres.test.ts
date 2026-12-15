@@ -6,7 +6,7 @@ const executar = process.env.ERP_RUN_POSTGRES_TESTS === '1' && process.env.DB_NA
 it.skipIf(!executar)('agenda entrega e consome código de retirada uma única vez', async () => {
   await import('../../../scripts/carregar-url-do-banco.js')
   const { clientePrisma: db } = await import('../../compartilhado/banco-dados/cliente-prisma.js')
-  const { listarExpedicao, executarExpedicao, usarCodigoRetirada } = await import('./expedicao-vendas.js')
+  const { listarExpedicao, executarExpedicao, liberarSeparacaoVenda, usarCodigoRetirada } = await import('./expedicao-vendas.js')
   const { criarServidor } = await import('../../infraestrutura/http/servidor.js')
   const app = await criarServidor()
   const ids: string[] = []
@@ -50,8 +50,12 @@ it.skipIf(!executar)('agenda entrega e consome código de retirada uma única ve
     await expect(listarExpedicao(outra)).resolves.toMatchObject({ pedidos: [], entregadores: [], total: 0 })
     await expect(listarExpedicao(companyId)).resolves.toMatchObject({
       pedidos: [{ numero: 'P-1', pronta: false }, { numero: 'P-2', pronta: true }],
+      balcao: [{ numero: 'P-1', etapa: 'aguardando_separacao', modalidade: 'a_retirar' }],
+      entregas: [{ numero: 'P-2', etapa: 'separado', modalidade: 'entregar' }],
       entregadores: [{ id: funcionario.id }],
     })
+    await expect(liberarSeparacaoVenda(companyId, retirada.id, usuario.id)).resolves.toMatchObject({ separacoes: [1] })
+    expect(await db.requisicaoWms.count({ where: { companyId, vendaCaixaId: retirada.id, tipoOperacao: 'separacao' } })).toBe(1)
     await expect(executarExpedicao(companyId, retirada.id, usuario.id, 'codigo-retirada', {})).rejects.toMatchObject({ codigoHttp: 409 })
     await db.requisicaoWms.updateMany({ where: { companyId, vendaCaixaId: retirada.id }, data: { status: 'concluida' } })
     const emitido = await executarExpedicao(companyId, retirada.id, usuario.id, 'codigo-retirada', {})
