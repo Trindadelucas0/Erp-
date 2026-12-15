@@ -16,6 +16,7 @@ async function listar(requisicao: FastifyRequest, resposta: FastifyReply) {
     companyId: companyId(requisicao),
     idDoUsuario: requisicao.idDoUsuario!,
     tela: parse.data.tela,
+    setor: parse.data.setor,
     limite: parse.data.limite,
     pagina: parse.data.pagina,
   })

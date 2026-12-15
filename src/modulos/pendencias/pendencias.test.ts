@@ -8,7 +8,18 @@ import {
   urgenciaPorVencimento,
 } from './datas-pendencias.js'
 import { tiposParaTela } from './mapa-tela-pendencias.js'
-import { ORDEM_URGENCIA, TIPOS_PENDENCIA } from './tipos-pendencias.js'
+import { esquemaListagemPendencias } from './esquema-pendencias.js'
+import { ORDEM_URGENCIA, SETOR_POR_TIPO, TIPOS_PENDENCIA } from './tipos-pendencias.js'
+
+describe('filtro de setor', () => {
+  it('aceita uma página dentro do limite e rejeita setor inválido ou limite 200', () => {
+    expect(esquemaListagemPendencias.safeParse({ setor: 'compras', limite: '100', pagina: '2' }).success).toBe(true)
+    expect(esquemaListagemPendencias.safeParse({ setor: 'inexistente' }).success).toBe(false)
+    expect(esquemaListagemPendencias.safeParse({ limite: '200' }).success).toBe(false)
+    expect(SETOR_POR_TIPO.pedido_aprovar).toBe('compras')
+    expect(SETOR_POR_TIPO.conta_pagar_vencida).toBe('financeiro')
+  })
+})
 
 describe('datas-pendencias', () => {
   it('diasAteVencimento: negativo = vencido, 0 = hoje', () => {
