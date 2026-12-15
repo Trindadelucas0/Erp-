@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.16 — Vida do cliente
-**Última atualização:** 15/12/2026 (Emissão fiscal, nota manual e apuração integradas)
+**Versão do sistema:** 1.51.17 — Vida do cliente
+**Última atualização:** 15/12/2026 (Acesso a Indicadores de separação corrigido)
 
 ## 1. Modo correção de bug
 
@@ -10,6 +10,8 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 ## 2. Versões
 
 ### 2.1 Histórico
+
+- **1.51.17 — Vida do cliente (15/12/2026).** Indicadores de separação usa a chave de página liberada ao papel e deixa de retornar ao Início por divergência de acesso. Contracheques preserva a chave correta e o fluxo integrado à folha RH.
 
 - **1.51.16 — Vida do cliente (15/12/2026).** Emissão de NF-e, Nota fiscal manual e Apuração usam os contratos reais de `/notas-fiscais`. A transmissão permanece limitada à homologação, conforme a configuração e as travas do servidor. Os botões de envio, consulta e descarte respeitam permissão e situação da nota.
 - **1.51.15 — Vida do cliente (15/12/2026).** Salários e Contracheques passam a consultar e gravar pela API de folha RH da `main2`, respeitando empresa ativa, permissões, revisão e liberação dos documentos. As páginas do menu mantêm seus caminhos.
@@ -114,6 +116,8 @@ flowchart LR
 
 ### 3.6 Roteiro por sintoma
 
+- Indicadores de separação ou Contracheques retorna ao Início ao clicar: comparar a chave de ProtegerRota com o cadastro de páginas. As chaves são separacao-indicadores e contracheques-rh; o acesso continua condicionado ao papel.
+
 - Orçamento não salva ou não fecha: escolher uma das cinco condições atuais; boleto exige parâmetro ativo da empresa, prazos positivos crescentes e limites por parcela; crédito exige parcelas de cartão ativo. Código: `pagamento-orcamento.ts` e `servico-orcamentos.ts`. Fechar sempre converte; nova tentativa no convertido retorna 409.
 - WhatsApp sem anexo: no navegador sem compartilhamento de arquivos, o PDF é baixado; usar **Abrir WhatsApp e anexar PDF baixado** e anexar manualmente. Abrir o aplicativo não confirma envio. Telefone deve ter DDD. Código: `frontend/lib/compartilhar-orcamento.ts`.
 
@@ -151,6 +155,8 @@ flowchart LR
 **Conta Pix e retirada (1.51.5):** em **Configurações → Financeiro → Contas**, a empresa escolhe a conta bancária que recebe o Pix e grava a chave. No **Totem de retirada**, o cliente procura pelo número do pedido ou CPF/CNPJ, escolhe um pedido pago que já foi separado e confirma a retirada. Uma nova tentativa após a saída é recusada.
 
 **Interface da origem na main2 (em adaptação):** telas copiadas → conexão das ações ao ERP → conferência de gravação, permissões e uso. A presença da tela ainda não confirma que seus botões estejam operacionais.
+
+**Acesso aos Indicadores de separação:** o papel libera a página separacao-indicadores; o clique no menu abre os indicadores sem redirecionamento indevido ao Início. A consulta dos dados segue as permissões do módulo.
 - Em **Logística → Confirmar devolução**, escolha a solicitação na fila, confira cada produto pelo código, registre condição, foto e endereço WMS quando o produto controla estoque, confira a restituição e confirme o recebimento. A fila vem do ERP e mostra as solicitações da empresa ativa.
 
 **Convocação com agrupamento:** marque a opção no coletor antes de receber a convocação. Confira os pedidos oferecidos, aceite e use a caixa indicada em cada venda.
@@ -431,6 +437,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+- Em **Logística → Indicadores de separação**, a página abre para quem recebeu a chave de acesso separacao-indicadores no papel. As consultas ainda exigem as permissões próprias do módulo.
+
 - Em **Pendências**, escolha **Todos os setores** ou um setor, use **Anterior** e **Próxima** para percorrer até 100 itens por página e clique **Abrir** no item. **Atualizar** busca o estado mais recente.
 
 - Abra o menu pelo ícone do cabeçalho. Em **Notas Fiscais** ficam Emissão, Apuração e Nota fiscal manual; em **Logística**, Minha missão; a Conferência abre por ela. Em **Relatórios**, Comissão; em **Pessoas**, Salários e Contracheques. **Aprovações pendentes** abre pelo botão do cabeçalho. Só aparecem páginas liberadas ao papel.
@@ -524,8 +532,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.51.16 — Vida do cliente |
-| Última atualização | 15/12/2026 (Fluxo fiscal integrado à API) |
+| Versão do sistema  | 1.51.17 — Vida do cliente |
+| Última atualização | 15/12/2026 (Acesso a Indicadores corrigido) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -5525,7 +5533,7 @@ Um pedido convertido e pago com todas as requisições disponíveis pode ser ass
 | Minha missão | Volumes e Área de expedição | Separador | Obrigatórios para enviar a missão completa à conferência. |
 | Conferência de separação | Leituras registradas | Conferente | Outro usuário assume a conferência. A tela mostra somente as quantidades lidas. |
 | Conferência de separação | Concluir conferência | Conferente | As quantidades devem coincidir com a venda por produto. Divergências voltam à supervisão. |
-| Indicadores de separação | Período dos eventos | Gestor | Exibe totais provenientes dos eventos gravados e a fila atual da empresa. |
+| Indicadores de separação | Período dos eventos | Gestor com página separacao-indicadores liberada | Exibe totais provenientes dos eventos gravados e a fila atual da empresa. |
 
 As permissões são `missoes:view` para separação, `missoes:edit` para supervisão, `conferencia-wms:view` para conferir e `indicadores-wms:view` para indicadores. As permissões são atribuídas em **Configurações → Geral → Papéis**, com acesso às páginas correspondentes. Leituras identificadas e repetidas são aceitas uma única vez. Confirmação da saída, baixa nas posições, lançamento de estoque e registro de saída são feitos na mesma transação.
 
