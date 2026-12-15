@@ -2,6 +2,7 @@ import { clientePrisma } from '../../compartilhado/banco-dados/cliente-prisma.js
 import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
 import { esquemaDeCriacaoDePedidoCompra } from '../pedidos-compra/esquema-pedidos-compra.js'
 import { servicoDePedidosCompra } from '../pedidos-compra/servico-pedidos-compra.js'
+import { servicoDeProdutos } from '../produtos/servico-produtos.js'
 import {
   calcularProduto,
   curvaAbc,
@@ -18,11 +19,32 @@ const numero = (valor: unknown): number => valor == null ? 0 : Number(valor)
 const mesDaData = (data: Date) => data.toISOString().slice(0, 7)
 const STATUS_A_RECEBER = ['enviado', 'aprovado', 'parcial']
 
-export async function listarProdutosSugestao(companyId: string) {
-  const produtos = await clientePrisma.produto.findMany({
-    where: { companyId }, select: { id: true, sku: true, nomeVenda: true, marca: true, ativo: true }, orderBy: { nomeVenda: 'asc' },
+export type ConsultaProdutosSugestao = {
+  busca?: string
+  pagina?: number
+  limite?: number
+}
+
+export async function listarProdutosSugestao(companyId: string, consulta: ConsultaProdutosSugestao = {}) {
+  return servicoDeProdutos.listarProdutos(companyId, {
+    busca: consulta.busca,
+    incluirInativos: true,
+    resumo: true,
+    pagina: consulta.pagina,
+    limite: consulta.limite,
+    ordenarPor: 'nomeVenda',
+    direcao: 'asc',
   })
-  return { produtos }
+}
+
+export async function listarMarcasSugestao(companyId: string) {
+  const registros = await clientePrisma.produto.findMany({
+    where: { companyId, marca: { not: '' } },
+    distinct: ['marca'],
+    select: { marca: true },
+    orderBy: { marca: 'asc' },
+  })
+  return { marcas: registros.map((registro) => registro.marca) }
 }
 
 export async function calcularSugestaoCompras(companyId: string, filtros: FiltrosSugestao, hoje = new Date()) {
