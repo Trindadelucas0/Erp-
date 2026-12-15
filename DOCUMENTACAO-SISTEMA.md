@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.12 — Vida do cliente
-**Última atualização:** 15/12/2026 (41 rotas da interface registradas no Fastify; auditadas com 0 pendentes)
+**Versão do sistema:** 1.51.13 — Vida do cliente
+**Última atualização:** 15/12/2026 (Pendências paginadas e filtradas por setor)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.13 — Vida do cliente (15/12/2026).** Pendências carrega páginas de até 100 itens e filtra por setor sem perder os totais dos demais setores. O filtro e a paginação respeitam as permissões e a empresa ativa.
 - **1.51.12 — Vida do cliente (15/12/2026).** Registra as 41 rotas da interface de referência que ainda não existiam no Fastify (Contratação, Configurações — frete, metas, NCM, promoções, parâmetros de vendas —, Fiscal, Ponto, Férias, Indicadores de separação, Vale-transporte, Comissão, Contracheques, Registros de ponto e IA de orçamento). Auditoria de rotas agora com 0 pendentes de 256 chamadas conferidas. Os controladores são placeholders a serem preenchidos conforme cada módulo de backend é concluído.
 - **1.51.11 — Vida do cliente (15/12/2026).** Entregas e retiradas percorre as páginas da fila de expedição em lotes de até cinco consultas paralelas e remove pedidos repetidos quando a fila muda durante o carregamento.
 - **1.51.10 — Vida do cliente (15/12/2026).** Entregas e retiradas consulta pedidos e entregadores pela expedição Fastify, libera a separação por pedido e registra agendamento, saída, entrega e retirada nas rotas da empresa ativa. O relatório de vendas limita o vendedor às próprias vendas. O agendamento não libera separação automaticamente; a saída não emite nota fiscal.
@@ -427,6 +428,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 ## 8. Como usar
 
+- Em **Pendências**, escolha **Todos os setores** ou um setor, use **Anterior** e **Próxima** para percorrer até 100 itens por página e clique **Abrir** no item. **Atualizar** busca o estado mais recente.
+
 - Abra o menu pelo ícone do cabeçalho. Em **Notas Fiscais** ficam Emissão, Apuração e Nota fiscal manual; em **Logística**, Minha missão; a Conferência abre por ela. Em **Relatórios**, Comissão; em **Pessoas**, Salários e Contracheques. **Aprovações pendentes** abre pelo botão do cabeçalho. Só aparecem páginas liberadas ao papel.
 - Em **Configurações → Financeiro → Contas**, escolha a conta bancária que recebe Pix, informe a chave e clique em **Gravar Pix**. No **Totem de retirada**, digite o número do pedido ou CPF/CNPJ, escolha o pedido separado e toque em **Retirar este pedido**. A confirmação registra a saída uma vez.
 - A interface copiada da origem na `main2` está em adaptação. Use as telas somente para conferência visual até que a ação específica tenha validação de leitura, gravação e permissão no backend do ERP. A rota `/relatorios-financeiros` não faz parte dessa interface.
@@ -516,8 +519,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.51.11 — Vida do cliente |
-| Última atualização | 15/12/2026 (Entregas carrega todas as páginas da fila) |
+| Versão do sistema  | 1.51.13 — Vida do cliente |
+| Última atualização | 15/12/2026 (Pendências por setor e página) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -1285,6 +1288,14 @@ Pontos fixos:
 **Backlog (fora do escopo atual):** ao aprovar o pedido, gerar previsão financeira e painel de previsão de entrega/reposição para vendedores.
 
 ### 3.8 Mapa comercial (apresentação a cliente)
+
+```mermaid
+flowchart LR
+  P[Abrir Pendências] --> S[Escolher Todos os setores ou um setor]
+  S --> L[Conferir até 100 itens por página]
+  L --> N[Ir à página seguinte ou abrir a tela que resolve o item]
+  N --> A[Atualizar para ver o estado mais recente]
+```
 
 ```mermaid
 flowchart LR
@@ -5061,7 +5072,7 @@ Some de vez ──► quando o estado deixa de ser pendente
 | ----------- | --------------- | ------------------------------ | ----------- | ------------- | -------------------------------- | ----------------- | ---------------------------------------------- | ------------------------------------------------- |
 | Cabeçalho   | Sino            | Contagem de pendências         | —           | Sistema       | `GET /pendencias/resumo`         | `/pendencias`     | Badge com total; dropdown por tipo             | Só autenticado; filtra por permissão              |
 | Dock        | Cards (máx. 3)  | Avisos da tela atual           | —           | Sistema       | `GET /pendencias?tela=&limite=3` | `href` do item    | Empilha inferior esquerdo; X esconde na visita | Sem dock em login/portal/assinatura/`/pendencias` |
-| Lista       | Grupos por tipo | Todas as pendências permitidas | —           | Sistema       | `GET /pendencias`                | Telas de origem   | Cards pequenos; Atualizar                      | Página `pendencias` no menu                       |
+| Lista       | Setor, grupos por tipo e página | Pendências permitidas da empresa | — | Sistema | `GET /pendencias?setor=&pagina=&limite=100` | Telas de origem | Filtra por setor e mostra até 100 cards por página; Anterior, Próxima e Atualizar | Totais por setor são calculados antes do filtro de setor; página `pendencias` no menu |
 | Início      | 3 urgentes      | Hub                            | —           | Sistema       | `?tela=/inicio&limite=3`         | `/pendencias`     | Mesma API                                      | —                                                 |
 
 
