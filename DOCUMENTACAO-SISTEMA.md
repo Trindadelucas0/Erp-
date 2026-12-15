@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.11 — Vida do cliente
-**Última atualização:** 15/12/2026 (Entregas carrega todas as páginas da fila)
+**Versão do sistema:** 1.51.12 — Vida do cliente
+**Última atualização:** 15/12/2026 (41 rotas da interface registradas no Fastify; auditadas com 0 pendentes)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.12 — Vida do cliente (15/12/2026).** Registra as 41 rotas da interface de referência que ainda não existiam no Fastify (Contratação, Configurações — frete, metas, NCM, promoções, parâmetros de vendas —, Fiscal, Ponto, Férias, Indicadores de separação, Vale-transporte, Comissão, Contracheques, Registros de ponto e IA de orçamento). Auditoria de rotas agora com 0 pendentes de 256 chamadas conferidas. Os controladores são placeholders a serem preenchidos conforme cada módulo de backend é concluído.
 - **1.51.11 — Vida do cliente (15/12/2026).** Entregas e retiradas percorre as páginas da fila de expedição em lotes de até cinco consultas paralelas e remove pedidos repetidos quando a fila muda durante o carregamento.
 - **1.51.10 — Vida do cliente (15/12/2026).** Entregas e retiradas consulta pedidos e entregadores pela expedição Fastify, libera a separação por pedido e registra agendamento, saída, entrega e retirada nas rotas da empresa ativa. O relatório de vendas limita o vendedor às próprias vendas. O agendamento não libera separação automaticamente; a saída não emite nota fiscal.
 - **1.51.9 — Vida do cliente (15/12/2026).** Relatórios → Comissão de vendas abre o relatório mensal autorizado para a empresa ativa, sem voltar para Início. A página usa o contrato de comissão já integrado ao PostgreSQL.
