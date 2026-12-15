@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { clientePrisma } from '../../compartilhado/banco-dados/cliente-prisma.js'
 import { ErroDaAplicacao } from '../../compartilhado/erros/ErroDaAplicacao.js'
+import { acompanhamentoCompras } from '../configuracoes/acompanhamento-compras.js'
 
 type Db = Prisma.TransactionClient
 const zero = new Prisma.Decimal(0)
@@ -81,6 +82,8 @@ export async function vendasDoPeriodo(companyId: string, { inicio, fim }: z.outp
     const porCliente = new Map(porDia)
     const porPagamento = new Map(porDia)
     const porProduto = new Map(porDia)
+    const detalheProduto = new Map<string, { codigo: string; custo: Prisma.Decimal; custoCompleto: boolean }>()
+    const devolucoesVendedor = new Map<string, Prisma.Decimal>()
     let bruto = zero
     let descontos = zero
     let devolvido = zero
@@ -88,9 +91,14 @@ export async function vendasDoPeriodo(companyId: string, { inicio, fim }: z.outp
     let custo = zero
     let baseItens = zero
     let custoCompleto = true
-    const custoItem = (item: { produto: { companyId: string; precoCusto: Prisma.Decimal | null } | null }, qtd: Prisma.Decimal) => {
-      if (item.produto?.companyId !== companyId || !item.produto.precoCusto?.gt(0)) custoCompleto = false
-      else custo = custo.plus(item.produto.precoCusto.mul(qtd))
+    const custoItem = (item: { produto: { companyId: string; precoCusto: Prisma.Decimal | null } | null; produtoId: string | null; codigo: string | null; id: string }, qtd: Prisma.Decimal) => {
+      const id = item.produtoId || item.codigo || item.id
+      const anterior = detalheProduto.get(id)
+      const valido = item.produto?.companyId === companyId && item.produto.precoCusto?.gt(0) === true
+      const valor = valido ? item.produto!.precoCusto!.mul(qtd) : zero
+      if (!valido) custoCompleto = false
+      else custo = custo.plus(valor)
+      detalheProduto.set(id, { codigo: item.codigo || anterior?.codigo || '', custo: (anterior?.custo ?? zero).plus(valor), custoCompleto: (anterior?.custoCompleto ?? true) && valido })
     }
     for (const p of pedidos) {
       const data = p.data.toISOString().slice(0, 10)
@@ -114,6 +122,7 @@ export async function vendasDoPeriodo(companyId: string, { inicio, fim }: z.outp
       const data = civil(d.recebidaEm!)
       const vendedor = d.venda.orcamento?.vendedorId ?? ''
       devolvido = devolvido.plus(d.valorTotal)
+      devolucoesVendedor.set(vendedor, (devolucoesVendedor.get(vendedor) ?? zero).plus(d.valorTotal))
       grupo(porDia, data, data, d.valorTotal.negated(), zero)
       grupo(porVendedor, vendedor, vendedores.get(vendedor)!, d.valorTotal.negated(), zero)
       const pedido = d.venda.orcamento?.pedidoVenda
@@ -129,14 +138,28 @@ export async function vendasDoPeriodo(companyId: string, { inicio, fim }: z.outp
         custoItem(item, quantidade.negated())
       }
     }
+    const grupos = (mapa: typeof porDia) => linhas(mapa)
+    const margem = custoCompleto && pedidos.length > 0 ? baseItens.minus(custo).toDecimalPlaces(2) : null
     return {
-      bruto, descontos, devolvido, liquido: bruto.minus(devolvido), unidades, quantidadePedidos: pedidos.length,
-      ticketMedio: pedidos.length ? bruto.div(pedidos.length).toDecimalPlaces(2) : zero,
-      margem: custoCompleto && pedidos.length > 0 ? baseItens.minus(custo).toDecimalPlaces(2) : null,
-      porDia: linhas(porDia).sort((a, b) => a.id.localeCompare(b.id)), porVendedor: linhas(porVendedor), porProduto: linhas(porProduto),
-      porCliente: linhas(porCliente), porPagamento: linhas(porPagamento),
-      pedidos: pedidos.map(({ id, numero, data, clienteNome, orcamento, total }) =>
-        ({ id, numero, data, clienteNome, total, vendedor: vendedores.get(orcamento.vendedorId) })),
+      periodo: { inicio, fim }, somenteProprias: false,
+      totais: { pedidos: pedidos.length, itensVendidos: unidades, faturamento: bruto, descontos, devolucoes: devolvido,
+        liquido: bruto.minus(devolvido), custo: custoCompleto ? custo : null, margem,
+        margemPercentual: margem !== null && bruto.minus(devolvido).gt(0) ? margem.div(bruto.minus(devolvido)).mul(100).toDecimalPlaces(2) : null,
+        ticketMedio: pedidos.length ? bruto.div(pedidos.length).toDecimalPlaces(2) : zero },
+      porDia: grupos(porDia).sort((a, b) => a.id.localeCompare(b.id)).map((v) => ({ data: v.id, pedidos: v.quantidade, valor: v.valor })),
+      porVendedor: grupos(porVendedor).map((v) => ({ vendedorId: v.id, nome: v.nome, pedidos: v.quantidade,
+        valor: v.valor, devolucoes: devolucoesVendedor.get(v.id) ?? zero,
+        ticketMedio: v.quantidade.gt(0) ? v.valor.div(v.quantidade).toDecimalPlaces(2) : zero })),
+      porProduto: grupos(porProduto).map((v) => { const detalhe = detalheProduto.get(v.id)!;
+        const margemProduto = detalhe.custoCompleto ? v.valor.minus(detalhe.custo) : null
+        return { codigo: detalhe.codigo, descricao: v.nome, quantidade: v.quantidade, valor: v.valor,
+          custo: detalhe.custoCompleto ? detalhe.custo : null, margem: margemProduto,
+          margemPercentual: margemProduto !== null && v.valor.gt(0) ? margemProduto.div(v.valor).mul(100).toDecimalPlaces(2) : null } }),
+      porCliente: grupos(porCliente).map((v) => ({ nome: v.nome, pedidos: v.quantidade, valor: v.valor })),
+      porPagamento: grupos(porPagamento).map((v) => ({ forma: v.nome, pedidos: v.quantidade, valor: v.valor })),
+      pedidos: pedidos.map((p) => ({ id: p.id, numero: p.numero, data: p.data.toISOString().slice(0, 10), cliente: p.clienteNome,
+        vendedor: vendedores.get(p.orcamento.vendedorId) ?? 'Sem vendedor', pagamento: p.condicaoPagamento || 'Sem condição registrada',
+        itens: p.itens.reduce((s, i) => s.plus(i.quantidade), zero), valor: p.total })),
     }
   }, { isolationLevel: 'RepeatableRead', timeout: 15000 })
 }
@@ -260,8 +283,17 @@ function somarVendas(m: Movimento, de: string, ate: string) {
 
 export async function dashboardVendas(companyId: string, hoje = civil(new Date())) {
   const inicioAno = hoje.slice(0, 4) + '-01-01'
+  const anoAnterior = String(Number(hoje.slice(0, 4)) - 1)
+  const inicioAnterior = anoAnterior + '-01-01'
+  const dataAnterior = (ano: string) => hoje.slice(4) === '-02-29' && dia(ano + '-02-29').toISOString().slice(0, 10) !== ano + '-02-29'
+    ? ano + '-02-28' : ano + hoje.slice(4)
+  const mesAnterior = new Date(Date.UTC(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7)
+  const fimMesAnterior = new Date(Date.UTC(Number(mesAnterior.slice(0, 4)), Number(mesAnterior.slice(5, 7)), 0)).getUTCDate()
+  const ateMesAnterior = mesAnterior + '-' + String(Math.min(Number(hoje.slice(8, 10)), fimMesAnterior)).padStart(2, '0')
+  const mes = hoje.slice(0, 7)
+  const compras = await acompanhamentoCompras(companyId, mes, dia(hoje))
   return clientePrisma.$transaction(async (tx) => {
-    const movimento = await consultarMovimento(tx, companyId, inicioAno, hoje)
+    const movimento = await consultarMovimento(tx, companyId, inicioAnterior, hoje)
     const ultimoDia = dia(somarDias(hoje, 7))
     const vencimento = dia(hoje)
     const temSaldo = { in: ['aberta', 'parcial'] }
@@ -275,21 +307,60 @@ export async function dashboardVendas(companyId: string, hoje = civil(new Date()
     })
     function pendencias(itens: typeof receber) {
       const saldo = (p: typeof receber[number]) => Prisma.Decimal.max(0, p.valor.minus(p.valorPago))
+      const soma = (lista: typeof receber) => ({ valor: lista.reduce((s, p) => s.plus(saldo(p)), zero), quantidade: lista.length })
       return {
-        emAberto: itens.reduce((s, p) => s.plus(saldo(p)), zero),
-        vencidas: itens.filter((p) => p.vencimento < vencimento).reduce((s, p) => s.plus(saldo(p)), zero),
-        venceHoje: itens.filter((p) => p.vencimento.getTime() === vencimento.getTime()).reduce((s, p) => s.plus(saldo(p)), zero),
-        proximosDias: itens.filter((p) => p.vencimento > vencimento && p.vencimento <= ultimoDia).reduce((s, p) => s.plus(saldo(p)), zero),
+        emAberto: soma(itens), vencidas: soma(itens.filter((p) => p.vencimento < vencimento)),
+        venceHoje: soma(itens.filter((p) => p.vencimento.getTime() === vencimento.getTime())),
+        proximos7Dias: soma(itens.filter((p) => p.vencimento > vencimento && p.vencimento <= ultimoDia)),
       }
     }
-    const missoesAbertas = await tx.missaoVenda.count({ where: { companyId, status: { not: 'expedida' } } })
-    const expedidas = await tx.missaoVendaEvento.count({
-      where: { companyId, acao: 'expedir',
-        createdAt: { gte: instante(hoje.slice(0, 7) + '-01'), lt: instante(somarDias(hoje, 1)) } },
-    })
-    return { hoje, vendas: {
-      dia: somarVendas(movimento, hoje, hoje), mes: somarVendas(movimento, hoje.slice(0, 7) + '-01', hoje),
-      ano: somarVendas(movimento, inicioAno, hoje),
-    }, pagar: pendencias(pagar), receber: pendencias(receber), missoesAbertas, expedidas }
+    const [contas, requisicoes] = await Promise.all([
+      tx.contaEmpresa.findMany({ where: { companyId, ativo: true }, select: { id: true, nome: true, limiteChequeEspecial: true } }),
+      tx.requisicaoWms.findMany({ where: { companyId, tipoOperacao: 'separacao', OR: [
+        { status: { in: ['pendente', 'disponivel', 'atribuida', 'em_execucao', 'pausada'] } },
+        { concluidoEm: { gte: instante(mes + '-01'), lt: instante(somarDias(hoje, 1)) } },
+      ] }, select: { id: true, vendaCaixaId: true, status: true, createdAt: true, iniciadoEm: true, concluidoEm: true } }),
+    ])
+    // ContaEmpresa ainda não guarda saldo inicial. Baixas isoladas não provam o saldo real.
+    const contasComSaldo = contas.map((c) => ({ id: c.id, nome: c.nome, saldo: null, limite: c.limiteChequeEspecial ?? zero }))
+    const chavePedido = (r: typeof requisicoes[number]) => r.vendaCaixaId ?? r.id
+    const concluidas = requisicoes.filter((r) => r.status === 'concluida')
+    const porPedido = new Map<string, typeof requisicoes>()
+    for (const r of concluidas) porPedido.set(chavePedido(r), [...(porPedido.get(chavePedido(r)) ?? []), r])
+    const separacao: number[] = [], espera: number[] = []
+    for (const ordens of porPedido.values()) {
+      const inicios = ordens.map((r) => r.iniciadoEm?.getTime()).filter((n): n is number => n !== undefined)
+      const finais = ordens.map((r) => r.concluidoEm?.getTime()).filter((n): n is number => n !== undefined)
+      if (!inicios.length || !finais.length) continue
+      const inicio = Math.min(...inicios), fim = Math.max(...finais)
+      if (fim >= inicio) separacao.push((fim - inicio) / 60000)
+      const criado = Math.min(...ordens.map((r) => r.createdAt.getTime()))
+      if (inicio >= criado) espera.push((inicio - criado) / 60000)
+    }
+    const media = (valores: number[]) => valores.length ? Math.round(valores.reduce((s, n) => s + n, 0) / valores.length * 100) / 100 : null
+    const periodo = (de: string, ate: string) => { const v = somarVendas(movimento, de, ate); return {
+      total: v.liquido, bruto: v.bruto, devolvido: v.devolvido, pedidos: v.pedidos,
+      ticketMedio: v.pedidos ? v.bruto.div(v.pedidos).toDecimalPlaces(2) : zero,
+    } }
+    const comparado = (atual: ReturnType<typeof periodo>, anterior: ReturnType<typeof periodo>) => ({ ...atual,
+      anterior: anterior.total, variacao: anterior.total.gt(0) ? atual.total.minus(anterior.total).div(anterior.total).mul(100).toDecimalPlaces(2) : null })
+    const porMes = Array.from({ length: Number(hoje.slice(5, 7)) }, (_, i) => { const numero = String(i + 1).padStart(2, '0');
+      return { mes: hoje.slice(0, 4) + '-' + numero, total: periodo(hoje.slice(0, 4) + '-' + numero + '-01', i === Number(hoje.slice(5, 7)) - 1 ? hoje : somarDias(hoje.slice(0, 4) + '-' + String(i + 2).padStart(2, '0') + '-01', -1)).total } })
+    const metas = compras.metas.filter((m) => m.meta != null)
+    return { geradoEm: new Date().toISOString(), hoje, vendas: {
+      dia: comparado(periodo(hoje, hoje), periodo(somarDias(hoje, -1), somarDias(hoje, -1))),
+      mes: comparado(periodo(mes + '-01', hoje), periodo(mesAnterior + '-01', ateMesAnterior)),
+      ano: { ...comparado(periodo(inicioAno, hoje), periodo(inicioAnterior, dataAnterior(anoAnterior))), porMes },
+    }, contasAPagar: pendencias(pagar), contasAReceber: pendencias(receber),
+      saldoContas: { contas: contasComSaldo, total: null, disponivelComLimite: null },
+      limiteCompras: { competencia: mes, ...compras.geral, pedidosNoMes: compras.pedidosNoMes },
+      metasCompras: { definidas: metas.length, atingidas: metas.filter((m) => m.atingida === true).length, itens: [
+        ...metas.map((m) => ({ rotulo: m.rotulo, meta: m.meta, realizado: m.realizado, unidade: m.unidade, sentido: m.sentido, atingida: m.atingida })),
+        ...compras.volumeFornecedores.map((v) => ({ rotulo: `Volume com ${v.fornecedorNome}`, meta: v.valorMensal, realizado: v.realizado, unidade: 'R$', sentido: 'minimo' as const, atingida: v.falta <= 0 })),
+      ] },
+      logistica: { tempoMedioSeparacaoMin: media(separacao), tempoMedioEsperaMin: media(espera), pedidosSeparadosMes: porPedido.size,
+        ordensConcluidasMes: concluidas.length, emSeparacaoAgora: new Set(requisicoes.filter((r) => ['em_execucao', 'pausada'].includes(r.status)).map(chavePedido)).size,
+        aguardandoSeparador: new Set(requisicoes.filter((r) => ['pendente', 'disponivel', 'atribuida'].includes(r.status)).map(chavePedido)).size },
+    }
   }, { isolationLevel: 'RepeatableRead', timeout: 15000 })
 }
