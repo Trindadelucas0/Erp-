@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.18 — Vida do cliente
-**Última atualização:** 15/12/2026 (Confirmar devolução ligada à API de conferência)
+**Versão do sistema:** 1.51.19 — Vida do cliente
+**Última atualização:** 15/12/2026 (correções das telas de Funcionários, Férias e Controle de ponto)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.19 — Vida do cliente (15/12/2026).** Funcionários envia os campos obrigatórios do cadastro base da empresa ativa; Férias e Controle de ponto consultam e gravam pelos contratos de benefícios e ponto da API Fastify. As três telas preservam seus caminhos no menu.
 - **1.51.18 — Vida do cliente (15/12/2026).** Confirmar devolução usa a fila paginada e as ações de conferência da API Fastify; erros de resposta aparecem na tela.
 - **1.51.17 — Vida do cliente (15/12/2026).** Indicadores de separação usa a chave de página liberada ao papel e deixa de retornar ao Início por divergência de acesso. Contracheques preserva a chave correta e o fluxo integrado à folha RH.
 
@@ -232,7 +233,7 @@ flowchart LR
   Metas --> Lancar[Informar valor manual]
   Lancar --> Nota[Ver nota manual e média]
 ```
-**Cadastros → Funcionários:** o responsável informa o CPF. Se a pessoa já estiver cadastrada na empresa, o ERP reaproveita seu nome e evita duplicidade. Depois escolhe Cargo e, se desejar, Jornada, informa admissão e salva. A lista permite consultar, alterar situação e desligamento. O acesso ao sistema continua em **Configurações → Geral → Usuários**.
+**Cadastros → Funcionários:** o responsável informa o CPF. Se a pessoa já estiver cadastrada na empresa, o ERP reaproveita seu nome e evita duplicidade. Depois escolhe Cargo e, se desejar, Jornada, informa admissão e salva. A lista permite consultar, alterar situação e desligamento. O formulário envia a situação **Ativo** exigida pela API. O acesso ao sistema continua em **Configurações → Geral → Usuários**.
 
 ```mermaid
 flowchart LR
@@ -1309,6 +1310,16 @@ Pontos fixos:
 **Backlog (fora do escopo atual):** ao aprovar o pedido, gerar previsão financeira e painel de previsão de entrega/reposição para vendedores.
 
 ### 3.8 Mapa comercial (apresentação a cliente)
+
+**Pessoas:** o responsável cadastra o funcionário por CPF na empresa ativa, confere seu período de férias e consulta o espelho de ponto. Férias requer conferência das faltas antes da programação; ajustes de ponto guardam motivo e preservam a marcação original.
+
+```mermaid
+flowchart LR
+  F[Cadastrar funcionário com Cargo e admissão] --> V[Conferir faltas do período de férias]
+  V --> P[Programar férias com saldo]
+  F --> E[Consultar espelho de ponto]
+  E --> A[Incluir ou desconsiderar marcação com motivo]
+```
 
 ```mermaid
 flowchart LR
@@ -5416,7 +5427,7 @@ Cargos e jornadas em uso podem ser inativados. Se houver tentativa de exclusão,
 
 **Objetivo:** registrar funcionário como pessoa física da empresa ativa, sem duplicar a pessoa caso o CPF já exista em outro cadastro. Cargo e Jornada são referências ao RH da mesma empresa.
 
-**Resumo visual:** Cadastros → Funcionários → **+ Novo funcionário** → CPF → Cargo, Jornada e admissão → **Salvar funcionário**. `GET /funcionarios/por-documento` consulta CPF; `GET /funcionarios` lista; `POST /funcionarios` cria; `PUT /funcionarios/:id` atualiza.
+**Resumo visual:** Cadastros → Funcionários → **Novo funcionário** → CPF, nome, Cargo, Jornada opcional e admissão → **Salvar funcionário**. `GET /funcionarios/por-documento` consulta CPF; `GET /funcionarios` lista; `POST /funcionarios` cria; `PUT /funcionarios/:id` atualiza. O formulário envia também **Ativo**, obrigatório na API; a empresa vem da sessão.
 
 **Onde olhar no código:** `frontend/app/funcionarios/page.tsx`, `src/modulos/funcionarios/rotas-funcionarios.ts`, `prisma/schema.prisma` (`Funcionario`, `Pessoa`, `Cargo`, `Jornada`), `src/compartilhado/paginas/registro-de-paginas.ts`, `frontend/lib/menu-grupos.ts`.
 
@@ -5586,11 +5597,13 @@ O PostgreSQL bloqueia alterações e exclusões das marcações originais e dos 
 
 **Onde olhar no código.** `frontend/app/terminal-ponto/`, `frontend/app/comprovante-ponto/`, `frontend/app/pessoas/controle-ponto/`, `src/modulos/ponto/`, `prisma/schema.prisma`.
 
-**Adaptação da interface `4cc8780` em andamento.** O card **Ponto hoje** e **Meus comprovantes** recebem leitura da empresa ativa por `rotas-meu-ponto-origem.ts`; a consulta de comprovante exige vínculo do usuário com o funcionário. A interface copiada ainda pede outros contratos de ponto sem equivalência no backend, listados no inventário da migração.
+**Controle de ponto:** a tela consulta `GET /ponto/funcionarios` e `GET /ponto/funcionarios/:id/espelho`. **Incluir marcação** e **Desconsiderar** enviam `POST /ponto/funcionarios/:id/ajustes` com motivo, preservando os originais. O administrador pode buscar usuários disponíveis e vincular o acesso ao funcionário. O card **Ponto hoje** e **Meus comprovantes** recebem leitura da empresa ativa por `rotas-meu-ponto-origem.ts`; a consulta de comprovante exige vínculo do usuário com o funcionário. Outras capacidades da interface de origem seguem no inventário da migração.
 
 ### 6.36 Pessoas → Férias e Vale-transporte
 
 **Férias.** A tela apresenta períodos aquisitivos derivados da admissão. O RH confirma as faltas sem justificativa de um período completo e registra a referência conferida. O saldo usa essa conferência e as programações vigentes. A programação exige vínculo ativo, respeito ao saldo, ao fracionamento, ao limite de abono e às datas já ocupadas. A escolha do descanso semanal e o calendário de feriados da empresa são usados para validar o início. Avisos sinalizam programação sem comunicação registrada, antecedência inferior a 30 dias e fim após o limite do período concessivo. Cancelamentos anteriores ao início conservam motivo, responsável e data. [CLT, arts. 130, 134, 135 e 143](https://www.planalto.gov.br/ccivil_03/decreto-lei/del5452compilado.htm)
+
+**Como usar Férias:** em **Pessoas → Férias**, selecione o funcionário e confira os períodos. Para um período completo, use **Conferir faltas** e registre a referência da conferência. Selecione o período com saldo, informe início, dias e dados da programação e clique **Programar férias**. A tela usa `GET /beneficios-rh/funcionarios`, `GET /beneficios-rh/ferias/:id`, `PUT /beneficios-rh/ferias/:id/periodo` e `POST /beneficios-rh/ferias/:id/programacoes`; o cancelamento registra motivo.
 
 **Vale-transporte.** Cada linha grava nome, tipo, tarifa e estado. Em **Meu trajeto** o funcionário vinculado ao login declara sua opção e usa linhas ativas da empresa. Cada trecho indica quantas viagens são feitas ao dia. Em **Trajetos**, o RH pode aprovar ou ajustar com motivo. Uma declaração nova fica pendente e conserva o trajeto previamente aprovado. O custo atual usa a tarifa cadastrada e o histórico registra a tarifa vigente na decisão. O teto diário gera alerta. [Decreto 10.854/2021, disposições sobre vale-transporte](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/decreto/d10854.htm)
 
