@@ -28,11 +28,28 @@ export const TIPOS_PENDENCIA = [
 
 export type TipoPendencia = (typeof TIPOS_PENDENCIA)[number]
 
+export const SETORES_PENDENCIA = ['financeiro', 'vendas', 'compras', 'logistica', 'rh', 'fiscal'] as const
+export type SetorPendencia = (typeof SETORES_PENDENCIA)[number]
+
+export const SETOR_POR_TIPO: Record<TipoPendencia, SetorPendencia> = {
+  conta_pagar_vencida: 'financeiro', conta_pagar_a_vencer: 'financeiro',
+  conta_receber_vencida: 'financeiro', conta_receber_a_vencer: 'financeiro',
+  credito_fornecedor: 'financeiro',
+  pendencia_fornecedor: 'compras', pedido_anexo: 'compras', pedido_aprovar: 'compras',
+  cliente_aprovacao: 'vendas', cliente_assinatura: 'vendas',
+  contagem_sessao: 'logistica', contagem_baixar: 'logistica',
+  divergencia_bloquear: 'logistica', estoque_bloqueado: 'logistica',
+  recorrencia_aguardando: 'compras', problema_entrada: 'compras',
+  fila_entrada_analise: 'compras', fila_entrada_chegada: 'compras',
+  fila_entrada_problemas: 'compras', fila_entrada_bloqueio: 'compras',
+}
+
 export type UrgenciaPendencia = 'vencido' | 'hoje' | 'semana' | 'fila'
 
 export type ItemPendencia = {
   id: string
   tipo: TipoPendencia
+  setor?: SetorPendencia
   urgencia: UrgenciaPendencia
   titulo: string
   descricao: string
@@ -49,6 +66,7 @@ export type ListaPendencias = {
   total: number
   pagina: number
   limite: number
+  porSetor?: Partial<Record<SetorPendencia, number>>
 }
 
 export const ORDEM_URGENCIA: Record<UrgenciaPendencia, number> = {

@@ -29,6 +29,8 @@ import {
   DIAS_A_VENCER,
   ORDEM_URGENCIA,
   ROTULO_TIPO_PENDENCIA,
+  SETOR_POR_TIPO,
+  type SetorPendencia,
   type ItemPendencia,
   type ListaPendencias,
   type ResumoPendencias,
@@ -683,6 +685,7 @@ async function listar(opcoes: {
   companyId: string
   idDoUsuario: string
   tela?: string | null
+  setor?: SetorPendencia
   limite?: number
   pagina?: number
 }): Promise<ListaPendencias> {
@@ -693,7 +696,7 @@ async function listar(opcoes: {
   if (mapa === null && opcoes.tela) {
     // tela sem dock / sem fila — lista vazia se pediu filtro de tela
     if (opcoes.tela !== '/pendencias' && !opcoes.tela.startsWith('/pendencias')) {
-      return { itens: [], total: 0, pagina: 1, limite: opcoes.limite ?? 50 }
+      return { itens: [], total: 0, pagina: 1, limite: opcoes.limite ?? 50, porSetor: {} }
     }
   }
   if (Array.isArray(mapa)) {
@@ -701,14 +704,22 @@ async function listar(opcoes: {
     todos = aplicarFiltroTipos(todos, tipos)
   }
 
+  const porSetor: Partial<Record<SetorPendencia, number>> = {}
+  for (const item of todos) {
+    const setor = SETOR_POR_TIPO[item.tipo]
+    porSetor[setor] = (porSetor[setor] ?? 0) + 1
+  }
+  if (opcoes.setor) todos = todos.filter((item) => SETOR_POR_TIPO[item.tipo] === opcoes.setor)
+
   const pagina = Math.max(1, opcoes.pagina ?? 1)
   const limite = Math.min(100, Math.max(1, opcoes.limite ?? 50))
   const inicio = (pagina - 1) * limite
   return {
-    itens: todos.slice(inicio, inicio + limite),
+    itens: todos.slice(inicio, inicio + limite).map((item) => ({ ...item, setor: SETOR_POR_TIPO[item.tipo] })),
     total: todos.length,
     pagina,
     limite,
+    porSetor,
   }
 }
 
