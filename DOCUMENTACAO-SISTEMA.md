@@ -1,7 +1,7 @@
 # ERP — Documentação do sistema
 
-**Versão do sistema:** 1.51.13 — Vida do cliente
-**Última atualização:** 15/12/2026 (Pendências paginadas e filtradas por setor)
+**Versão do sistema:** 1.51.14 — Vida do cliente
+**Última atualização:** 15/12/2026 (Contratação e Admissão ligadas ao fluxo de RH)
 
 ## 1. Modo correção de bug
 
@@ -11,6 +11,7 @@ Reproduzir o sintoma com a empresa, a conta e o período informados. Conferir a 
 
 ### 2.1 Histórico
 
+- **1.51.14 — Vida do cliente (15/12/2026).** Contratação e Admissão usam o fluxo real de convites, ficha, anexos e revisão do RH. O link gerado é apresentado no momento da criação ou renovação; a aprovação do vínculo deixa a liberação de acesso para Aprovações pendentes.
 - **1.51.13 — Vida do cliente (15/12/2026).** Pendências carrega páginas de até 100 itens e filtra por setor sem perder os totais dos demais setores. O filtro e a paginação respeitam as permissões e a empresa ativa.
 - **1.51.12 — Vida do cliente (15/12/2026).** Registra as 41 rotas da interface de referência que ainda não existiam no Fastify (Contratação, Configurações — frete, metas, NCM, promoções, parâmetros de vendas —, Fiscal, Ponto, Férias, Indicadores de separação, Vale-transporte, Comissão, Contracheques, Registros de ponto e IA de orçamento). Auditoria de rotas agora com 0 pendentes de 256 chamadas conferidas. Os controladores são placeholders a serem preenchidos conforme cada módulo de backend é concluído.
 - **1.51.11 — Vida do cliente (15/12/2026).** Entregas e retiradas percorre as páginas da fila de expedição em lotes de até cinco consultas paralelas e remove pedidos repetidos quando a fila muda durante o carregamento.
@@ -479,7 +480,9 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 **Pessoas → Controle de ponto.** Se o funcionário já tem usuário mas ainda não está vinculado, o administrador seleciona o funcionário e usa **Vincular acesso do funcionário**. No **Terminal de ponto**, o funcionário entra com o próprio login e clica em **Registrar ponto**. Abra **Meus comprovantes de ponto** para consultar, imprimir ou salvar em PDF. Em **Controle de ponto**, selecione o funcionário e o período, clique em **Consultar** e abra **Ver marcações e ajustes** para revisar um dia.
 
-**Pessoas → Contratação.** Selecione a empresa, clique em **Nova contratação** e informe CPF, cargo, jornada e data de admissão. Use **Gerar link de admissão** e envie o link ao contratado. Na lista, escolha **Conferir**, revise a ficha e os documentos e clique em **Aprovar admissão** ou **Devolver para correção**. Ao devolver, compartilhe o novo link. Um administrador usa **Pessoas → Aprovações pendentes**, seleciona um papel e clica em **Liberar acesso**. O papel define as permissões do ERP e o cargo define o vínculo de trabalho.
+**Pessoas → Contratação.** Selecione a empresa, informe CPF, cargo, jornada e data de admissão em **Nova contratação**. Use **Gerar link de admissão**, copie o link apresentado e envie ao contratado. Na lista, escolha **Conferir**, revise a ficha e baixe os documentos. Clique em **Aprovar admissão** ou **Devolver para correção**; ao devolver, copie e compartilhe o novo link. O link anterior não pode ser recuperado após fechar a página. Um administrador usa **Pessoas → Aprovações pendentes**, seleciona um papel e clica em **Liberar acesso**. O papel define as permissões do ERP e o cargo define o vínculo de trabalho.
+
+**Admissão pelo link.** O contratado preenche os dados pessoais, confirma a senha, anexa os documentos solicitados e clica em **Enviar ficha ao RH**. PDF aceita até 5 MB e JPG ou PNG até 3 MB; a foto aceita JPG ou PNG. O envio consome o link e coloca a ficha em conferência.
 
 **Logística → Minha missão.** Selecione a empresa, registre os saldos por endereço e assuma uma venda paga na fila ou clique **Receber convocação** para receber uma oferta. Use **Aceitar missão** ou **Recusar missão**. Leia o endereço, o código e a quantidade de cada item. Informe os volumes e a área de expedição para enviar à **Conferência de separação**. Outro operador assume a conferência e registra as leituras. Com as quantidades corretas, confirme a saída em **Entregas** ou a retirada no balcão ou no **Totem de retirada**. Consulte o resultado em **Indicadores de separação**.
 
@@ -519,8 +522,8 @@ Concluir e desvincular registram usuário e data no histórico da conciliação 
 
 | Item               | Valor                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------- |
-| Versão do sistema  | 1.51.13 — Vida do cliente |
-| Última atualização | 15/12/2026 (Pendências por setor e página) |
+| Versão do sistema  | 1.51.14 — Vida do cliente |
+| Última atualização | 15/12/2026 (Contratação e Admissão integradas) |
 | Formato            | Fonte oficial de comportamento: mapa, campos, regras, paths de código e roteiro de bug |
 | Fonte oficial      | Este arquivo (`DOCUMENTACAO-SISTEMA.md`)                                               |
 
@@ -5547,7 +5550,7 @@ Permissões de RH em **Configurações → Geral → Papéis** com `admissao-rh:
 
 **Onde olhar no código.** `frontend/app/pessoas/contratacao/`, `frontend/app/admissao/[token]/`, `frontend/app/aprovacoes-pendentes/`, `src/modulos/admissao-rh/`, `src/modulos/funcionarios/criar-funcionario-no-banco.ts`.
 
-**Adaptação da interface `4cc8780` em andamento.** O resumo e a lista de aprovações consultam `AdmissaoRh` por empresa em `rotas-aprovacoes-pendentes-origem.ts`. A recusa usa a decisão auditada do backend. A aprovação só libera acesso quando há exatamente um papel operacional com o mesmo nome do cargo; caso contrário, devolve conflito e não cria conta. A lista de contratos retorna vazia porque este contrato da origem ainda não está persistido na `main2`; o resultado da aprovação informa que o envio não ocorreu. A criação e assinatura de contratos continuam pendentes. A tela **Contratação** ainda chama `/admissoes`, enquanto o fluxo protegido está registrado em `/admissoes-rh`; seus formatos e ações não são equivalentes. O backend conserva apenas o hash do convite, portanto não consegue reapresentar o link anterior após recarregar a página. A edição da ficha pelo RH após o envio também não consta do fluxo atual; a tela não está homologada.
+**Fluxo integrado na `main2`.** Contratação e Admissão usam `/admissoes-rh`: convite, ficha pública, anexos protegidos, conferência, devolução, renovação, cancelamento e aprovação do vínculo. O backend conserva apenas o hash do convite, portanto o link é mostrado somente ao criar ou renovar. A edição da ficha pelo RH após o envio não consta deste fluxo. A tela de Aprovações pendentes conserva diferenças da origem: a lista de contratos retorna vazia, a criação e assinatura de contratos permanecem pendentes e a liberação automática depende de um papel operacional compatível com o cargo. Essas ações não fazem parte desta integração.
 
 ### 6.35 Pessoas → Controle de ponto, Terminal de ponto e Comprovantes
 
