@@ -49,6 +49,8 @@ MIG-001: a restauração de uma cópia do ERP local em `erp_main2` foi concluíd
 
 **MIG-008H.** Salários e Contracheques disponíveis com lançamento conferido, cálculo do líquido, liberação e impressão. Automatização da folha e paridade das regras da origem pendentes.
 
+**Recorte 1.51.13–1.51.16 na `main2`.** As páginas úteis de Pendências, Contratação/Admissão, Salários/Contracheques e Fiscal passaram a usar os contratos Fastify reais. TypeScript e verificação sem banco JSON passaram. MIG-008E e MIG-007A permanecem com paridade e homologação pendentes; não houve transmissão Focus nem teste de ponta a ponta com dados reais nesta etapa. A reversão do recorte é pelos merges de cada branch, sem migration nova.
+
 **MIG-005F.** Turno e divisão em até três meios (dinheiro, Pix e cartões), títulos e separação na transação. Paridade do crédito do cliente e emissão de boleto seguem na MIG-005.
 
 **MIG-010D.** Faixas progressivas por vendedor e competência disponíveis. As regras fixas permanecem compatíveis.
